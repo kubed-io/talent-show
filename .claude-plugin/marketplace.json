@@ -31,13 +31,17 @@
       ]
     },
     {
-      "name": "kubed-claude",
-      "source": "./plugins/kubed-claude",
-      "description": "Field notes on Claude Code, checked by running it: what a subagent really gets, agent files and their MCP servers, prompts as plugin commands and MCP prompts, MCP config and skills served over MCP, and headless runs. Grows as we learn.",
+      "name": "kubed-harness",
+      "source": "./plugins/kubed-harness",
+      "description": "Field notes on AI coding harnesses (Claude Code, Antigravity, Codex), checked by running them: subagents, hooks, plugins, MCP servers, prompts, headless runs, and verified quirks. Grows as we learn.",
       "category": "development",
       "keywords": [
+        "harness",
         "claude-code",
+        "antigravity",
+        "codex",
         "subagents",
+        "hooks",
         "agents",
         "mcp",
         "prompts"

@@ -1,5 +1,5 @@
 ---
-name: kubed-claude
+name: claude
 description: "Use when building on Claude Code itself: writing a subagent or agent file, deciding which tools, MCP servers or other agents an agent gets, running `claude -p` or `--agent` headless, packaging skills, commands or agents in a plugin, writing hooks or a mod, choosing a marketplace or plugin source, serving skills or prompts from an MCP server, or when Claude Code does something its docs didn't prepare you for. Also use before telling anyone what a subagent can see or do."
 ---
 

@@ -73,6 +73,16 @@ of its own: a label, a push, a review, red checks.
 
 ---
 
+## 🛠️ kubed-harness
+
+Field notes on the AI coding harnesses we build on — **Claude Code** (`claude`), **Antigravity**
+(`antigravity`) and **Codex** (`codex`). What each harness's hooks, subagents, plugins, MCP client
+and headless runs actually do, verified against the live tools and grown as we test.
+
+[`plugins/kubed-harness`](plugins/kubed-harness/skills)
+
+---
+
 ## 🪝 Hooks and agents
 
 Plugins that run code in a session, not skills. Every address they need comes from an env var or a

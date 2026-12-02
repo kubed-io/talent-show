@@ -1,0 +1,56 @@
+---
+name: antigravity
+description: "Use when building on Google Antigravity (`agy` CLI, Antigravity 2.0, Antigravity IDE) itself: writing hooks (`hooks.json`), packaging plugins, rules or skills, working with subagents or `/swarm`, integrating MCP servers, using the local `ConversationService` API, running `agy -p` or `agy acp`, or when Antigravity behaves differently from its docs or from Claude Code."
+---
+
+# Antigravity
+
+Field notes on Google Antigravity (`agy`): what hooks, plugins, subagents, MCP
+servers and headless runs actually do, verified against the live harness rather
+than assumed from Claude Code.
+
+Each fact says how we know it: **tested** (with the version or surface) or
+**docs**. A fact from docs alone is a lead until we probe it on a live run.
+
+## Find out, don't guess
+
+Antigravity looks similar to Claude Code on the surface, but its hooks, plugin
+layout, subagent controls and MCP resource handling diverge in ways that break
+ported configs silently.
+
+| Question | Fastest true answer |
+|---|---|
+| What does a hook actually receive on stdin? | Log stdin to a temp file from a minimal `PreInvocation` or `SessionStart` command hook ([hooks.md](references/hooks.md)) |
+| What subagents or tools are active? | Inspect the session's tool list or check `manage_subagents(action="list")` ([agents.md](references/agents.md)) |
+| What is this conversation's title or run state? | Query `ConversationService/GetConversation` on `$ANTIGRAVITY_LS_ADDRESS` ([agents.md](references/agents.md)) |
+| What do the official docs say? | Fetch the `.md` mirror from [docs-map.md](references/docs-map.md) |
+
+## References
+
+Load only the one you need.
+
+| Topic | Read |
+|---|---|
+| Hooks: `hooks.json` format, the 6 events, camelCase payloads, `injectSteps`, `PreToolUse` `overwrite`, `PostToolUse` `overwriteResult`, `Stop` continuation | [hooks.md](references/hooks.md) |
+| Subagents & conversations: built-in subagent tools, `define_subagent` vs `.agents/agents/`, `/swarm`, local `ConversationService` HTTP API | [agents.md](references/agents.md) |
+| Plugins, rules & MCP: discovery roots, `hooks.json` placement, modular rules `trigger` values, MCP resources vs tools | [plugins.md](references/plugins.md) |
+| Official `.md` doc URLs and sitemap | [docs-map.md](references/docs-map.md) |
+
+## Common mistakes
+
+| Mistake | Instead |
+|---|---|
+| Putting a native plugin's hooks in `hooks/hooks.json` (Claude Code layout) | Native Antigravity plugins (`plugin.json`) load `hooks.json` at the plugin root; `hooks/hooks.json` is only staged when importing a pure Claude Code/Gemini CLI extension ([plugins.md](references/plugins.md)) |
+| Parsing snake_case keys (`conversation_id`) in a hook script | Antigravity hook stdin/stdout JSON is **camelCase** (`conversationId`, `workspacePaths`, `hookEventName`) ([hooks.md](references/hooks.md)) |
+| Trying to return a synthetic tool result from `PreToolUse` (like a Claude Code mod) | `PreToolUse` can `allow`/`deny`/`ask` and shallowly `overwrite` top-level args, not short-circuit execution; `PostToolUse` has `overwriteResult` ([hooks.md](references/hooks.md)) |
+| Expecting `SessionStart` hooks to fire when resuming a conversation | `SessionStart` runs only on new conversations; use `PreInvocation` for resumed sessions ([hooks.md](references/hooks.md)) |
+| Writing a `type: "http"` or `type: "mcp_tool"` hook in `hooks.json` | Only `type: "command"` (synchronous shell via `sh -c`) is supported ([hooks.md](references/hooks.md)) |
+| Expecting `ConversationService` to send a message into another open chat tab | `ConversationService` supports create, list, get, update and delete, not sending messages into existing top-level chats ([agents.md](references/agents.md)) |
+
+## Add what you learn
+
+When Antigravity surprises you, write it down where the next agent will look: a
+row in Common mistakes, a line in the matching reference, or a new reference
+copied from [_template.md](references/_template.md). One or two lines each, and
+always how you know: **tested** (version/surface, and how), or **docs** (the
+page).
