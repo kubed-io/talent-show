@@ -34,6 +34,7 @@ Load only the one you need.
 | Hooks: `hooks.json` format, the 6 events, camelCase payloads, `injectSteps`, `PreToolUse` `overwrite`, `PostToolUse` `overwriteResult`, `Stop` continuation | [hooks.md](references/hooks.md) |
 | Subagents & conversations: built-in subagent tools, `define_subagent` vs `.agents/agents/`, `/swarm`, local `ConversationService` HTTP API | [agents.md](references/agents.md) |
 | Plugins, rules & MCP: discovery roots, `hooks.json` placement, modular rules `trigger` values, MCP resources vs tools | [plugins.md](references/plugins.md) |
+| Headless, ACP & Terms: `agy -p`, `agy acp`, 2026-11-30 Terms update (what's allowed on a subscription), shared `~/.gemini` | [headless-and-terms.md](references/headless-and-terms.md) |
 | Official `.md` doc URLs and sitemap | [docs-map.md](references/docs-map.md) |
 
 ## Common mistakes
@@ -46,6 +47,7 @@ Load only the one you need.
 | Expecting `SessionStart` hooks to fire when resuming a conversation | `SessionStart` runs only on new conversations; use `PreInvocation` for resumed sessions ([hooks.md](references/hooks.md)) |
 | Writing a `type: "http"` or `type: "mcp_tool"` hook in `hooks.json` | Only `type: "command"` (synchronous shell via `sh -c`) is supported ([hooks.md](references/hooks.md)) |
 | Expecting `ConversationService` to send a message into another open chat tab | `ConversationService` supports create, list, get, update and delete, not sending messages into existing top-level chats ([agents.md](references/agents.md)) |
+| Assuming `agy -p` on self-hosted runners or calling `agy` from Claude Code violates Terms | Since the 2026-11-30 Terms update, running the unmodified `agy` harness via `agy -p`, `agy acp`, or as a subagent from another harness is explicitly permitted on a personal subscription; only token extraction, raw model proxying, and multi-user pooling are banned ([headless-and-terms.md](references/headless-and-terms.md)) |
 
 ## Add what you learn
 
