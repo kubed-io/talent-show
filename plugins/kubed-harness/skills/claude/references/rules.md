@@ -1,0 +1,84 @@
+# Rules, instructions and output styles
+
+How instructions reach a Claude Code session: `.claude/rules`, why a plugin
+can't ship rules, the mod route, and output styles. Open it before you put a
+`rules/` folder in a plugin.
+
+## A plugin has no rules component
+
+| Fact | How we know |
+|---|---|
+| The manifest's component table has no rules row | **docs** (`plugins/manifest-reference`) |
+| A `rules` key: `rules: Unknown field 'rules'. Claude Code ignores it at load time.` A `rules/` folder gets no message at all | **tested** 2.1.332, `claude plugin validate` |
+| A root `CLAUDE.md`: `CLAUDE.md at the plugin root is not loaded as project context. To ship context with your plugin, use a skill (skills/<name>/SKILL.md) instead.` | **tested** 2.1.332 |
+| "To include instructions in a plugin, write them as a skill"; a rule that must always hold is a hook | **docs** (`plugins/components`) |
+
+The feature request is anthropics/claude-code#14200 (open, `area:plugins`);
+#21163 and #72687 were closed against it. Checked 2026-12-02.
+
+## Project and user rules
+
+| Fact | How we know |
+|---|---|
+| `.claude/rules/**/*.md` (project, recursive) and `~/.claude/rules/` (user) | **docs** (`memory`) |
+| `paths` is the only key read; others are ignored without an error. It takes a YAML list (2.1.84) or a comma string. Bad YAML: the rule loads as if it had no `paths` | **docs** |
+| No `paths`: loads at launch with the same priority as `.claude/CLAUDE.md` | **docs** |
+| With `paths`: loads when Read, Write or Edit (2.1.288) touches a matching file, or a Bash command that counts as a read (`cat` of one file) | **docs**, changelog |
+| User rules load before project rules; neither overrides the other | **docs** |
+| `.claude/rules/` added in 2.0.64 | changelog |
+
+**Sharing them.** `.claude/rules/` follows symlinks, so one set can be linked
+into many projects. A link whose target is outside the working directory is an
+external import: nothing loads until the one-time approval dialog at the start
+of an interactive session, and then only the rules without `paths`. Rules in
+`~/.claude/rules/` need no approval. **docs** (`memory`)
+
+## A mod adds instruction files: `prompt.context`
+
+The supported way for a plugin to add instruction files is a mod handling
+`prompt.context`, "the context sent with the first message". **docs**
+(`plugins/mods/events`). Anthropic's own `mods/agents-md` in
+anthropics/claude-code loads `AGENTS.md` this way (built in as
+`cc-plugin-agents-md`). A sketch of the shape; agents-md inserts its files in
+order rather than appending:
+
+```ts
+on('prompt.context', async ($, e, next) => {
+  // e.instructionFiles: [{ path, kind, content, parent? }]
+  // kind: 'project' | 'local' | 'memory' | …; parent = the file that @-imported it
+  return next({ ...e, instructionFiles: [...e.instructionFiles, ...mine] })
+})
+```
+
+Read from its source on 2026-12-02 (**docs**, not run here). When `e.instructionFiles` is
+undefined, pass `e` on unchanged. Mod basics (shipping, imports, `$` calls) are
+in [hooks.md](hooks.md).
+
+## What plugins ship anyway
+
+Community plugins carry rules in spite of the missing component:
+
+- A top-level `rules/` with `paths:` frontmatter, as in kylesnowschwartz/SimpleClaude
+  (`plugins/sc-skills/rules/effective-go.md`, `paths: ["**/*.go"]`).
+- Loaded by a copy command (SimpleClaude's `/sc-install-rules` writes them into
+  `.claude/rules/`), or by a hooks module (zantarix/claude-code `plugins/rules`,
+  mcmanussliam/claude-plugin-rules).
+
+Claude Code itself never reads a plugin's `rules/`. Antigravity does, with
+different frontmatter, so a Claude Code `paths:` rule is dead there
+([Antigravity plugins.md](../../antigravity/references/plugins.md)).
+
+## Output styles
+
+An output style changes the system prompt for the whole session; one is active
+at a time. **docs** (`output-styles`)
+
+| Topic | Detail |
+|---|---|
+| Where | A plugin's `output-styles/<name>.md` (the `outputStyles` manifest key replaces that scan), `.claude/output-styles/` (every one up to the repo root, nearest wins), `~/.claude/output-styles/`, managed |
+| Frontmatter | `name`, `description`, `keep-coding-instructions` (keep the coding section of the full prompt), `force-for-plugin` |
+| `force-for-plugin: true` | Plugin styles only: applied whenever the plugin is on, over the user's `outputStyle`. Several plugins: the first loaded wins |
+| Select | `/output-style <name>` or `/config`, or `outputStyle` in settings (case-sensitive; no match means Default) |
+| A plugin's | `<plugin>:<name>`; `validate` lists it under `outputStyles`. **tested** 2.1.332 |
+| Reach | Main conversation and forks; other subagents keep their own prompt |
+| Edits | Read at start in the terminal: restart to pick up a new file |

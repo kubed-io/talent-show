@@ -32,6 +32,8 @@ plugins/<plugin>/
 - **`defaultEnabled: false`** in `plugin.json` keeps the plugin off under `--plugin-dir`
   too: `--agent <plugin>:x` is "not found" until `--settings` sets
   `"<plugin>@inline": true`. **tested** 2.1.316
+- **No rules component.** A plugin's `rules/` and root `CLAUDE.md` never load;
+  see [rules.md](rules.md) for what to ship instead, and for output styles.
 - A plugin's MCP servers load into the **main** session. For a server only one
   agent should have, use a user or project agent with inline `mcpServers`.
 

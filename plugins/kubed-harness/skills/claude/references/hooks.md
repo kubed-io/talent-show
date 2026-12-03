@@ -66,6 +66,9 @@ the first prompt):
 | `$.agent.register({ name, description, prompt, tools, model, mcpServers })` | An agent `<plugin>:<name>`, and **its inline `mcpServers` connect**, which a plugin's `agents/*.md` can't do. **tested** 2.1.316, `-p --plugin-dir` |
 | `$.http.fetch(url)` | Works from the pod to cluster services. Returns `{ status, ok, headers, text }`: no `.json()`. **tested** 2.1.316 |
 
+To add instruction files (CLAUDE.md-like) from a mod, handle `prompt.context`:
+[rules.md](rules.md).
+
 `$.mcp.call` reaches only tools, and `$.mcp.connect` only the plugin's own
 servers. The type files for your build (`.claude-plugin/types/`) are written
 only for an interactive `--plugin-dir` session, not `-p`.

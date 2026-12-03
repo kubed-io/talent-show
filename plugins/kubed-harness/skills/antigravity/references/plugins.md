@@ -1,63 +1,149 @@
 # Plugins, Rules & MCP
 
-Discovery roots, plugin structure, installation paths, validation, modular rules
-and MCP client details in Antigravity. **docs** (`antigravity.google/docs/plugins.md`,
-`build-plugins.md`, `agy-customizations/docs/json_configs.md`)
-
-## Discovery roots & precedence
-
-From highest to lowest priority:
-
-1. Workspace hierarchical walk from `cwd` up to repo root (`.agents/`, `.agent/`, `_agents/`, `_agent/`, `AGENTS.md`, `GEMINI.md`)
-2. Workspace declared JSON configs (`skills.json`, `plugins.json`)
-3. Global discovery (`~/.gemini/config/`)
-4. Built-in customizations
-5. Global declared JSON configs
+Plugin layout, manifest, rules in a plugin, importing a Claude Code plugin,
+install and discovery, and how it all compares with Claude Code. **docs**
+(`plugins.md`, `build-plugins.md`, `rules.md`, `customization-discovery.md`);
+**tested** facts name the `agy` version.
 
 ## Native plugin layout
 
+The manifest is `plugin.json` at the plugin root, or in `.antigravity-plugin/`
+(wins over the root one) or `.gemini-plugin/` (1.3.2). Components stay at the
+plugin root either way. **docs**, changelog
+
 ```text
-plugins/<plugin-name>/
-  plugin.json             # required manifest (or .antigravity-plugin/plugin.json for multi-tool repos)
-  README.md               # optional Marketplace/UI detail doc (never read by agent)
-  assets/logo.svg         # optional 1:1 square icon (>= 128x128)
-  scripts/                # optional helper scripts (executable 0755)
-  mcp_config.json         # optional MCP servers (${PLUGIN_ROOT}, ${PLUGIN_DATA}, per-server variables)
-  hooks.json              # optional lifecycle hooks (at plugin root, NOT hooks/hooks.json)
-  skills/<name>/SKILL.md  # optional skills (frontmatter name must match folder name)
-  agents/<name>.md        # optional custom agents & subagents
-  rules/AGENTS.md         # optional always-on rule (or rules/<name>.md with trigger frontmatter)
+<plugin-root>/
+  plugin.json             # or .antigravity-plugin/plugin.json, .gemini-plugin/plugin.json
+  README.md               # Marketplace detail view only, never read by the agent
+  assets/logo.svg         # optional square icon
+  skills/<name>/SKILL.md  # frontmatter name must match the folder
+  agents/<name>.md        # or agents/<name>/agent.md
+  rules/AGENTS.md         # always on, no frontmatter (or rules/GEMINI.md)
+  rules/<name>.md         # needs trigger frontmatter (below)
+  hooks.json              # at the root, NOT hooks/hooks.json
+  mcp_config.json         # ${PLUGIN_ROOT}, ${PLUGIN_DATA}, per-server variables
+  scripts/                # helper scripts (0755)
+  bin/                    # tools the agent runs by name (1.3.2)
+  skills.json, rules.json, agents.json   # list extra or nested items (1.1.15, 1.3.3)
+  sidecar.json, sidecars.json            # sidecars (1.4.3, 1.5.0)
+  auth.json               # API-key providers (1.4.12)
 ```
 
-Official manifest JSON Schema: `https://antigravity.google/schemas/v1/plugin.json`
-(`name` is strict kebab-case `^[a-z0-9]+(-[a-z0-9]+)*$`; do not prefix `name` or
-`displayName` with `Antigravity`, `Gemini`, `Claude`, or `Cursor`). **docs**
+## Manifest schema
 
-## Ways a plugin installs
+Live schema: `https://antigravity.google/schemas/v1/plugin.json`. The copy
+embedded in `build-plugins.md` is stale.
 
-Antigravity has **no custom URL-catalog marketplace** and no `--plugin-url <zip>`
-flag like Claude Code. **docs** (`plugins.md`, `json_configs.md`)
+| Rule | Detail |
+|---|---|
+| Required | `name` only; `additionalProperties: false` |
+| `name` pattern | `^[a-zA-Z0-9_-]+$`. Kebab-case is only a Marketplace warning (1.4.9); `validate` even passed `probe.rules` with a warning. **tested** 1.5.22 |
+| No `rules` or `components` field | `validate`: `unknown field "rules" is ignored`. **tested** 1.5.22 |
+| `skills` | Adds skill paths on top of `skills/` |
+| `category` | Accepted silently (1.5.3). **tested** 1.5.22 |
+| Branding | Don't start `name`/`displayName` with Antigravity, Gemini, Claude or Cursor. **docs** |
 
-| Source | Command / Path | Notes |
+## Names in a session
+
+| Component | Name | Clash |
 |---|---|---|
-| Official / partner Marketplace | `agy plugin install <name>` or `<name>@antigravity-plugins-partners` | Requires active `agy` sign-in; syncs across App, IDE and CLI |
-| GitHub repository URL | `agy plugin install https://github.com/<owner>/<repo>` | Stages into `~/.gemini/config/plugins/<name>/` |
-| Local directory | `agy plugin install ./my-plugin` (or `/plugin install <path>` in TUI) | Stages into `~/.gemini/config/plugins/<name>/`; also imports Claude/Gemini extensions |
-| Drop unpacked folder on disk | `.agents/plugins/<name>/` (workspace) or `~/.gemini/config/plugins/<name>/` (global) | Auto-discovered with no CLI call |
-| External directory (`plugins.json`) | `.agents/plugins.json` or `~/.gemini/config/plugins.json` | `{"entries": [{"path": "..."}]}` scanned 1 level deep; supports `include_only`, `exclude`, `inherits` |
-| Import existing extensions | `agy plugin import claude` or `agy plugin import gemini` | Migrates from `~/.claude/plugins/` or `~/.gemini/extensions/` |
+| Skill | `<plugin>:<skill>` | None with your own skills. **docs** (`customization-discovery`) |
+| MCP server | `<plugin>_<server>` | **docs** |
+| Rule | No namespace: listed by file name (`agy plugin list --json`) | Rules are cumulative, never replaced. **tested** 1.5.22 |
 
-Remote `.zip` bundles (e.g., served over HTTP by `quick-mcp`) install by fetching
-and unpacking to a local directory, then running `agy plugin install <dir>` or
-extracting straight into `~/.gemini/config/plugins/<name>/` (or `.agents/plugins/<name>/`).
+## Rules in a plugin
 
-## Validation & multi-tool repos
+Plugin rules apply by themselves while the plugin is enabled. **docs**
 
-`agy plugin validate [--strict] [--json] ./my-plugin` runs the real loader:
+| Fact | How we know |
+|---|---|
+| Only the immediate `.md` children of `rules/` load. A nested rule loads only if `rules.json` lists it; unlisted, it is dropped with no warning | **tested** 1.5.22 (`validate` counts) |
+| A plugin-root `rules.json` works: `{"entries":[{"path":"rules","include_only":["nested/deep.md"]}]}`; a top-level `"exclude": ["x.md"]` works too | **tested** 1.5.22 |
+| `trigger` is required: `always_on`, `model_decision`, `glob` or `manual` (snake_case) | **docs** |
+| `description` is required for `model_decision` (`validate` warns without it) | **tested** 1.5.22 |
+| `globs` is required for `glob`; singular `glob:` is accepted | **docs** |
+| **`globs` must be a comma string** (`"**/*.py, *.md"`). A YAML list is a hard error and the rule is skipped (`cannot unmarshal !!seq into string`). Quote a leading `*` | **tested** 1.5.22 |
+| No frontmatter, or an unknown trigger (`alwaysOn`): silently discarded at run time; `validate` says `✗ no valid trigger in the frontmatter, so the rule never applies`. `rules/AGENTS.md`/`GEMINI.md` is the exception: always on | **tested** 1.5.22 |
+| 24,000 bytes per file (truncated, after `@[label](path)` includes). All always-on rules share a 20,000-token budget; over it, the largest are demoted to `- <path>: <description>` pointers | **docs** |
+| `manual`: only by `@`-mention in the App (`@rules:`). The CLI can't mention rules | **docs** |
 
-- `.antigravity-plugin/plugin.json` takes precedence over root `plugin.json` and lets one repo ship alongside `.claude-plugin/plugin.json`.
-- `.mcp.json`, `mcp.json`, root `AGENTS.md`, `hooks/hooks.json`, and `commands/` are safely ignored in native Antigravity plugins (emitting warnings under `--strict`, which CI can filter via `--json`).
-- Antigravity has **no `commands/` folder**—slash-invoked prompts live as skills under `skills/<name>/SKILL.md` (invoked via `/<name>`).
+**The prompt shape**, **tested** CLI 1.5.20 (a `-p` dump):
+
+- `always_on` rules are inlined as `<RULE[/abs/path]>…</RULE>` inside `<user_rules>`.
+- `model_decision` rules appear as `- file:///…: <description>` under the conditional rules.
+- A `glob` rule never activated in our 1.5.20 runs.
+
+## Importing a Claude Code plugin
+
+`agy plugin install <dir>` on a Claude Code plugin (no Antigravity manifest)
+converts it. **tested** 1.5.22, scratch `HOME`:
+
+| Claude Code part | Becomes |
+|---|---|
+| `.claude-plugin/plugin.json` | Root `plugin.json` |
+| `commands/<x>.md` | Skill `<plugin>-cmd-<x>`, `$ARGUMENTS` left as is |
+| `.mcp.json` | `mcp_config.json`; `${CLAUDE_PLUGIN_ROOT}` resolved to the install path; an http server's `url` becomes `serverUrl` |
+| `hooks/hooks.json` | Root `hooks.json`; matcher `Bash` → `run_command`; `UserPromptSubmit` skipped with a warning |
+| `rules/` | Copied verbatim, but a `paths:` rule has no trigger, so it is dead |
+| `agents/` | Copied; a comma-string `tools:` (`Read, Grep`) fails to load |
+
+With `.antigravity-plugin/plugin.json` beside `.claude-plugin/`, the Antigravity
+manifest wins and **nothing is converted**: no `-cmd-` skills, no
+`mcp_config.json`, no `hooks.json`, though the summary still says the commands
+were converted. **tested** 1.5.22. `agy plugin validate` on a Claude-only plugin
+fails: `This looks like a Claude Code plugin: plugin install converts it, but it
+doesn't load as is`. **tested** 1.5.22
+
+## Install and distribution
+
+Antigravity has no custom URL-catalog marketplace and no `--plugin-url`.
+
+| Source | Command / path | Notes |
+|---|---|---|
+| Marketplace | `agy plugin install <name>`, `<name>@antigravity-plugins-official`, `<name>@antigravity-plugins-partners` | Needs `agy` sign-in |
+| GitHub | `agy plugin install https://github.com/<owner>/<repo>` | Subpath and branch (`/tree/<branch>/<path>`) since 1.0.7 |
+| Local directory | `agy plugin install ./my-plugin` | Copies into `~/.gemini/config/plugins/<name>/`; converts a Claude Code plugin |
+| A zip | Refused: `install target must be a directory`. **tested** 1.5.22 | Unpack it, then install the folder |
+| Drop a folder | `.agents/plugins/<name>/` or `~/.gemini/config/plugins/<name>/` | Auto-discovered |
+| `plugins.json` | `.agents/plugins.json` or `~/.gemini/config/plugins.json` | `entries`, `inherits`, `exclude`, `include_only`; one level deep. A workspace one can't point outside the repo (1.5.2) |
+| Import | `agy plugin import claude` / `gemini` | Reads Claude Code's installed list, skips disabled and project-only plugins |
+
+`agy plugin validate [--strict] [--json] <target>` runs the real loader. The
+target can be a folder, a `.zip` (file or https URL), a GitHub URL with
+`/tree/<branch>/<path>`, or a `marketplace.json` (1.5.11). It only reads; nothing
+is installed. **tested** 1.5.22 (`--help`)
+
+Enabled state lives in `config.json` at `plugins.<dir>.enabled`, keyed by the
+directory name, not `name`, and survives updates. **docs**
+
+## Which one wins
+
+For skills and custom agents with the same name, highest first. **docs**
+(`customization-discovery`)
+
+1. The personal folder in the repository (`.gemini/config.json` `personal_customization_dir`, such as `people/{user}`).
+2. The workspace, with the manifests in its `.agents/` folders.
+3. `~/.gemini/config/`, with its manifests.
+4. Built-in skills and agents.
+
+The CLI's `~/.gemini/antigravity-cli/skills/` and `~/.gemini/skills/` beat all of
+these, and `exclude` lists don't hide them; the App doesn't read them. Rules don't
+compete: every rule found is loaded.
+
+## Claude Code vs Antigravity plugins
+
+| | Claude Code | Antigravity |
+|---|---|---|
+| Manifest | `.claude-plugin/plugin.json` | `plugin.json`, `.antigravity-plugin/` (wins) or `.gemini-plugin/` |
+| Name | Reserved `claude-…`, `cc-plugin-…` refused by `validate` | `^[a-zA-Z0-9_-]+$`; kebab-case only for the Marketplace |
+| Skills | `/<plugin>:<skill>` | `<plugin>:<skill>` |
+| Commands | `commands/<x>.md` → `/<plugin>:<x>` | None; imported as skill `<plugin>-cmd-<x>` |
+| Rules | **No component** (`rules` key: unknown field); ship a skill or a mod ([claude rules.md](../../claude/references/rules.md)) | `rules/AGENTS.md` + `rules/<name>.md` with `trigger`, always loaded while enabled |
+| Hooks | `hooks/hooks.json`, five handler types, mods | Root `hooks.json`, `command` only ([hooks.md](hooks.md)) |
+| MCP | `.mcp.json`, `${CLAUDE_PLUGIN_ROOT}` | `mcp_config.json`, `${PLUGIN_ROOT}`, servers `<plugin>_<server>` |
+| Output styles | `output-styles/`, `<plugin>:<name>` | None |
+| Install a zip | `--plugin-dir x.zip`, `--plugin-url`, `archive` source | Refused; `validate` reads one |
+| Marketplaces | Any git repo or URL with `marketplace.json` | Official and partners only |
 
 ## Path variables
 
@@ -67,17 +153,22 @@ extracting straight into `~/.gemini/config/plugins/<name>/` (or `.agents/plugins
 | `SKILL.md` | Paths relative to the skill folder (`scripts/...`, `references/...`), not `${CLAUDE_PLUGIN_ROOT}` |
 | `hooks.json` | Relative paths from `<plugin-root>` (`./scripts/...`); `cwd` is `<plugin-root>`, and `PLUGIN_ROOT`/`PLUGIN_DATA` are exported as env vars |
 
+## Agent Plugins 1.0
+
+A `plugin.json` that declares the agent-plugins.org `$schema` loads only behind
+the `enable-agent-plugins-spec` flag (the string is in the 1.5.22 binary). That
+spec has no rules.
+
 ## Open checks (to test)
 
-- Confirm whether `agy plugin install https://github.com/<owner>/<repo>` supports subdirectory paths or branch/tag refs.
 - Confirm MCP Tasks (`io.modelcontextprotocol/tasks` / SEP-1686) behaviour in Antigravity across CLI, IDE and 2.0 app.
 - Confirm how Antigravity handles MCP `resources/list` + `resources/read` vs hidden tools and MCP server instruction length limits.
-- Confirm how `agy plugin install <local-dir>` stages a Claude-format bundle (`commands/`, `hooks/hooks.json`, `.mcp.json`) vs a native Antigravity bundle.
+- Confirm what activates a plugin `glob` rule (none did in CLI 1.5.20).
 
 ## Gotchas
 
-- Native plugins (`plugin.json` / `.antigravity-plugin/plugin.json`) load `hooks.json` strictly from the plugin root; `hooks/hooks.json` is only staged when importing a pure Claude Code or Gemini CLI extension. **docs**
-- `commands/` is ignored with a warning in native plugins; prompts/commands must be packaged as `skills/<name>/SKILL.md`. **docs**
-- Modular rules under `rules/*.md` require YAML frontmatter with a snake_case `trigger` (`always_on`, `model_decision`, `glob`, `manual`), and `globs` must be a comma-separated string, not a YAML array. Nested subdirectories are ignored unless listed in `rules.json`. **docs**
+- `hooks/hooks.json` is never read from a native plugin; `validate` warns (changelog 1.4.3). Importing a Claude Code plugin converts it to a root `hooks.json` (**tested** 1.5.22).
+- `commands/` is ignored in a native plugin; package prompts as `skills/<name>/SKILL.md`. **docs**
+- A root `AGENTS.md` in a plugin is ignored on purpose: plugin rules load only from `rules/`. **docs**
 - `variables` for user-prompted credentials go inside `mcpServers.<server>.variables` in `mcp_config.json`, not at the root. **docs**
-- A plugin's enabled/disabled state is stored in `config.json` under `plugins.<dir>.enabled` (keyed by directory name, not `plugin.json` `name`) and survives updates. **docs**
+- `agy plugin install` writes `~/.gemini/config/`; probe with a throwaway `HOME`. **tested** 1.5.22

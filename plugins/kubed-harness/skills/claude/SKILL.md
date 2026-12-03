@@ -37,6 +37,7 @@ Load only the one you need.
 | MCP: where servers come from, `--strict-mcp-config`, instructions, resources vs tools, skills served over MCP | [mcp.md](references/mcp.md) |
 | Headless: `claude -p`, `--agents`/`--agent`, settings and hooks, channels, cost | [headless.md](references/headless.md) |
 | Plugins: layout, what plugin agents ignore, ways to load one without a marketplace, what an install fetches, marketplace vs plugin, where to keep agents | [plugins.md](references/plugins.md) |
+| Rules and instructions: no plugin rules component, `.claude/rules` (`paths`, symlinks, approval), `prompt.context` mods, output styles | [rules.md](references/rules.md) |
 | Hooks: the five handler types (`command`, `http`, `mcp_tool`, `prompt`, `agent`), where hooks live, events, mods that register tools and agents in code | [hooks.md](references/hooks.md) |
 | Which official page answers what | [docs-map.md](references/docs-map.md) |
 
@@ -58,6 +59,7 @@ Load only the one you need.
 | An MCP prompt missing from the slash menu, blamed on Claude Code | Time that server's list calls; a slow server misses the menu ([prompts.md](references/prompts.md)) |
 | MCP server instructions longer than 4,096 characters | They are cut. Shorten, or point at a skill that holds the rest |
 | Naming a plugin `claude-code`, `claude-…` or `cc-plugin-…` | Reserved; `claude plugin validate` refuses it. Name it for what it does ([plugins.md](references/plugins.md)) |
+| A `rules/` folder, `rules` key or root `CLAUDE.md` in a plugin | None of them load. Write a skill, or a mod on `prompt.context` ([rules.md](references/rules.md)) |
 | `claude mcp serve` as a way to run an agent | It is tool-only: no model, so `Skill` and `Agent` are stubs. Use `claude -p` |
 
 ## Add what you learn

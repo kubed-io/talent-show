@@ -12,7 +12,9 @@ Official Antigravity docs live at `https://antigravity.google/docs/<page>.md`
 | Hooks | `https://antigravity.google/docs/hooks.md` |
 | Plugins (install & manage) | `https://antigravity.google/docs/plugins.md` |
 | Build plugins (manifest, schema, validate) | `https://antigravity.google/docs/build-plugins.md` |
-| Plugin manifest JSON Schema | `https://antigravity.google/schemas/v1/plugin.json` |
+| Plugin manifest JSON Schema (live; the copy in `build-plugins` is stale) | `https://antigravity.google/schemas/v1/plugin.json` |
+| Where customizations load from, which one wins | `https://antigravity.google/docs/customization-discovery.md` |
+| Importing from Claude Code | `https://antigravity.google/docs/migration/claude-code.md` |
 | Sidecars | `https://antigravity.google/docs/sidecars.md` |
 | MCP | `https://antigravity.google/docs/mcp.md` |
 | Browser automation | `https://antigravity.google/docs/ide/browser.md` |

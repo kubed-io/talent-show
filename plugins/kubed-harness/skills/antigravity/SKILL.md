@@ -33,7 +33,7 @@ Load only the one you need.
 |---|---|
 | Hooks: `hooks.json` format, the 6 events, camelCase payloads, `injectSteps`, `PreToolUse` `overwrite`, `PostToolUse` `overwriteResult`, `Stop` continuation | [hooks.md](references/hooks.md) |
 | Subagents & conversations: built-in subagent tools, `define_subagent` vs `.agents/agents/`, `/swarm`, local `ConversationService` HTTP API | [agents.md](references/agents.md) |
-| Plugins, rules & MCP: discovery roots, `hooks.json` placement, modular rules `trigger` values, MCP resources vs tools | [plugins.md](references/plugins.md) |
+| Plugins, rules & MCP: manifest and schema, namespacing, rules in a plugin (`trigger`, `rules.json`, comma `globs`, limits), importing a Claude Code plugin, install, precedence, Claude Code vs Antigravity table | [plugins.md](references/plugins.md) |
 | Headless, ACP & Terms: `agy -p`, `agy acp`, 2026-11-30 Terms update (what's allowed on a subscription), shared `~/.gemini` | [headless-and-terms.md](references/headless-and-terms.md) |
 | Official `.md` doc URLs and sitemap | [docs-map.md](references/docs-map.md) |
 
@@ -41,7 +41,10 @@ Load only the one you need.
 
 | Mistake | Instead |
 |---|---|
-| Putting a native plugin's hooks in `hooks/hooks.json` (Claude Code layout) | Native Antigravity plugins (`plugin.json`) load `hooks.json` at the plugin root; `hooks/hooks.json` is only staged when importing a pure Claude Code/Gemini CLI extension ([plugins.md](references/plugins.md)) |
+| Putting a native plugin's hooks in `hooks/hooks.json` (Claude Code layout) | Native Antigravity plugins (`plugin.json`) load `hooks.json` at the plugin root; `hooks/hooks.json` is only converted when importing a Claude Code plugin that has no Antigravity manifest ([plugins.md](references/plugins.md)) |
+| `globs:` as a YAML list in a rule | A comma string (`"**/*.py, *.md"`); a list skips the rule. **tested** 1.5.22 ([plugins.md](references/plugins.md)) |
+| A rule in `rules/sub/x.md`, or with no `trigger` | Only `rules/*.md` load, unless `rules.json` lists the nested one; no `trigger` means silently discarded. Run `agy plugin validate` ([plugins.md](references/plugins.md)) |
+| Shipping both `.antigravity-plugin/` and Claude Code `commands/`, `.mcp.json`, `hooks/` and expecting them converted | With an Antigravity manifest nothing is converted; write the native files too ([plugins.md](references/plugins.md)) |
 | Parsing snake_case keys (`conversation_id`) in a hook script | Antigravity hook stdin/stdout JSON is **camelCase** (`conversationId`, `workspacePaths`, `hookEventName`) ([hooks.md](references/hooks.md)) |
 | Trying to return a synthetic tool result from `PreToolUse` (like a Claude Code mod) | `PreToolUse` can `allow`/`deny`/`ask` and shallowly `overwrite` top-level args, not short-circuit execution; `PostToolUse` has `overwriteResult` ([hooks.md](references/hooks.md)) |
 | Expecting `SessionStart` hooks to fire when resuming a conversation | `SessionStart` runs only on new conversations; use `PreInvocation` for resumed sessions ([hooks.md](references/hooks.md)) |

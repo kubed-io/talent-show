@@ -15,6 +15,9 @@ the answer says it was cut.
 | Every environment variable (spawn depth, built-in agents, description length) | `env-vars` |
 | Settings files, `permissions.deny`, `agent` setting | `settings`, `permissions` |
 | Hook events, handler types and their input | `hooks` |
+| `.claude/rules`, `paths`, symlinked rules, `AGENTS.md` | `memory` |
+| Output style files, `force-for-plugin` | `output-styles` |
+| What every `.claude/` file is and its frontmatter keys | `claude-directory` |
 | How plugins load, are cached and versioned; marketplace and plugin sources | `plugins/loading`, `plugins/marketplace-reference` |
 | Mods: events, `$` API, limits | `plugins/mods/overview`, `plugins/mods/reference` |
 | Built-in tools and what each does | `tools-reference` |
