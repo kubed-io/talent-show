@@ -61,17 +61,28 @@ Plugin rules apply by themselves while the plugin is enabled. **docs**
 | A plugin-root `rules.json` works: `{"entries":[{"path":"rules","include_only":["nested/deep.md"]}]}`; a top-level `"exclude": ["x.md"]` works too | **tested** 1.5.22 |
 | `trigger` is required: `always_on`, `model_decision`, `glob` or `manual` (snake_case) | **docs** |
 | `description` is required for `model_decision` (`validate` warns without it) | **tested** 1.5.22 |
-| `globs` is required for `glob`; singular `glob:` is accepted | **docs** |
+| `globs` is required for `glob` (`validate`: `a glob rule needs globs, or it never applies`); singular `glob:` and an absolute-path glob pass `validate` | **tested** 1.5.22 |
 | **`globs` must be a comma string** (`"**/*.py, *.md"`). A YAML list is a hard error and the rule is skipped (`cannot unmarshal !!seq into string`). Quote a leading `*` | **tested** 1.5.22 |
-| No frontmatter, or an unknown trigger (`alwaysOn`): silently discarded at run time; `validate` says `✗ no valid trigger in the frontmatter, so the rule never applies`. `rules/AGENTS.md`/`GEMINI.md` is the exception: always on | **tested** 1.5.22 |
-| 24,000 bytes per file (truncated, after `@[label](path)` includes). All always-on rules share a 20,000-token budget; over it, the largest are demoted to `- <path>: <description>` pointers | **docs** |
-| `manual`: only by `@`-mention in the App (`@rules:`). The CLI can't mention rules | **docs** |
+| No frontmatter, or an unknown trigger (`alwaysOn`): silently discarded at run time; `validate` says `✗ no valid trigger in the frontmatter, so the rule never applies`. `rules/AGENTS.md`/`GEMINI.md` is the exception: inlined as always on | **tested** 1.5.22, 2026-12-03 (`-p`) |
+| 24,000 bytes per file (truncated, after `@[label](path)` includes) | **docs** |
+| **Plugin rules count toward the 20,000-token always-on budget.** Over it, the largest are demoted whatever their name, to `- <path>: <description>` (`- <path>` with no description) under `…exceeded the rules token budget…`. The kept rules came to 59 KB; with the 20 KB one, 79 KB, it was over | **tested** 1.5.22, 2026-12-03 (`-p`, six 12–22 KB rules: the 20 and 22 KB ones demoted) |
+| **The CLI never activates a `glob` rule**, plugin or workspace `.agents/rules/` (below) | **tested** 1.5.22, 2026-12-03 (`-p`) |
+| `manual`: not in the CLI prompt at all, and `-p` passes `@rules:x`, `@[x]`, `@[x](path)` through as plain text. Only the App's `@`-mention (`@rules:`) reaches it | **tested** 1.5.22, 2026-12-03 (`-p`); App **docs** |
 
-**The prompt shape**, **tested** CLI 1.5.20 (a `-p` dump):
+**The prompt shape**, **tested** CLI 1.5.22, 2026-12-03 (`-p`; read from the saved request):
 
-- `always_on` rules are inlined as `<RULE[/abs/path]>…</RULE>` inside `<user_rules>`.
+- `always_on` rules and `rules/AGENTS.md` are inlined as `<RULE[/abs/path]>…</RULE[/abs/path]>` inside `<user_rules>`: plugin rules first, then the workspace's.
 - `model_decision` rules appear as `- file:///…: <description>` under the conditional rules.
-- A `glob` rule never activated in our 1.5.20 runs.
+- `glob` and `manual` rules are not listed anywhere, even a `glob` rule with a `description`.
+
+**`glob` in the CLI**, **tested** 1.5.22, 2026-12-03, `gemini-4-carbon-low` (`claude-sonnet-5-5-low` for read and write):
+
+- Shapes tried, plugin and workspace: `"*.py"`, `"**/*.py"`, `"src/**/*.py"`, `"src/lib.py"`, `"lib.py"`, `"*.md"`, an absolute `"/…/ws/src/**/*.py"`, and singular `glob:`.
+- Triggers tried: `read_file`, `edit_file`, `write_file` (new file and append), `@src/lib.py` in the prompt (`-p` passes it as plain text), and a `-c` second turn after all of them. None put a marker in the request.
+- So what globs match against (relative, absolute or basename) can't be seen from the CLI.
+- Why, from the binary: triggered rules hang off the IDE's `view_file` and code-action steps (`ShowTriggeredMemories`). The CLI's `read_file`/`edit_file`/`write_file` record as `GENERIC` steps, so nothing checks the globs. Ship CLI guidance as `always_on` or `model_decision`.
+- Gemini Carbon Low invented a `<system_notification>` of matched rules, with made-up files, when asked whether it saw any. Ask for a random marker and check the request, never the model's word.
+- The request is in `~/.gemini/antigravity-cli/conversations/<id>.db`, table `gen_metadata`; only the last model call's prompt is kept in full. `transcript_full.jsonl` has the steps, not the prompt.
 
 ## Importing a Claude Code plugin
 
@@ -163,7 +174,8 @@ spec has no rules.
 
 - Confirm MCP Tasks (`io.modelcontextprotocol/tasks` / SEP-1686) behaviour in Antigravity across CLI, IDE and 2.0 app.
 - Confirm how Antigravity handles MCP `resources/list` + `resources/read` vs hidden tools and MCP server instruction length limits.
-- Confirm what activates a plugin `glob` rule (none did in CLI 1.5.20).
+- Confirm a `glob` rule fires in the App or IDE (never in CLI 1.5.22), and what its globs match: a workspace-relative path, an absolute path or the basename.
+- Confirm a builtin plugin's rules skip the budget (the CLI's embedded rules doc says so).
 
 ## Gotchas
 

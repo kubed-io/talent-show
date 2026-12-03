@@ -43,6 +43,7 @@ Load only the one you need.
 |---|---|
 | Putting a native plugin's hooks in `hooks/hooks.json` (Claude Code layout) | Native Antigravity plugins (`plugin.json`) load `hooks.json` at the plugin root; `hooks/hooks.json` is only converted when importing a Claude Code plugin that has no Antigravity manifest ([plugins.md](references/plugins.md)) |
 | `globs:` as a YAML list in a rule | A comma string (`"**/*.py, *.md"`); a list skips the rule. **tested** 1.5.22 ([plugins.md](references/plugins.md)) |
+| A `glob` rule for `agy` CLI users | The CLI never fires one, from any file access or `@file`; use `always_on` or `model_decision`. **tested** 1.5.22 ([plugins.md](references/plugins.md)) |
 | A rule in `rules/sub/x.md`, or with no `trigger` | Only `rules/*.md` load, unless `rules.json` lists the nested one; no `trigger` means silently discarded. Run `agy plugin validate` ([plugins.md](references/plugins.md)) |
 | Shipping both `.antigravity-plugin/` and Claude Code `commands/`, `.mcp.json`, `hooks/` and expecting them converted | With an Antigravity manifest nothing is converted; write the native files too ([plugins.md](references/plugins.md)) |
 | Parsing snake_case keys (`conversation_id`) in a hook script | Antigravity hook stdin/stdout JSON is **camelCase** (`conversationId`, `workspacePaths`, `hookEventName`) ([hooks.md](references/hooks.md)) |
