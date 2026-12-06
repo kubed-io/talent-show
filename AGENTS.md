@@ -15,6 +15,7 @@ plugins/<plugin>/
   agents/<agent>.md                 subagents: <plugin>:<agent> in Claude Code (mcpServers, hooks, permissionMode ignored)
   hooks/hooks.json                  hooks: shell commands, or a mod's `modules`
   .mcp.json                         MCP servers, their URLs from env vars
+  rules/<rule>.md                   rules: frontmatter `trigger` (always_on, glob, model_decision, manual); kb serves them at rule://
   skills/<skill>/
     SKILL.md                        short: when, how, common mistakes, where to look next
     references/                     loaded on demand; one topic per file
