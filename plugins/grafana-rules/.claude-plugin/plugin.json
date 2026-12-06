@@ -1,0 +1,19 @@
+{
+  "name": "grafana-rules",
+  "displayName": "Grafana rules",
+  "description": "Rules for Grafana dashboard JSON: stable uids, datasources through template variables, and no hardcoded hosts.",
+  "version": "0.1.0",
+  "author": {
+    "name": "kubed-io",
+    "url": "https://github.com/kubed-io"
+  },
+  "homepage": "https://github.com/kubed-io/talent-show/tree/main/plugins/grafana-rules",
+  "repository": "https://github.com/kubed-io/talent-show",
+  "license": "MIT",
+  "keywords": [
+    "grafana",
+    "dashboards",
+    "observability",
+    "rules"
+  ]
+}

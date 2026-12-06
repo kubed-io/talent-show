@@ -50,14 +50,17 @@
     {
       "name": "tidy",
       "source": "./plugins/tidy",
-      "description": "Cleanup skills for code an agent wrote. natural-writing: comments, docstrings, commit messages, pull requests, READMEs and specs that read like a careful engineer wrote them, and a pass that trims the rest. python-refactor: restructuring Python without changing what it does.",
+      "description": "Cleanup skills for code an agent wrote. natural-writing: comments, docstrings, commit messages, pull requests, READMEs and specs that read like a careful engineer wrote them, and a pass that trims the rest. python-refactor: restructuring Python without changing what it does. Rules: house rules, YAML style, and JSON6902-only kustomize patches.",
       "category": "development",
       "keywords": [
         "writing",
         "comments",
         "docstrings",
         "refactoring",
-        "python"
+        "python",
+        "rules",
+        "yaml",
+        "kustomize"
       ]
     },
     {
@@ -93,6 +96,29 @@
         "agents",
         "kb",
         "mod"
+      ]
+    },
+    {
+      "name": "n8n-rules",
+      "source": "./plugins/n8n-rules",
+      "description": "Rules for n8n workflow exports: stable node ids, connections keyed by name, credentials by reference, and no instance details committed.",
+      "category": "workflows",
+      "keywords": [
+        "n8n",
+        "workflows",
+        "rules"
+      ]
+    },
+    {
+      "name": "grafana-rules",
+      "source": "./plugins/grafana-rules",
+      "description": "Rules for Grafana dashboard JSON: stable uids, datasources through template variables, and no hardcoded hosts.",
+      "category": "observability",
+      "keywords": [
+        "grafana",
+        "dashboards",
+        "observability",
+        "rules"
       ]
     }
   ]

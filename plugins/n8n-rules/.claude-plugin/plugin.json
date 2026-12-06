@@ -1,0 +1,18 @@
+{
+  "name": "n8n-rules",
+  "displayName": "n8n rules",
+  "description": "Rules for n8n workflow exports: stable node ids, connections keyed by name, credentials by reference, and no instance details committed.",
+  "version": "0.1.0",
+  "author": {
+    "name": "kubed-io",
+    "url": "https://github.com/kubed-io"
+  },
+  "homepage": "https://github.com/kubed-io/talent-show/tree/main/plugins/n8n-rules",
+  "repository": "https://github.com/kubed-io/talent-show",
+  "license": "MIT",
+  "keywords": [
+    "n8n",
+    "workflows",
+    "rules"
+  ]
+}
