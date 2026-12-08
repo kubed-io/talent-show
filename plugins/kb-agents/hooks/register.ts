@@ -1,157 +1,232 @@
 import type { Register } from 'claude-code'
 import {
   agentName,
-  type Card,
-  type Got,
+  indexRows,
+  indexUris,
+  inScope,
+  listedUris,
   type Options,
-  parse,
+  persistedPath,
+  READ_SKILL,
   readOptions,
-  request,
-  scopeUrl,
-  secretPath,
-  tokenRequest,
+  type Row,
+  servedSkills,
   toSpec,
-  withQuery,
-} from './kb.ts'
+} from './agents.ts'
 import {
-  bare,
+  isSkillUri,
   learnedKeys,
-  libraryOf,
-  listingServers,
   localPath,
   lookup,
-  readToolCall,
   resourceText,
-  isSkillUri,
   rewriteCommand,
   skillUris,
-  toolText,
 } from './skillfiles.ts'
 
-// The agent types in kb's roster at the last load. A type can't be unregistered, so one that
-// has left the roster since is hidden from the model instead (agent.offer, below).
-let loaded = new Set<string>()
+// Agents come only through the session's own MCP connections, with the resource built-ins: each
+// server's sign-in is Claude Code's, and no URL is ever configured here.
+//
+// When: under `-p` the servers connect before any session is bound, where `$.tool.call` and
+// `$.agent.register` throw, so `mcp.connect` only notes them and `session.start` loads them. A
+// gateway's listing fills in a moment after it connects, so the start waits for it, briefly.
+// Interactively a server may connect after the start: `mcp.connect` loads it then. A server
+// still unlisted gets one more look at the next turn, and `/kb-agents` loads everything again.
+
+// The servers that connected, by the name /mcp lists.
+const connected = new Set<string>()
+// Each server's listed URIs at its last load: where a skill file may be read.
+const listings = new Map<string, string[]>()
+// The agent types registered, and the server each came from. First server wins a name.
+const roster = new Map<string, string>()
+// Servers whose listing was still empty when the start stopped waiting.
+const unlisted = new Set<string>()
+let started = false
+let retried = false
 // The registrations under way, one load's after the last's.
 let registering: Promise<unknown> = Promise.resolve()
-let id = 0
-// The next load, before the token it signed in with runs out.
-let refresh: { cancel: () => void } | undefined
-// The runner's token from the last sign-in, for the mod's own reads of kb.
-let headers: Record<string, string> | undefined
 // Which connected server answered for a skill's folder or library, learned from the model's
 // reads. Kept for the session only: server names are this session's config.
-const servers = new Map<string, string>()
+const learned = new Map<string, string>()
 // Where this session's copies of skill files go: its scratchpad, found once.
 let scratch: string | undefined
 let launchCwd = ''
 
-async function rpc($: any, o: Options, method: string, params: Record<string, unknown>) {
-  const res = await $.http.fetch(scopeUrl(o), request(method, params, ++id))
-  return parse(method, res.text)
+const POLL_MS = 250
+// The start stops waiting once no listing that points at agents has come in for this long. A
+// gateway's listing came in 1.2 s after the direct servers' in a run under -p (2.1.332).
+const QUIET_MS = 2000
+// How long the start waits on Claude Code's answers to its registers.
+const REGISTER_WAIT_MS = 3000
+
+// A tool's answer as text, read from its file when it was too long to come back whole. Core
+// sets `text`; a hook that answers gives only its `result`.
+async function toolText($: any, r: any): Promise<string> {
+  const result = r?.result
+  const text = String(r?.text ?? (typeof result === 'string' ? result : JSON.stringify(result ?? '')))
+  const path = persistedPath(text)
+  return path ? await $.fs.read(path) : text
 }
 
-type Fetched = { c: Card; g?: Got; err: string }
-
-// kb's roster in this scope, then each definition: the part of a load that waits on kb.
-async function fetchRoster($: any, o: Options): Promise<Fetched[]> {
-  const listed = await rpc($, o, 'agents/list', {})
-  const cards: Card[] = (listed?.agents ?? []).filter(
-    (c: Card) => !o.agents.length || o.agents.includes(c.name),
-  )
-  return Promise.all(
-    cards.map(c =>
-      rpc($, o, 'agents/get', { name: c.name }).then(
-        (g: Got) => ({ c, g, err: '' }),
-        (err: Error) => ({ c, err: err.message }),
-      ),
-    ),
-  )
+async function readResource($: any, server: string, uri: string): Promise<string> {
+  const r = await $.tool.call({ tool: 'ReadMcpResourceTool', server, uri })
+  if (r.deny || r.isError) throw new Error(`${server}: ${r.deny ?? r.text}`)
+  return resourceText(await toolText($, r), uri)
 }
 
-// One register per agent. Claude Code answers a register only once the session binds, which
-// at a busy start comes many seconds after kb answered, so nothing here is timed.
-async function registerAll($: any, o: Options, got: Fetched[]): Promise<string> {
-  const now: string[] = []
-  const problems: string[] = []
-  for (const { c, g, err } of got) {
-    if (!g) {
-      problems.push(`${c.name}: ${err}`)
-      continue
-    }
-    try {
-      const { agent } = await $.agent.register(toSpec(c, g, o))
-      now.push(agent)
-    } catch (e) {
-      problems.push(`${c.name}: ${(e as Error).message}`)
-    }
-  }
-  const scope = scopeUrl(o).slice(o.url.length) || 'everything'
-  return [`${now.length} agents from kb (${scope}): ${now.join(', ') || 'none'}`, ...problems].join('\n')
+async function listServer($: any, server: string): Promise<string[]> {
+  const r = await $.tool.call({ tool: 'ListMcpResourcesTool', server })
+  // An error is the server's answer, not a listing still on its way: no use waiting for it.
+  if (r.deny || r.isError) throw new Error(`listing refused: ${String(r.deny ?? r.text).slice(0, 200)}`)
+  return listedUris(await toolText($, r))
 }
 
-type SignIn = { headers?: Record<string, string>; expiresIn?: number }
-
-// A runner's token, read the way bin/mcp-headers reads it. Without a client, its secret or an
-// endpoint there is none, and the servers' own sign-in applies.
-async function signIn($: any): Promise<SignIn> {
-  const client = await $.env.get('KUBED_MCP_CLIENT')
-  const endpoint = await $.env.get('MCP_OIDC_ENDPOINT')
-  if (!client || !endpoint) return {}
-  let secret: string
+// The servers to look at: those that connected, and those the session's whole listing names.
+// A plugin installed mid-session hears no `mcp.connect`, so the listing is how it finds them.
+async function knownServers($: any, o: Options): Promise<string[]> {
+  const servers = new Set([...connected, ...o.servers])
   try {
-    secret = await $.fs.read(secretPath(client))
+    const r = await $.tool.call({ tool: 'ListMcpResourcesTool' })
+    const rows = JSON.parse(await toolText($, r))
+    if (Array.isArray(rows)) for (const row of rows) if (typeof row?.server === 'string') servers.add(row.server)
   } catch {
-    return {}
+    // no resource tools yet, or nothing listed
   }
-  const res = await $.http.fetch(endpoint, tokenRequest(client, secret))
-  if (!res.ok) throw new Error(`${endpoint} refused ${client}: ${res.status}`)
-  const { access_token, expires_in } = JSON.parse(res.text)
-  return { headers: { Authorization: `Bearer ${access_token}` }, expiresIn: Number(expires_in) || undefined }
+  return [...servers]
 }
 
-// Loads again at 80% of the token's life, so an agent started late still signs in.
-function scheduleRefresh($: any, o: Options, expiresIn?: number) {
-  refresh?.cancel()
-  refresh = undefined
-  if (!expiresIn) return
-  refresh = $.clock.after(expiresIn * 800, () =>
-    load($, o)
-      .then(({ registered }) => registered)
-      .then(
-        text => $.ui.log(`kb-agents: refreshed: ${text}`, { to: 'debug' }),
-        err => $.ui.log(`kb-agents: refresh failed: ${(err as Error).message}`),
-      ),
+type Found = { row: Row; markdown: string; server: string; skills: Record<string, string | undefined> }
+type Loaded = { found: Found[]; problems: string[]; listed: string[] }
+
+// The served skills an agent preloads, each read from the server that serves the agent.
+async function readSkills($: any, server: string, row: Row): Promise<Record<string, string | undefined>> {
+  const out: Record<string, string | undefined> = {}
+  await Promise.all(
+    Object.entries(servedSkills(row)).map(async ([name, uri]) => {
+      out[name] = await readResource($, server, uri).catch(() => undefined)
+    }),
   )
+  return out
 }
 
-async function signInAndFetch($: any, o: Options): Promise<{ auth: SignIn; got: Fetched[] }> {
-  const auth = await signIn($)
-  headers = auth.headers
-  return { auth, got: await fetchRoster($, { ...o, headers: auth.headers }) }
+// One listed server's agents: each index its listing points at, then each agent file.
+async function loadServer($: any, o: Options, server: string, uris: string[]) {
+  const found: Found[] = []
+  const problems: string[] = []
+  const indexes = indexUris(uris).filter(i => inScope(o, i))
+  await Promise.all(
+    indexes.map(async index => {
+      let rows: Row[]
+      try {
+        rows = indexRows(await readResource($, server, index))
+      } catch {
+        return // not every namespace serves agents
+      }
+      for (const row of rows) {
+        if (o.agents.length && !o.agents.includes(row.name)) continue
+        try {
+          const markdown = await readResource($, server, row.uri)
+          found.push({ row, markdown, server, skills: await readSkills($, server, row) })
+        } catch (err) {
+          problems.push(`${row.name} (${server}): ${(err as Error).message}`)
+        }
+      }
+    }),
+  )
+  return { found, problems }
 }
 
-// Waits on kb (its sign-in, agents/list, agents/get) for at most timeout_ms: kb being down
-// costs its agents, nothing more. Then registers them, untimed, and resolves at once with
-// `registered`, what the registering comes to, so the session's start never waits on Claude
-// Code's own binding. (Wrapped: an async function returning a promise would wait on it.)
-async function load($: any, o: Options): Promise<{ registered: Promise<string> }> {
-  if (!o.url) throw new Error('no url: set the url option to kb')
-  const stop = new AbortController()
-  const late = $.clock.sleep(o.timeoutMs, { signal: stop.signal }).then(() => {
-    throw new Error(`kb didn't answer within ${o.timeoutMs} ms`)
-  })
-  let fetched: { auth: SignIn; got: Fetched[] }
-  try {
-    fetched = await Promise.race([signInAndFetch($, o), late])
-  } finally {
-    stop.abort()
+// Lists each server until it answers with resources, then loads it; each server on its own, so
+// none waits on another's reads. Named servers (the `servers` option) are waited for until the
+// deadline. Otherwise a server that never lists (a tool-only one) can't be told from a gateway
+// whose listing is still on its way, so the waiting ends once no listing that points at agents
+// has come in for QUIET_MS. Returns what it found and the servers still unlisted.
+async function loadServers($: any, o: Options, servers: string[], waitMs: number) {
+  const wanted = [...new Set(servers)].filter(s => !o.servers.length || o.servers.includes(s))
+  const loaded: Loaded = { found: [], problems: [], listed: [] }
+  const left: string[] = []
+  const begun = await $.clock.now()
+  const clock = { deadline: begun + waitMs, lastNew: begun }
+  await Promise.all(wanted.map(server => pollServer($, o, server, clock, loaded, left)))
+  return { ...loaded, unlisted: left }
+}
+
+async function pollServer(
+  $: any,
+  o: Options,
+  server: string,
+  clock: { deadline: number; lastNew: number },
+  loaded: Loaded,
+  left: string[],
+) {
+  for (;;) {
+    let uris: string[]
+    try {
+      uris = await listServer($, server)
+    } catch (err) {
+      loaded.problems.push(`${server}: ${(err as Error).message}`)
+      return
+    }
+    if (uris.length) {
+      listings.set(server, uris)
+      loaded.listed.push(server)
+      if (indexUris(uris).length) clock.lastNew = await $.clock.now()
+      const { found, problems } = await loadServer($, o, server, uris)
+      loaded.found.push(...found)
+      loaded.problems.push(...problems)
+      return
+    }
+    const now = await $.clock.now()
+    if (now >= clock.deadline || (!o.servers.length && now - clock.lastNew >= QUIET_MS)) {
+      left.push(server)
+      return
+    }
+    await $.clock.sleep(POLL_MS)
   }
-  const { auth, got } = fetched
-  loaded = new Set(got.filter(f => f.g).map(f => `kb-agents:${agentName(f.c.name)}`))
-  scheduleRefresh($, o, auth.expiresIn)
-  const registered = registering.then(() => registerAll($, { ...o, headers: auth.headers }, got))
+}
+
+// One register per agent, a name another server already gave skipped. A server listed again
+// drops the agents it no longer serves, which agent.offer then withholds. Claude Code answers a
+// register only once the session binds, so nothing here is timed.
+async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> {
+  const now: string[] = []
+  const problems = [...loaded.problems]
+  for (const [type, server] of roster) if (loaded.listed.includes(server)) roster.delete(type)
+  let toolNames = new Set<string>()
+  try {
+    toolNames = new Set((await $.tool.list()).map((t: any) => t.name))
+  } catch {
+    // no tool list: bare tool names stay as written
+  }
+  for (const { row, markdown, server, skills } of loaded.found) {
+    const type = `kb-agents:${agentName(row.name)}`
+    const owner = roster.get(type)
+    if (owner && owner !== server) continue
+    try {
+      const { agent } = await $.agent.register(toSpec(row, markdown, server, o, { toolNames, skills }))
+      roster.set(agent, server)
+      now.push(`${agent} (${server})`)
+    } catch (err) {
+      problems.push(`${row.name} (${server}): ${(err as Error).message}`)
+    }
+  }
+  return [`${now.length} agents: ${now.join(', ') || 'none'}`, ...problems].join('\n')
+}
+
+// Loads these servers, then queues their registering behind any under way. Resolves once the
+// loading is done, with `registered`, what the registering comes to: the start never waits on
+// Claude Code's own binding. (Wrapped: an async function returning a promise would wait on it.)
+async function load($: any, o: Options, servers: string[], waitMs: number) {
+  const loaded = await loadServers($, o, servers, waitMs)
+  const registered = registering.then(() => registerAll($, o, loaded))
   registering = registered.catch(() => {})
-  return { registered: registered.then(text => (auth.headers ? text : `${text} (no runner token)`)) }
+  return { unlisted: loaded.unlisted, registered }
+}
+
+function report($: any, registered: Promise<string>) {
+  registered.then(
+    text => $.ui.log(`kb-agents: ${text}`, { to: 'debug' }),
+    err => $.ui.log(`kb-agents: no agents registered: ${(err as Error).message}`),
+  )
 }
 
 // A session's scratchpad is /tmp/claude-<uid>/<project>/<session id>/scratchpad, which no API
@@ -179,81 +254,113 @@ async function scratchRoot($: any): Promise<string> {
   return (scratch = `/tmp/kb-agents-${sid}/kb-skills`)
 }
 
-async function viaServer($: any, server: string, uri: string): Promise<string> {
-  const r = await $.tool.call({ tool: 'ReadMcpResourceTool', server, uri })
-  if (r.deny || r.isError) throw new Error(`${server}: ${r.deny ?? r.text}`)
-  return resourceText(r.text, uri)
-}
-
-// The mod's own kb, scoped to the URI's library: skills_url with the runner's token, then the
-// in-cluster url. What a kb agent's own kb-skills server reads.
-async function viaKb($: any, o: Options, uri: string): Promise<string> {
-  const params: [string, string][] = [['library', libraryOf(uri)], ['resources', 'off'], ['prompts', 'off']]
+// The server asked for, else the one learned for it, else those whose listing serves its
+// library, else every server that served agents, else every connected one.
+async function fetchSkillFile($: any, uri: string, first?: string): Promise<{ text: string; via: string }> {
+  const library = learnedKeys(uri)[1]
+  const listed = [...listings].filter(([, uris]) => uris.some(u => u.startsWith(`${library}/`))).map(([s]) => s)
+  const order = [first, lookup(learned, uri), ...listed, ...new Set(roster.values()), ...connected]
   const problems: string[] = []
-  for (const base of new Set([o.skillsUrl, o.url].filter(Boolean))) {
+  for (const server of new Set(order.filter((s): s is string => !!s))) {
     try {
-      const call = readToolCall(bare(uri), ++id)
-      const res = await $.http.fetch(withQuery(base, params), { ...call, headers: { ...call.headers, ...headers } })
-      return toolText(parse('read_resource', res.text), uri)
+      const text = await readResource($, server, uri)
+      for (const key of learnedKeys(uri)) learned.set(key, server)
+      return { text, via: server }
     } catch (err) {
       problems.push((err as Error).message)
     }
   }
-  throw new Error(problems.join('; '))
-}
-
-// The server learned for it, else those whose listing serves its library, else the mod's kb.
-async function fetchSkillFile($: any, o: Options, uri: string): Promise<{ text: string; via: string }> {
-  const tried = new Set<string>()
-  const learned = lookup(servers, uri)
-  if (learned) {
-    tried.add(learned)
-    try {
-      return { text: await viaServer($, learned, uri), via: learned }
-    } catch {}
-  }
-  let listing: unknown = []
-  try {
-    listing = JSON.parse((await $.tool.call({ tool: 'ListMcpResourcesTool' })).text ?? '[]')
-  } catch {}
-  for (const server of listingServers(listing, uri)) {
-    if (tried.has(server)) continue
-    tried.add(server)
-    try {
-      const text = await viaServer($, server, uri)
-      for (const key of learnedKeys(uri)) servers.set(key, server)
-      return { text, via: server }
-    } catch {}
-  }
-  return { text: await viaKb($, o, uri), via: 'kb' }
+  throw new Error(problems.length ? problems.join('; ') : 'no connected server serves it')
 }
 
 export const register: Register = (on, options) => {
   const o = readOptions(options)
 
+  // Notes each server as it connects. Once a session is bound, loads it too.
+  on('mcp.connect', async ($, e, next) => {
+    const r: any = await next(e)
+    const value = r?.value
+    if (value?.isConnected && typeof value.server === 'string') {
+      connected.add(value.server)
+      if (started) {
+        load($, o, [value.server], o.timeoutMs).then(
+          ({ registered }) => report($, registered),
+          err => $.ui.log(`kb-agents: ${value.server}: ${(err as Error).message}`, { to: 'debug' }),
+        )
+      }
+    }
+    return r
+  })
+
   on('session.start', async ($, e, next) => {
     launchCwd = e.cwd
+    started = true
     await $.command.register({
       name: 'kb-agents',
-      description: "Loads kb's agents again, and lists them",
+      description: "Loads the agents the connected MCP servers serve again, and lists them",
+    })
+    await $.tool.register({
+      name: 'read_skill',
+      description:
+        'Reads a skill file served over MCP, by its skill:// URI (a gateway may prefix it, as in ' +
+        'kb+skill://), through this session\'s own MCP connections. Name the server the URI came ' +
+        'from when you know it.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uri: { type: 'string', description: 'The skill:// URI of the file' },
+          server: { type: 'string', description: 'The MCP server that serves it' },
+        },
+        required: ['uri'],
+      },
     })
     try {
-      const { registered } = await load($, o)
-      registered.then(
-        text => $.ui.log(`kb-agents: ${text}`, { to: 'debug' }),
-        err => $.ui.log(`kb-agents: no agents registered: ${(err as Error).message}`),
-      )
+      const { unlisted: left, registered } = await load($, o, await knownServers($, o), o.timeoutMs)
+      for (const s of left) unlisted.add(s)
+      report($, registered)
+      // The first turn takes the agent types there when the start ends: one registered a moment
+      // later waits for the second. Claude Code may answer a register only once the session
+      // binds, which a busy interactive start delays, so the wait is capped.
+      const stop = new AbortController()
+      await Promise.race([registered.catch(() => {}), $.clock.sleep(REGISTER_WAIT_MS, { signal: stop.signal }).catch(() => {})])
+      stop.abort()
     } catch (err) {
       $.ui.log(`kb-agents: no agents loaded: ${(err as Error).message}`)
     }
     return next(e)
   })
 
+  // A server that hadn't listed by the start's end gets one more look. Its agents are there from
+  // the next turn whatever this turn waits, so the turn doesn't wait.
+  on('turn.start', async ($, e, next) => {
+    if (!retried && unlisted.size) {
+      retried = true
+      const servers = [...unlisted]
+      unlisted.clear()
+      load($, o, servers, 0).then(
+        ({ registered }) => report($, registered),
+        err => $.ui.log(`kb-agents: ${(err as Error).message}`, { to: 'debug' }),
+      )
+    }
+    return next(e)
+  })
+
   on('command.run', { command: 'kb-agents' }, async $ => {
     try {
-      return { text: await (await load($, o)).registered }
+      return { text: await (await load($, o, await knownServers($, o), o.timeoutMs)).registered }
     } catch (err) {
       return { text: `No agents loaded: ${(err as Error).message}` }
+    }
+  })
+
+  // The agents' skill reader, a subagent's way to the resources it can't read itself.
+  on('tool.call', { tool: READ_SKILL }, async ($, e) => {
+    const { uri, server } = e as any
+    if (typeof uri !== 'string' || !isSkillUri(uri)) return { deny: `${uri} isn't a skill:// URI` }
+    try {
+      return { result: (await fetchSkillFile($, uri, typeof server === 'string' ? server : undefined)).text }
+    } catch (err) {
+      return { deny: `couldn't read ${uri}: ${(err as Error).message}` }
     }
   })
 
@@ -263,7 +370,7 @@ export const register: Register = (on, options) => {
     const { server, uri } = e as any
     if (!r.deny && !r.isError && typeof uri === 'string' && isSkillUri(uri)) {
       try {
-        for (const key of learnedKeys(uri)) servers.set(key, server)
+        for (const key of learnedKeys(uri)) learned.set(key, server)
       } catch {}
     }
     return r
@@ -280,7 +387,7 @@ export const register: Register = (on, options) => {
     for (const uri of uris) {
       try {
         const path = localPath(root, uri)
-        const { text, via } = await fetchSkillFile($, o, uri)
+        const { text, via } = await fetchSkillFile($, uri)
         await $.fs.write(path, text)
         paths.set(uri, path)
         $.ui.log(`kb-agents: ${uri} from ${via} at ${path}`, { to: 'debug' })
@@ -293,7 +400,8 @@ export const register: Register = (on, options) => {
     return problems.length && !r.deny ? { ...r, context: [...(r.context ?? []), ...problems] } : r
   })
 
+  // A type can't be unregistered: one no server serves any more is withheld from the model.
   on('agent.offer', async ($, e, next) =>
-    e.agent.startsWith('kb-agents:') && !loaded.has(e.agent) ? { isOffered: false } : next(e),
+    e.agent.startsWith('kb-agents:') && !roster.has(e.agent) ? { isOffered: false } : next(e),
   )
 }

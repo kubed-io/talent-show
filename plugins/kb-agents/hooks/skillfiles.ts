@@ -109,11 +109,6 @@ export function localPath(root: string, uri: string): string {
   return `${root}/${segments(uri).join('/')}`
 }
 
-// The library a kb address names first: `skill://drawio/drawio/x` is in `drawio`.
-export function libraryOf(uri: string): string {
-  return segments(uri)[0]
-}
-
 // What a read teaches: the folder the file is in, and the library above it, each keyed with
 // the URI's own prefix, since a prefix names one connection's spelling.
 export function learnedKeys(uri: string): string[] {
@@ -131,17 +126,6 @@ export function lookup(servers: ReadonlyMap<string, string>, uri: string): strin
   return best === undefined ? undefined : servers.get(best)
 }
 
-// Servers whose listing holds a URI of the same library, in the same spelling.
-export function listingServers(listing: unknown, uri: string): string[] {
-  const library = learnedKeys(uri)[1]
-  const rows = Array.isArray(listing) ? listing : []
-  const found = rows
-    .filter((r: any) => typeof r?.uri === 'string' && typeof r?.server === 'string')
-    .filter((r: any) => r.uri.startsWith(`${library}/`))
-    .map((r: any) => r.server as string)
-  return [...new Set(found)]
-}
-
 // The text a ReadMcpResourceTool call answered with, or why there is none.
 export function resourceText(text: string | undefined, uri: string): string {
   let contents: any[] = []
@@ -154,37 +138,4 @@ export function resourceText(text: string | undefined, uri: string): string {
   if (typeof c?.text === 'string') return c.text
   if (c?.blob !== undefined) throw new Error(`${uri} is a binary file, which a mod can't write`)
   throw new Error(`${uri}: the read returned no content`)
-}
-
-// kb's read_resource tool, for the mod's own kb.
-export function readToolCall(uri: string, id: number) {
-  return {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json, text/event-stream',
-      'MCP-Protocol-Version': '2026-07-28',
-      'Mcp-Method': 'tools/call',
-      'Mcp-Name': 'read_resource',
-    },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id,
-      method: 'tools/call',
-      params: {
-        name: 'read_resource',
-        arguments: { uri },
-        _meta: {
-          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-          'io.modelcontextprotocol/clientCapabilities': {},
-        },
-      },
-    }),
-  }
-}
-
-export function toolText(result: any, uri: string): string {
-  const text = result?.content?.[0]?.text
-  if (result?.isError || typeof text !== 'string') throw new Error(`${uri}: ${text ?? 'no content'}`)
-  return text
 }

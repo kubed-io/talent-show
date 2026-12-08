@@ -90,7 +90,7 @@
       "name": "kb-agents",
       "source": "./plugins/kb-agents",
       "defaultEnabled": false,
-      "description": "A mod that loads the subagents kb serves when a session starts, narrowed by library, category and tag.",
+      "description": "A mod that loads the subagents the kubed MCP servers serve as agent:// resources, through the session's own MCP connections.",
       "category": "hooks",
       "keywords": [
         "agents",

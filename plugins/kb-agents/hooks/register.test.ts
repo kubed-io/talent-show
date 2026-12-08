@@ -1,71 +1,224 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-const OPTIONS = { options: { url: 'http://kb/mcp', library: 'drawio', timeout_ms: 5000 } }
+const OPTIONS = { options: { timeout_ms: 5000 } }
 
-// kb's answers to agents/list and agents/get, each a JSON-RPC result.
-function kb(body: string) {
-  const { id, method } = JSON.parse(body)
-  const result =
-    method === 'agents/list'
-      ? { agents: [{ name: 'drawio_diagrammer', description: 'Draws diagrams' }] }
-      : { agent: 'drawio_diagrammer', instructions: 'You draw diagrams.' }
-  return { status: 200, ok: true, headers: {}, text: JSON.stringify({ jsonrpc: '2.0', id, result }) }
+const DRAWIO_ROW = {
+  name: 'drawio_diagrammer',
+  uri: 'kb+agent://drawio/diagrammer.md',
+  description: 'Draws diagrams',
+  _meta: { 'io.kubed/agent': { name: 'drawio_diagrammer', frontmatter: { name: 'diagrammer', model: 'sonnet' } } },
+}
+// selenium-flow's explorer as its index serves it: its own tools bare, its skills by URI.
+const EXPLORER_ROW = {
+  name: 'explorer',
+  uri: 'agent://selenium-flow/explorer.md',
+  description: 'Explores a site',
+  _meta: {
+    'io.kubed/agent': {
+      name: 'explorer',
+      frontmatter: { name: 'explorer', tools: ['open_session', 'Read'], skills: ['driving-a-browser'] },
+      skills: { 'driving-a-browser': 'skill://selenium-flow/driving-a-browser/SKILL.md' },
+    },
+  },
 }
 
-// The engine beneath the plugin: no runner sign-in, a log, and a session to start.
-function engine(on: any, { kbAfter = 0, registerAfter = 0 } = {}) {
+// Each server as the session's connections see it: what it lists, and what reads by URI.
+type Served = { list: string[]; read: Record<string, string> }
+const SERVED: Record<string, Served> = {
+  drawio: {
+    list: ['skill://kb/drawio/drawio/SKILL.md'],
+    read: {
+      'kb+agent://drawio/_index.json': JSON.stringify([DRAWIO_ROW]),
+      'kb+agent://drawio/diagrammer.md': '---\nname: diagrammer\n---\nYou draw diagrams.',
+      'skill://kb/drawio/drawio/scripts/check.py': 'print("ok")',
+    },
+  },
+  'selenium-flow': {
+    list: ['skill://selenium-flow/driving-a-browser/SKILL.md'],
+    read: {
+      'agent://selenium-flow/_index.json': JSON.stringify([EXPLORER_ROW]),
+      'agent://selenium-flow/explorer.md': '---\nname: explorer\n---\nExplore.',
+      'skill://selenium-flow/driving-a-browser/SKILL.md': '---\nname: driving-a-browser\n---\n# Driving a browser\nPrefer extract.',
+    },
+  },
+  jina: { list: [], read: {} },
+}
+
+const NONE = 'No resources found. MCP servers may still provide tools even if they have no resources.'
+
+// The engine beneath the plugin. `listsAt` holds a server's listing back until that time, as a
+// gateway's is for a moment after it connects.
+function engine(on: any, { listsAt = {} as Record<string, number>, served = SERVED, registerAfter = 0 } = {}) {
   const clock = mock.clock(on)
-  mock.env(on, {})
   const logs: string[] = []
+  const specs: any[] = []
+  const reads: string[] = []
   on('command.register', () => ({ value: { command: 'kb-agents' } }))
+  on('tool.register', (_: any, e: any) => ({ value: { tool: `mcp__kb-agents__${e.name}` } }))
   on('ui.log', (_: any, e: any) => {
     logs.push(e.text)
     return { value: undefined }
   })
-  on('http.fetch', async (_: any, e: any) => {
-    if (kbAfter) await clock.sleep(kbAfter)
-    return { value: kb(e.init.body) }
+  on('mcp.connect', (_: any, e: any) => ({ value: { isConnected: true, server: e.server } }))
+  on('tool.call', async (_: any, e: any) => {
+    const s = served[e.server]
+    if (e.tool === 'ListMcpResourcesTool') {
+      const ready = (server: string) => clock.now() >= (listsAt[server] ?? 0)
+      const names = e.server ? (s ? [e.server] : []) : Object.keys(served)
+      const rows = names.filter(ready).flatMap(n => served[n].list.map(uri => ({ uri, server: n })))
+      return { result: rows.length ? rows : NONE }
+    }
+    if (e.tool === 'ReadMcpResourceTool') {
+      reads.push(`${e.server} ${e.uri}`)
+      const text = s?.read[e.uri]
+      if (text === undefined) return { isError: true, result: undefined, text: `Resource not found: ${e.uri}` }
+      return { result: { contents: [{ uri: e.uri, text }] } }
+    }
+    return { deny: `no ${e.tool} here` }
   })
   on('agent.register', async (_: any, e: any) => {
-    // Claude Code answers a register once the session binds, seconds into a busy start.
+    // Claude Code answers a register once the session binds, later at a busy start.
     if (registerAfter) await clock.sleep(registerAfter)
+    specs.push(e)
     return { value: { agent: `kb-agents:${e.name}` } }
   })
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
-  return { clock, logs }
+  on('agent.offer', () => ({ isOffered: true }))
+  on('tool.list', () => ({ value: [{ name: 'Read' }, { name: 'mcp__selenium-flow__open_session' }] }))
+  return { clock, logs, specs, reads }
 }
 
-test("a register Claude Code answers late isn't blamed on kb, and the start doesn't wait on it", OPTIONS, async ($, on) => {
-  const { clock, logs } = engine(on, { registerAfter: 14_000 })
-
-  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  let isStarted = false
-  started.then(() => (isStarted = true))
+test('the start loads every connected server through its resources, and no URL is involved', OPTIONS, async ($, on) => {
+  const { clock, logs, specs, reads } = engine(on)
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
   await clock.settle()
-  expect(isStarted).toBe(true)
 
-  await clock.advance(15_000)
-  await started
-  expect(logs.some(l => l.includes("didn't answer"))).toBe(false)
-  expect(logs).toContain('kb-agents: 1 agents from kb (?library=drawio): kb-agents:drawio_diagrammer (no runner token)')
+  expect(specs.map(s => s.name).sort()).toEqual(['drawio_diagrammer', 'explorer'])
+  const explorer = specs.find(s => s.name === 'explorer')
+  // Its own server's tools as this session names them; its served skill read into the prompt.
+  expect(explorer.tools).toEqual([
+    'mcp__selenium-flow__open_session',
+    'Read',
+    'mcp__kb-agents__read_skill',
+    'ReadMcpResourceTool',
+    'ListMcpResourcesTool',
+    'ToolSearch',
+  ])
+  expect(explorer.skills).toBe(undefined)
+  expect(explorer.prompt.startsWith('Explore.\n\nYour skills are MCP resources on the `selenium-flow` server')).toBe(true)
+  expect(explorer.prompt).toContain(
+    '<skill name="driving-a-browser" uri="skill://selenium-flow/driving-a-browser/SKILL.md">\n# Driving a browser',
+  )
+  expect(specs.every(s => s.mcpServers === undefined)).toBe(true)
+  expect(reads).toContain('drawio kb+agent://drawio/_index.json')
+  expect(logs.some(l => l.includes('2 agents:'))).toBe(true)
 })
 
-test('a kb that never answers costs its agents after timeout_ms, and says so', OPTIONS, async ($, on) => {
-  const { clock, logs } = engine(on, { kbAfter: 60_000 })
-
+// The test engine raises no mcp.connect: the start's wait for a late gateway, the next turn's
+// look and a server connecting after the start are proven live, under claude -p.
+test("a server that hadn't listed at the start is found by /kb-agents", OPTIONS, async ($, on) => {
+  const { clock, specs } = engine(on, { listsAt: { drawio: 60_000 } })
   const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  await clock.advance(5_000)
+  await clock.advance(2_000)
   await started
-  expect(logs).toContain("kb-agents: no agents loaded: kb didn't answer within 5000 ms")
-})
+  await clock.settle()
+  expect(specs.map(s => s.name)).toEqual(['explorer'])
 
-test('/kb-agents waits for the registering and reports it', OPTIONS, async ($, on) => {
-  const { clock } = engine(on, { registerAfter: 2_000 })
-  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-
-  // It waits behind the start's own registering, still answering: two registers late.
+  await clock.advance(60_000)
   const ran = $.command.run({ command: 'kb-agents', args: '' })
   await clock.advance(2_000)
+  expect((await ran).text).toBe(
+    '2 agents: kb-agents:drawio_diagrammer (drawio), kb-agents:explorer (selenium-flow)',
+  )
+})
+
+test('the namespaces and agents options narrow what loads', { options: { namespaces: ['drawio'] } }, async ($, on) => {
+  const { clock, specs, reads } = engine(on)
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
   await clock.advance(2_000)
-  expect((await ran).text).toBe('1 agents from kb (?library=drawio): kb-agents:drawio_diagrammer (no runner token)')
+  await started
+  await clock.settle()
+  expect(specs.map(s => s.name)).toEqual(['drawio_diagrammer'])
+  expect(reads.some(r => r.includes('selenium-flow/_index.json'))).toBe(false)
+})
+
+test('/kb-agents loads again and reports what it registered', { options: { servers: ['selenium-flow'] } }, async ($, on) => {
+  const { clock } = engine(on)
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  const ran = $.command.run({ command: 'kb-agents', args: '' })
+  await clock.advance(2_000)
+  expect((await ran).text).toBe('1 agents: kb-agents:explorer (selenium-flow)')
+})
+
+test('an agent a server stops serving is withheld after a reload', OPTIONS, async ($, on) => {
+  const served = { 'selenium-flow': { ...SERVED['selenium-flow'], read: { ...SERVED['selenium-flow'].read } } }
+  const { clock } = engine(on, { served })
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  await clock.settle()
+  expect(await $.agent.offer({ agent: 'kb-agents:explorer', description: 'Explores a site' } as any)).toEqual({ isOffered: true })
+
+  served['selenium-flow'].read['agent://selenium-flow/_index.json'] = '[]'
+  const ran = $.command.run({ command: 'kb-agents', args: '' })
+  await clock.advance(2_000)
+  await ran
+  expect(await $.agent.offer({ agent: 'kb-agents:explorer', description: 'Explores a site' } as any)).toEqual({ isOffered: false })
+})
+
+test('the start waits for its registers, so the first turn has the agents', { options: { servers: ['selenium-flow'] } }, async ($, on) => {
+  const { clock, specs } = engine(on, { registerAfter: 1_000 })
+  let done = false
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  started.then(() => (done = true))
+  await clock.advance(500)
+  expect(done).toBe(false)
+  await clock.advance(1_000)
+  await clock.settle()
+  expect(done).toBe(true)
+  expect(specs.map(s => s.name)).toEqual(['explorer'])
+})
+
+test("a register Claude Code answers late doesn't hold the start past its cap", { options: { servers: ['selenium-flow'] } }, async ($, on) => {
+  const { clock, logs } = engine(on, { registerAfter: 60_000 })
+  let done = false
+  $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true }).then(() => (done = true))
+  await clock.advance(3_000)
+  await clock.settle()
+  expect(done).toBe(true)
+  await clock.advance(60_000)
+  await clock.settle()
+  expect(logs.some(l => l.includes('1 agents: kb-agents:explorer'))).toBe(true)
+})
+
+test('a named server is waited for until it lists, however quiet the others are', { options: { servers: ['drawio'] } }, async ($, on) => {
+  const { clock, specs } = engine(on, { listsAt: { drawio: 3_500 } })
+  let done = false
+  $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false }).then(() => (done = true))
+  await clock.advance(3_000)
+  expect(done).toBe(false)
+  await clock.advance(1_000)
+  await clock.settle()
+  expect(done).toBe(true)
+  expect(specs.map(s => s.name)).toEqual(['drawio_diagrammer'])
+})
+
+test("read_skill reads a skill through the session's connections, the named server first", OPTIONS, async ($, on) => {
+  const { clock, reads } = engine(on)
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  const r: any = await $.tool.call({
+    tool: 'mcp__kb-agents__read_skill',
+    uri: 'skill://kb/drawio/drawio/scripts/check.py',
+    server: 'drawio',
+  } as any)
+  expect(r.result).toBe('print("ok")')
+  expect(reads.at(-1)).toBe('drawio skill://kb/drawio/drawio/scripts/check.py')
+  const refused: any = await $.tool.call({ tool: 'mcp__kb-agents__read_skill', uri: 'k8s://default/pods' } as any)
+  expect(refused.deny).toContain("isn't a skill:// URI")
 })

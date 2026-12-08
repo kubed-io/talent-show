@@ -2,8 +2,8 @@
   "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
   "name": "kb-agents",
   "displayName": "kb-agents",
-  "version": "0.2.0",
-  "description": "Loads the subagents kb serves (agents/list, agents/get) when a session starts, narrowed by library, category and tag.",
+  "version": "0.3.0",
+  "description": "Loads the subagents the kubed MCP servers serve as agent:// resources (kb, selenium-flow, any quick-mcp server), through Claude Code's own MCP connections.",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"
@@ -12,54 +12,31 @@
   "keywords": [
     "agents",
     "kb",
+    "mcp",
     "mod"
   ],
   "defaultEnabled": false,
   "userConfig": {
-    "url": {
+    "servers": {
       "type": "string",
-      "title": "kb URL for agents",
-      "description": "kb's MCP URL, reached directly: agentgateway refuses the agents methods. Empty: no agents load.",
-      "default": ""
-    },
-    "library": {
-      "type": "string",
-      "title": "Library",
-      "description": "One library, or empty for all.",
-      "default": ""
-    },
-    "categories": {
-      "type": "string",
-      "title": "Categories",
-      "description": "Any of these categories. Empty: no category filter.",
+      "title": "MCP servers",
+      "description": "Only these MCP servers, by the name /mcp lists. Empty: every connected server.",
       "multiple": true,
       "default": []
     },
-    "tags": {
+    "namespaces": {
       "type": "string",
-      "title": "Tags",
-      "description": "Any of these entries; tags joined by a comma in one entry must all match. Empty: no tag filter.",
+      "title": "Namespaces",
+      "description": "Only these namespaces: kb's libraries, or a server's own name. Empty: every one.",
       "multiple": true,
       "default": []
     },
     "agents": {
       "type": "string",
       "title": "Agents",
-      "description": "Only these kb agent names, after the scope. Empty: every agent in scope.",
+      "description": "Only these agents, by the name the server gives them. Empty: every agent in scope.",
       "multiple": true,
       "default": []
-    },
-    "skills": {
-      "type": "boolean",
-      "title": "Give agents kb skills",
-      "description": "Connect each agent to kb's skills of its own library, as tools.",
-      "default": true
-    },
-    "skills_url": {
-      "type": "string",
-      "title": "kb URL for skills",
-      "description": "kb's MCP URL for the agents' skills, usually through the gateway. Empty: the agents get no kb skills.",
-      "default": ""
     },
     "skill_uris": {
       "type": "boolean",
@@ -70,7 +47,7 @@
     "timeout_ms": {
       "type": "number",
       "title": "Timeout (ms)",
-      "description": "How long the session's start waits for kb before going on without its agents.",
+      "description": "How long the session's start waits for the servers to list their resources before going on; a server still unlisted is looked at again at the next turn.",
       "default": 5000
     }
   }

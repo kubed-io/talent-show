@@ -48,6 +48,15 @@ plugin's `agents/*.md`. Two ways round it:
 - The agent lives in `.claude/agents/` or the user's `agents/`, or comes in
   with `--agents`.
 
+**A bare MCP tool name in a plugin agent's `tools` matches nothing.** An MCP
+tool is `mcp__<server>__<tool>`, and `<server>` is whatever name the session
+configured, which the plugin can't know. selenium-flow's `explorer.md` lists
+`open_session`, `navigate`, …: loaded with `--plugin-dir` beside a session
+server named `selenium-flow`, it had none of them, foreground or background,
+and so couldn't drive a browser. **tested** 2.1.332, `-p`. A mod can fix the
+names at registration: `$.tool.list()` gives the session's real ones
+(kb-agents does).
+
 ## Ways a plugin loads
 
 No marketplace is needed for most of them. **docs** (`plugins/loading`)
