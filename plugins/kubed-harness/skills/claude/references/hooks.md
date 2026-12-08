@@ -87,6 +87,12 @@ ES module that imports nothing but relative files. **tested** 2.1.316:
 | `'../node_modules/yaml/dist/index.js'` (CommonJS) | Passes `validate`, then fails at load: `Missing 'default' export` |
 | An ESM package that imports `'node:fs'` | Refused by `validate` and at load; the check follows imports |
 
+`claude plugin test` gives `$` the nouns `tool`, `command`, `config`, `telemetry`, `prompt`,
+`skill`, `attribution`, `vcs`, `agent`, `session`, `turn`, `ui`, `classic`: no `mcp`, so a test
+can't raise `mcp.connect`. Every outward call a mod makes needs an answer beneath
+(`on('tool.register' | 'tool.list' | 'agent.offer' | …)`), and a `tool.call` a test answers has no
+`text` (core sets it): the mod reads `result`. **tested** 2.1.332
+
 A plugin with `package.json` and an npm or Bun lockfile gets `node_modules`
 installed into its cache copy at install time. That doesn't happen for a plugin
 loaded in place, so run `npm install` yourself there. The install has no scripts,
@@ -140,7 +146,27 @@ lists the events it hooks and every `$` call it makes; read that first.
 - **A mod reads any connected server's resources with `$.tool.call({ tool:
   'ReadMcpResourceTool', server, uri })`**, on the session's own connection and sign-in (kb and
   penpot's `kb+skill://` through agentgateway, selenium-flow). `$.mcp.call` can't: it reaches a
-  server's own tools only. Call it from a hook, not `session.start`. **tested** 2.1.317
+  server's own tools only. **tested** 2.1.317. In `session.start` too, under `-p`, once the servers
+  are up; `ListMcpResourcesTool` doesn't exist until a server with resources has connected ("no
+  tool named …"). A gateway's listing may still be empty there: poll it. **tested** 2.1.332
+- **`mcp.connect` fires once per server** the engine joins, `e.server` its /mcp name; `await
+  next(e)` gives `{ value: { isConnected, server } }`, `true` even for a claude.ai connector that
+  needs sign-in. Under `-p` every server connects before the session is bound: there `$.tool.call`
+  and `$.agent.register` throw "no session is bound in this process", so note the server and act in
+  `session.start`. A plugin installed or reloaded mid-session hears none (docs, the type file):
+  find servers from `ListMcpResourcesTool`'s rows (`server`) instead. **tested** 2.1.332
+- **An agent registered after `session.start` settles misses the first turn**: `-p`'s init and
+  its one turn don't list it, and one registered in `turn.start` shows from the next turn. Await the
+  registers in `session.start` (capped: an interactive start may bind late). **tested** 2.1.332
+- **A long `$.tool.call` answer comes as a pointer**: `text` is `<persisted-output>` … `Full output
+  saved to: <path>` (a 53 KB listing did, so did one of 2 KB). Read the path with `$.fs.read`.
+  **tested** 2.1.332
+- **A mod-registered tool reaches a background subagent**, which keeps MCP tools and loses the
+  resource built-ins: `$.tool.register({ name, description, inputSchema })` answered in a
+  `tool.call` hook with `{ result }` (or `{ deny }`). `validate` refuses the other traits
+  (`isReadOnly`, `isConcurrencySafe`, `searchHint`) on 2.1.332. **tested** 2.1.332
+- `$.tool.list()` gives each tool's `name`, not its server: an MCP tool is `mcp__<server>__<tool>`,
+  the server's name with anything but letters, digits, `_` and `-` as `_`. **tested** 2.1.332
 - A mod has no scratchpad API, but the folder is `/tmp/claude-<uid>/<cwd with / as ->/<session
   id>/scratchpad` (`$.session.id()`); a mod's files there run like any other. Under `-p` the
   folder may not exist yet: the project's folder does. Seen, not documented. `$.fs.list` kinds

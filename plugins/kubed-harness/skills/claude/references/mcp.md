@@ -50,7 +50,14 @@ and whatever comes last is cut first. A subagent may not see them at all
 | Prompts | Slash commands `/mcp__<server>__<prompt>` ([prompts.md](prompts.md)) |
 
 The resource tools are built-ins, so a **background subagent doesn't have
-them**. Anything a subagent must read should be a tool.
+them**. On 2.1.332 it had none even when its `tools` named them (`-p`), nor with no `tools` (interactive and `-p`); a foreground one had them every time. 2.1.323 with them named worked (**tested**). Anything a subagent must
+read should be a tool ([agents.md](agents.md)).
+
+`ListMcpResourcesTool` answers "No resources found" both for a server with no
+resources and for one whose listing hasn't come in yet: under `-p` a gateway's
+listing (agentgateway, kb's targets) arrived 0.5–1.7 s after it connected.
+A server's `resources/list` is all it shows, so resources a server leaves unlisted
+(kubed-mcp's `agent://`) are read by URI. **tested** 2.1.332
 
 ## Skills served over MCP
 
@@ -61,9 +68,10 @@ it doesn't use the MCP skills extension (`skills/list`, `skills/get`). So:
 | Reader | Works |
 |---|---|
 | The main session | Yes, with `ReadMcpResourceTool`. Instructions that name the index help it start |
-| A background subagent | No. Give the agent the server in tools mode (mcp-kb: `?resources=off` → `list_resources`, `read_resource`) |
+| A foreground subagent | Yes, deferred: `ToolSearch` loads `ReadMcpResourceTool` (**tested** 2.1.332) |
+| A background subagent | No, whatever its `tools` says. Give it a tool that reads: a mod's `$.tool.register` tool, or the server in tools mode (mcp-kb: `?resources=off` → `list_resources`, `read_resource`) |
 | A client without resources (n8n, claude.ai) | Tools mode again |
-| Behind a multiplexing gateway (agentgateway) | Resource URIs are rewritten to `<target>+<uri>` and bare ones refused. Tools mode, or a resource prefix the server applies itself |
+| Behind a multiplexing gateway (agentgateway) | Resource URIs are rewritten to `<target>+<uri>` and bare ones refused. Tools mode, or a resource prefix the server applies itself. kb's skills list in path form instead (`skill://kb/drawio/…`), while its agents read as `kb+agent://drawio/…` (**tested** 2.1.332) |
 
 ## Long-running work
 
