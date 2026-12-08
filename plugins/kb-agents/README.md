@@ -1,41 +1,36 @@
 # kb-agents
 
-A mod that loads the subagents kb serves, when a session starts. Each one becomes
-`kb-agents:<kb name>`, with kb's prompt, model and tools, and kb's skills of its own library as
+A mod that loads the subagents the kubed MCP servers serve (kb, selenium-flow, any quick-mcp
+server) when a session starts. Each one becomes `kb-agents:<name>`, with its prompt, model and
 tools. `/kb-agents` loads them again.
 
-It reads kb through the draft agents extension (`agents/list`, `agents/get`), kubed-io/mcp-kb#33.
+It reads them only through the session's own MCP connections, with `ListMcpResourcesTool` and
+`ReadMcpResourceTool`: each server's sign-in is Claude Code's, and there is no URL to set. A
+server's agents are at `agent://<namespace>/_index.json` (`<target>+agent://…` behind
+agentgateway), and its listed `skill://` resources name the namespaces.
+
+An agent's own server's tools are named as this session names them (`mcp__<server>__<tool>`),
+the skills it preloads are read into its prompt, and it can read the rest of its server's
+skills with `ReadMcpResourceTool`.
 
 ## Options
 
 | Option | What it does |
 |---|---|
-| `url` | Where the agents come from: kb in-cluster, since agentgateway refuses the agents methods |
-| `library` | One library |
-| `categories` | Any of these categories |
-| `tags` | Any of these entries; `a,b` in one entry means both |
-| `agents` | Only these kb names |
-| `skills` | Give each agent its library's skills (default on) |
-| `skills_url` | kb through agentgateway, for those skills |
+| `servers` | Only these MCP servers, by the name /mcp lists. Named servers are also waited for, so the start is quicker and certain |
+| `namespaces` | Only these namespaces: kb's libraries, or a server's own name |
+| `agents` | Only these agents |
 | `skill_uris` | Let a Bash command name a skill's file by its `skill://` URI (default on) |
-| `timeout_ms` | How long the start waits for kb (default 5000) |
+| `timeout_ms` | How long the start waits for the servers to list their resources (default 5000) |
 
 A run sets them with `--settings`:
 
 ```json
 {
   "enabledPlugins": {"kb-agents@talent-show": true},
-  "pluginConfigs": {"kb-agents@talent-show": {"options": {"url": "https://kb.example.com/mcp", "library": "drawio"}}}
+  "pluginConfigs": {"kb-agents@talent-show": {"options": {"servers": ["drawio", "selenium-flow"]}}}
 }
 ```
 
-On a runner the skills servers sign in as kubed-runner's `bin/mcp-headers` does: `KUBED_MCP_CLIENT`,
-the client's mounted secret, and `MCP_OIDC_ENDPOINT`, the token endpoint. The mod loads again
-before the token runs out.
-
 A skill's scripts run where they are served: `python3 skill://drawio/drawio/scripts/check.py f`
-runs a copy fetched into the session's scratchpad just before the command. The file comes from the
-server the model read that skill from, else one whose listing serves its library, else kb. Text
-files only. Each kb agent's prompt says so.
-
-Under `--strict-mcp-config` the agents run without their kb skills.
+runs a copy fetched into the session's scratchpad just before the command. Text files only.

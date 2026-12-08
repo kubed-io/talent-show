@@ -1,7 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import {
   learnedKeys,
-  listingServers,
   localPath,
   lookup,
   resourceText,
@@ -53,17 +52,6 @@ test("a read teaches its folder and its library, in the URI's own spelling", asy
   expect(lookup(servers, 'skill://drawio/other/x.py')).toBe('kb')
   expect(lookup(servers, 'kb+skill://drawio/drawio/x.py')).toBe(undefined)
   expect(lookup(servers, 'skill://drawiox/a/b')).toBe(undefined)
-})
-
-test('a listing names the servers that serve a library', async () => {
-  const listing = [
-    { uri: 'kb+skill://drawio/_index.md', server: 'drawio' },
-    { uri: 'skill://superpowers/_index.md', server: 'kb' },
-    { uri: 'kb+skill://drawio/_files.md', server: 'drawio' },
-  ]
-  expect(listingServers(listing, 'kb+skill://drawio/drawio/scripts/check.py')).toEqual(['drawio'])
-  expect(listingServers(listing, 'skill://drawio/drawio/scripts/check.py')).toEqual([])
-  expect(listingServers('nonsense', 'skill://a/b/c')).toEqual([])
 })
 
 test('a resource read gives its text, and a binary file says why it is refused', async () => {
