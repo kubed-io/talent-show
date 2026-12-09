@@ -93,8 +93,10 @@ keeps every MCP tool. Two ways:
   `$.tool.call({ tool: 'ReadMcpResourceTool', server, uri })` on the session's own
   connection and sign-in. A `tool.offer` hook offers it to subagents only (`e.agentId`
   is absent in the main conversation, which has the built-in). kb-agents'
-  `mcp__kb-agents__read_resource` does this: a background agent read its skill with it,
-  and the main session's `ToolSearch` couldn't find it. **tested** 2.1.332
+  `mcp__kb-agents__read_resource` and `list_resources` do this, opt-in: an agent whose
+  `tools` names the built-in gets the copy in its place, and its text is rewritten to the
+  copy's name. A background agent read its skill with it, and the main session's
+  `ToolSearch` couldn't find it. **tested** 2.1.332
 - Give the agent the server in tools mode, inline. kubed-io/mcp-kb does this with
   `?resources=off` (`list_resources`, `read_resource`). Tested 2.1.316:
 
