@@ -151,10 +151,18 @@ lists the events it hooks and every `$` call it makes; read that first.
   tool named …"). A gateway's listing may still be empty there: poll it. **tested** 2.1.332
 - **`mcp.connect` fires once per server** the engine joins, `e.server` its /mcp name; `await
   next(e)` gives `{ value: { isConnected, server } }`, `true` even for a claude.ai connector that
-  needs sign-in. Under `-p` every server connects before the session is bound: there `$.tool.call`
-  and `$.agent.register` throw "no session is bound in this process", so note the server and act in
+  needs sign-in. Under `-p` it fires before the session is bound: there `$.tool.call` and
+  `$.agent.register` throw "no session is bound in this process", so note the server and act in
   `session.start`. A plugin installed or reloaded mid-session hears none (docs, the type file):
   find servers from `ListMcpResourcesTool`'s rows (`server`) instead. **tested** 2.1.332
+- **The event can come before the server is up, and `session.start` before both.** With only
+  selenium-flow (no `alwaysLoad`), under `-p`: `mcp.connect` settled at 30.56 s, `session.start` at
+  30.73 s, and the server "Successfully connected" at 30.86 s, with no second event. Until a server
+  that serves resources has connected, the session has **no `ListMcpResourcesTool` or
+  `ReadMcpResourceTool`**: `$.tool.call` throws `no tool named "ListMcpResourcesTool"` (a tool
+  *missing*, not deferred: deferred ones are callable). Wait for it in `session.start`: poll
+  `$.tool.list()` for the name, and treat a missing tool as "not listed yet". An `alwaysLoad` server
+  connects before the start, which is why this didn't show with kb. **tested** 2.1.332
 - **Registering a type again replaces it.** A second `$.agent.register` with the same `name`
   returned the same `{ agent }` with no error, and a spawn ran the second spec. A type can't be
   unregistered, so a mod that reloads withholds stale ones in `agent.offer`. Withhold only what a

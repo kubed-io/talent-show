@@ -48,8 +48,12 @@ const SERVED: Record<string, Served> = {
 const NONE = 'No resources found. MCP servers may still provide tools even if they have no resources.'
 
 // The engine beneath the plugin. `listsAt` holds a server's listing back until that time, as a
-// gateway's is for a moment after it connects.
-function engine(on: any, { listsAt = {} as Record<string, number>, served = SERVED, registerAfter = 0 } = {}) {
+// gateway's is for a moment after it connects. `toolsAt` holds back the resource tools
+// themselves, which arrive with the first server that serves resources.
+function engine(
+  on: any,
+  { listsAt = {} as Record<string, number>, served = SERVED, registerAfter = 0, toolsAt = 0 } = {},
+) {
   const clock = mock.clock(on)
   const logs: string[] = []
   const specs: any[] = []
@@ -66,6 +70,9 @@ function engine(on: any, { listsAt = {} as Record<string, number>, served = SERV
   on('mcp.connect', (_: any, e: any) => ({ value: { isConnected: true, server: e.server } }))
   on('tool.call', async (_: any, e: any) => {
     const s = served[e.server]
+    if (/McpResource/.test(e.tool) && clock.now() < toolsAt) {
+      return { deny: `$.tool.call: no tool named "${e.tool}" in this session` }
+    }
     if (e.tool === 'ListMcpResourcesTool') {
       const ready = (server: string) => clock.now() >= (listsAt[server] ?? 0)
       const names = e.server ? (s ? [e.server] : []) : Object.keys(served)
@@ -93,7 +100,13 @@ function engine(on: any, { listsAt = {} as Record<string, number>, served = SERV
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('agent.offer', () => ({ isOffered: true }))
   on('tool.offer', () => ({ isOffered: true }))
-  on('tool.list', () => ({ value: [{ name: 'Read' }, { name: 'mcp__selenium-flow__open_session' }] }))
+  on('tool.list', () => ({
+    value: [
+      { name: 'Read' },
+      { name: 'mcp__selenium-flow__open_session' },
+      ...(clock.now() >= toolsAt ? [{ name: 'ListMcpResourcesTool' }, { name: 'ReadMcpResourceTool' }] : []),
+    ],
+  }))
   return { clock, logs, specs, reads, ran }
 }
 
@@ -214,6 +227,39 @@ test('/kb-agents twice registers the agents both times', OPTIONS, async ($, on) 
     expect((await ran).text).toContain('kb-agents:explorer (selenium-flow)')
   }
   expect(await $.agent.offer({ agent: 'kb-agents:explorer', description: 'Explores a site' } as any)).toEqual({ isOffered: true })
+})
+
+test('a start before any resource server connects waits for the resource tools', { options: { servers: ['selenium-flow'] } }, async ($, on) => {
+  const { clock, specs } = engine(on, { toolsAt: 800 })
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  await clock.settle()
+  expect(specs.map(s => s.name)).toEqual(['explorer'])
+  expect(await $.agent.offer({ agent: 'kb-agents:explorer', description: 'Explores a site' } as any)).toEqual({ isOffered: true })
+})
+
+test('without the servers option the start waits for the resource tools too', OPTIONS, async ($, on) => {
+  const { clock, specs } = engine(on, { toolsAt: 800 })
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(4_000)
+  await started
+  await clock.settle()
+  expect(specs.map(s => s.name).sort()).toEqual(['drawio_diagrammer', 'explorer'])
+})
+
+test('resource tools that never arrive leave the servers to the next turn, not to /kb-agents', { options: { servers: ['selenium-flow'], timeout_ms: 1000 } }, async ($, on) => {
+  const { clock, specs } = engine(on, { toolsAt: 3_000 })
+  on('turn.start', (_: any, e: any) => e)
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  expect(specs).toEqual([])
+  await clock.advance(2_000)
+  await $.turn.start({ turnId: 't1', prompt: 'hi' } as any)
+  await clock.advance(2_000)
+  await clock.settle()
+  expect(specs.map(s => s.name)).toEqual(['explorer'])
 })
 
 test('the start waits for its registers, so the first turn has the agents', { options: { servers: ['selenium-flow'] } }, async ($, on) => {
