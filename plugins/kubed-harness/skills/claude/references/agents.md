@@ -86,34 +86,20 @@ nothing. One background mod agent's whole list: `Agent`, `Bash`, `Edit`, `Read`,
 `NotebookEdit`, `SendMessage`, `TaskStop`, `WebSearch`, and every MCP tool.
 
 **Resources in a background subagent.** Give it an MCP *tool* that reads them, since it
-keeps every MCP tool. Two ways:
+keeps every MCP tool. A mod wraps the built-in: `$.tool.register` a `read_resource` with
+`ReadMcpResourceTool`'s arguments (`server`, `uri`), answered by
+`$.tool.call({ tool: 'ReadMcpResourceTool', server, uri })` on the session's own
+connection and sign-in. A `tool.offer` hook offers it to subagents only (`e.agentId`
+is absent in the main conversation, which has the built-in). kb-agents'
+`mcp__kb-agents__read_resource` and `list_resources` do this, opt-in: an agent whose
+`tools` names the built-in gets the copy in its place, and its text is rewritten to the
+copy's name. A background agent read its skill with it, and the main session's
+`ToolSearch` couldn't find it. **tested** 2.1.332
 
-- A mod wraps the built-in: `$.tool.register` a `read_resource` with
-  `ReadMcpResourceTool`'s arguments (`server`, `uri`), answered by
-  `$.tool.call({ tool: 'ReadMcpResourceTool', server, uri })` on the session's own
-  connection and sign-in. A `tool.offer` hook offers it to subagents only (`e.agentId`
-  is absent in the main conversation, which has the built-in). kb-agents'
-  `mcp__kb-agents__read_resource` and `list_resources` do this, opt-in: an agent whose
-  `tools` names the built-in gets the copy in its place, and its text is rewritten to the
-  copy's name. A background agent read its skill with it, and the main session's
-  `ToolSearch` couldn't find it. **tested** 2.1.332
-- Give the agent the server in tools mode, inline. kubed-io/mcp-kb does this with
-  `?resources=off` (`list_resources`, `read_resource`). Tested 2.1.316:
-
-```yaml
----
-name: kb-reader
-description: Reads skills from the knowledge base for tasks that need one.
-mcpServers:
-- kb-tools:
-    type: http
-    url: http://kb.example.svc:8000/mcp?resources=off&prompts=off
----
-Start with list_resources, then read_resource on skill://<library>/_index.md.
-```
-
-The main session never sees `kb-tools`. The body names the starting point
-because the subagent may not get the server's instructions (below).
+A server's tools mode in an inline `mcpServers` entry (mcp-kb's `?resources=off`) also
+works (tested 2.1.316), but it needs the server's URL. That address depends on where the
+agent runs and which route's sign-in applies, so kubed-io agents never use it: they read
+through the session's own connections, as above.
 
 ### Tools the main agent doesn't have
 
