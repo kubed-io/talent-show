@@ -89,7 +89,7 @@ test('a served agent becomes a definition: the body is its prompt, the shared fr
   expect(spec.description).toBe('Draws diagrams')
   expect(spec.model).toBe('sonnet')
   expect(spec.prompt.startsWith('You draw diagrams.\n\nYour skills are MCP resources on the `drawio` server')).toBe(true)
-  expect(spec.prompt).toContain('with the mcp__kb-agents__read_skill tool')
+  expect(spec.prompt).toContain('with mcp__kb-agents__read_resource, server `drawio`')
   expect(spec.prompt.endsWith(BASH_HINT)).toBe(true)
   expect(spec.tools).toBe(undefined)
   expect(spec.mcpServers).toBe(undefined)

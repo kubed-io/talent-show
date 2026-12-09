@@ -84,6 +84,7 @@ function engine(on: any, { listsAt = {} as Record<string, number>, served = SERV
   })
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('agent.offer', () => ({ isOffered: true }))
+  on('tool.offer', () => ({ isOffered: true }))
   on('tool.list', () => ({ value: [{ name: 'Read' }, { name: 'mcp__selenium-flow__open_session' }] }))
   return { clock, logs, specs, reads }
 }
@@ -101,7 +102,7 @@ test('the start loads every connected server through its resources, and no URL i
   expect(explorer.tools).toEqual([
     'mcp__selenium-flow__open_session',
     'Read',
-    'mcp__kb-agents__read_skill',
+    'mcp__kb-agents__read_resource',
     'ReadMcpResourceTool',
     'ListMcpResourcesTool',
     'ToolSearch',
@@ -207,18 +208,28 @@ test('a named server is waited for until it lists, however quiet the others are'
   expect(specs.map(s => s.name)).toEqual(['drawio_diagrammer'])
 })
 
-test("read_skill reads a skill through the session's connections, the named server first", OPTIONS, async ($, on) => {
+test('read_resource answers as ReadMcpResourceTool does, for any URI', OPTIONS, async ($, on) => {
   const { clock, reads } = engine(on)
   const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
   await clock.advance(2_000)
   await started
   const r: any = await $.tool.call({
-    tool: 'mcp__kb-agents__read_skill',
-    uri: 'skill://kb/drawio/drawio/scripts/check.py',
+    tool: 'mcp__kb-agents__read_resource',
     server: 'drawio',
+    uri: 'kb+agent://drawio/_index.json',
   } as any)
-  expect(r.result).toBe('print("ok")')
-  expect(reads.at(-1)).toBe('drawio skill://kb/drawio/drawio/scripts/check.py')
-  const refused: any = await $.tool.call({ tool: 'mcp__kb-agents__read_skill', uri: 'k8s://default/pods' } as any)
-  expect(refused.deny).toContain("isn't a skill:// URI")
+  expect(JSON.parse(r.result).contents[0].text).toBe(JSON.stringify([DRAWIO_ROW]))
+  expect(reads.at(-1)).toBe('drawio kb+agent://drawio/_index.json')
+  const missing: any = await $.tool.call({ tool: 'mcp__kb-agents__read_resource', server: 'drawio', uri: 'x://nope' } as any)
+  expect(missing.deny).toBe('Resource not found: x://nope')
+  const bare: any = await $.tool.call({ tool: 'mcp__kb-agents__read_resource', uri: 'x://nope' } as any)
+  expect(bare.deny).toBe('server and uri are both required')
+})
+
+test('only subagents are offered read_resource: the main conversation has the built-in', OPTIONS, async ($, on) => {
+  engine(on)
+  const offer = (agentId?: string) =>
+    $.tool.offer({ tool: 'mcp__kb-agents__read_resource', provider: { plugin: 'kb-agents' }, for: 'list', agentId } as any)
+  expect(await offer()).toEqual({ isOffered: false })
+  expect(await offer('a1')).toEqual({ isOffered: true })
 })

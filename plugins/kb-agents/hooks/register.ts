@@ -7,7 +7,7 @@ import {
   listedUris,
   type Options,
   persistedPath,
-  READ_SKILL,
+  READ_RESOURCE,
   readOptions,
   type Row,
   servedSkills,
@@ -254,12 +254,12 @@ async function scratchRoot($: any): Promise<string> {
   return (scratch = `/tmp/kb-agents-${sid}/kb-skills`)
 }
 
-// The server asked for, else the one learned for it, else those whose listing serves its
-// library, else every server that served agents, else every connected one.
-async function fetchSkillFile($: any, uri: string, first?: string): Promise<{ text: string; via: string }> {
+// The server learned for it, else those whose listing serves its library, else every server
+// that served agents, else every connected one.
+async function fetchSkillFile($: any, uri: string): Promise<{ text: string; via: string }> {
   const library = learnedKeys(uri)[1]
   const listed = [...listings].filter(([, uris]) => uris.some(u => u.startsWith(`${library}/`))).map(([s]) => s)
-  const order = [first, lookup(learned, uri), ...listed, ...new Set(roster.values()), ...connected]
+  const order = [lookup(learned, uri), ...listed, ...new Set(roster.values()), ...connected]
   const problems: string[] = []
   for (const server of new Set(order.filter((s): s is string => !!s))) {
     try {
@@ -300,18 +300,17 @@ export const register: Register = (on, options) => {
       description: "Loads the agents the connected MCP servers serve again, and lists them",
     })
     await $.tool.register({
-      name: 'read_skill',
+      name: 'read_resource',
       description:
-        'Reads a skill file served over MCP, by its skill:// URI (a gateway may prefix it, as in ' +
-        'kb+skill://), through this session\'s own MCP connections. Name the server the URI came ' +
-        'from when you know it.',
+        "Reads an MCP resource by its URI from a connected MCP server, as ReadMcpResourceTool " +
+        "does, through this session's own MCP connections.",
       inputSchema: {
         type: 'object',
         properties: {
-          uri: { type: 'string', description: 'The skill:// URI of the file' },
-          server: { type: 'string', description: 'The MCP server that serves it' },
+          server: { type: 'string', description: 'The MCP server name' },
+          uri: { type: 'string', description: 'The resource URI to read' },
         },
-        required: ['uri'],
+        required: ['server', 'uri'],
       },
     })
     try {
@@ -353,16 +352,18 @@ export const register: Register = (on, options) => {
     }
   })
 
-  // The agents' skill reader, a subagent's way to the resources it can't read itself.
-  on('tool.call', { tool: READ_SKILL }, async ($, e) => {
-    const { uri, server } = e as any
-    if (typeof uri !== 'string' || !isSkillUri(uri)) return { deny: `${uri} isn't a skill:// URI` }
-    try {
-      return { result: (await fetchSkillFile($, uri, typeof server === 'string' ? server : undefined)).text }
-    } catch (err) {
-      return { deny: `couldn't read ${uri}: ${(err as Error).message}` }
-    }
+  // ReadMcpResourceTool for subagents, which don't get the built-in in the background: the
+  // same call made from here, its answer handed back as it came.
+  on('tool.call', { tool: READ_RESOURCE }, async ($, e) => {
+    const { server, uri } = e as any
+    if (typeof server !== 'string' || typeof uri !== 'string') return { deny: 'server and uri are both required' }
+    const r = await $.tool.call({ tool: 'ReadMcpResourceTool', server, uri })
+    if (r.deny || r.isError) return { deny: String(r.deny ?? r.text) }
+    return { result: await toolText($, r) }
   })
+
+  // The main conversation has ReadMcpResourceTool itself: only subagents are offered the copy.
+  on('tool.offer', { tool: READ_RESOURCE }, async ($, e, next) => (e.agentId ? next(e) : { isOffered: false }))
 
   // Learns which server serves a skill from the model's own reads.
   on('tool.call', { tool: 'ReadMcpResourceTool' }, async ($, e, next) => {
