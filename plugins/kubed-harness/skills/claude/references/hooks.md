@@ -155,6 +155,11 @@ lists the events it hooks and every `$` call it makes; read that first.
   and `$.agent.register` throw "no session is bound in this process", so note the server and act in
   `session.start`. A plugin installed or reloaded mid-session hears none (docs, the type file):
   find servers from `ListMcpResourcesTool`'s rows (`server`) instead. **tested** 2.1.332
+- **Registering a type again replaces it.** A second `$.agent.register` with the same `name`
+  returned the same `{ agent }` with no error, and a spawn ran the second spec. A type can't be
+  unregistered, so a mod that reloads withholds stale ones in `agent.offer`. Withhold only what a
+  fresh read proved gone: a read that fails while a server reconnects is not proof. **tested**
+  2.1.332
 - **An agent registered after `session.start` settles misses the first turn**: `-p`'s init and
   its one turn don't list it, and one registered in `turn.start` shows from the next turn. Await the
   registers in `session.start` (capped: an interactive start may bind late). **tested** 2.1.332
@@ -202,12 +207,14 @@ lists the events it hooks and every `$` call it makes; read that first.
   `classic.SessionStart`, `classic.SubagentStart`, `prompt.context` and `prompt.section` hooks. The
   debug log says "<plugin>: classic.SessionStart bypassed by cc-plugin-sec-default (tier user)", and
   the model saw none of the text. **tested** 2.1.332
-- **`tool.describe` is how a user plugin adds words every agent reads.** It fires once per tool per
+- **`tool.describe` gets through sec-default, but not to every tool.** It fires once per tool per
   session, with no `agentId`: `{ tool, description, provider, isDeferred?, mcpServer? }` in, `{
-  description, isDeferred? }` out. Text appended to Bash's description reached the main session and
-  a background subagent, and sec-default let it through. Put a hint on the tool it's about: kb-agents
-  tells Bash that it takes resource URIs, and Agent and SendMessage that they take a `prompt://`.
-  **tested** 2.1.332
+  description, isDeferred? }` out. Under `-p`, text appended to Bash's description reached the main
+  session and a background subagent. **In an interactive session it reaches only deferred tools**
+  (described when `ToolSearch` loads them): after a reload, SendMessage carried kb-agents' line, and
+  Bash and Agent, listed from the start, didn't, as if those were described before the mod's worker
+  was up. For words every agent reads in both, use a plugin skill's `description`
+  ([plugins.md](plugins.md)); kb-agents ships both. **tested** 2.1.332, VS Code extension and `-p`
 - **`tool.run` pins the input.** It fires after the permission check, with the input's fields at the
   top level (`{ tool, tool_use_id, command, description }` for Bash). A changed `command` throws
   "next() passed an argument with a changed command (the call runs as it was allowed and is pinned; a

@@ -173,6 +173,49 @@ test('an agent a server stops serving is withheld after a reload', OPTIONS, asyn
   expect(await $.agent.offer({ agent: 'kb-agents:explorer', description: 'Explores a site' } as any)).toEqual({ isOffered: false })
 })
 
+// A server that connects again mid-session is loaded again, through the same load as /kb-agents
+// (the test engine raises no mcp.connect); what it answers then must not cost an agent.
+async function reloaded($: any, on: any, change: (s: Served) => void) {
+  const served = { 'selenium-flow': { list: [...SERVED['selenium-flow'].list], read: { ...SERVED['selenium-flow'].read } } }
+  const { clock } = engine(on, { served })
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  await clock.settle()
+  change(served['selenium-flow'])
+  const ran = $.command.run({ command: 'kb-agents', args: '' })
+  await clock.advance(2_000)
+  await ran
+  return $.agent.offer({ agent: 'kb-agents:explorer', description: 'Explores a site' } as any)
+}
+
+test("a reload whose index read fails keeps the server's agents", OPTIONS, async ($, on) => {
+  const offered = await reloaded($, on, s => delete s.read['agent://selenium-flow/_index.json'])
+  expect(offered).toEqual({ isOffered: true })
+})
+
+test('a reload whose listing comes back without the namespace keeps its agents', OPTIONS, async ($, on) => {
+  const offered = await reloaded($, on, s => (s.list = ['session://selenium-flow/console']))
+  expect(offered).toEqual({ isOffered: true })
+})
+
+test('a reload that serves the same agents keeps them', OPTIONS, async ($, on) => {
+  expect(await reloaded($, on, () => {})).toEqual({ isOffered: true })
+})
+
+test('/kb-agents twice registers the agents both times', OPTIONS, async ($, on) => {
+  const { clock } = engine(on)
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  for (let i = 0; i < 2; i++) {
+    const ran = $.command.run({ command: 'kb-agents', args: '' })
+    await clock.advance(2_000)
+    expect((await ran).text).toContain('kb-agents:explorer (selenium-flow)')
+  }
+  expect(await $.agent.offer({ agent: 'kb-agents:explorer', description: 'Explores a site' } as any)).toEqual({ isOffered: true })
+})
+
 test('the start waits for its registers, so the first turn has the agents', { options: { servers: ['selenium-flow'] } }, async ($, on) => {
   const { clock, specs } = engine(on, { registerAfter: 1_000 })
   let done = false
