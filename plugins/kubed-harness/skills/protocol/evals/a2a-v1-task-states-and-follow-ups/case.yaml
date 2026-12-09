@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: a2a-v1-task-states-and-follow-ups
+expected_outcome: |
+  Against an A2A 1.0 agent the 0.3-era client breaks in several places. Methods are SendMessage and SendStreamingMessage, and every request needs A2A-Version: 1.0, since a missing version is read as 0.3 and a 1.0-only agent answers VersionNotSupportedError (-32009). States and roles are SCREAMING_SNAKE enums such as TASK_STATE_INPUT_REQUIRED and ROLE_USER. There is no final flag on stream events: the stream closes when the task reaches a terminal or interrupted state such as input required. The reply to an input-required task must carry the same taskId (with its contextId); a contextId alone starts a new task. A completed task is terminal and takes no more messages (UnsupportedOperationError, -32004), so follow-up work is a new task in the same contextId, ideally with referenceTaskIds.

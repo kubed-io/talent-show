@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: entry-point-group-implementations
+expected_outcome: |
+  Declares kubed.mcp.entrypoints.Group named exporters.reports.kubed.io with base=Exporter (and name_attr="kind"), adds it with mcp.add_group(...) before serving starts. Another distribution lists its class under [project.entry-points."exporters.reports.kubed.io"]; the class takes httpx.AsyncClient by annotation in __init__ and the container builds it. The tool takes Inject[Implementations[Exporter]] and calls await exporters.load(kind). Entry points exist only once the distribution is installed (pip install -e .). Tests use group.add("fake", Fake) as a context manager, or mcp.override(TheClass, fake).

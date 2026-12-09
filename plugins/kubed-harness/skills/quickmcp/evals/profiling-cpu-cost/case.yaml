@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: profiling-cpu-cost
+expected_outcome: |
+  Says the cost is the profiler's CPU sampling: setting TELEMETRY_PROFILES turns on both samplers because profile_cpu and profile_memory default to true, and CPU sampling is most of the idle cost (and grows with a real server). OpenTelemetry measured no dearer than off. Fix: TELEMETRY_PROFILE_CPU=false (profile_cpu: false), keeping allocation profiles and traces; or unset TELEMETRY_PROFILES and keep TELEMETRY_OTEL for traces alone. pyroscope-io's sample_rate is not a kubed-mcp setting.
