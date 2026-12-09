@@ -15,10 +15,11 @@ get `ReadMcpResourceTool` or `ListMcpResourcesTool`, so where an agent names the
 `tools` or its text, it gets the mod's copies instead: `read_resource` and `list_resources`,
 offered to subagents only.
 
-A subagent prompt whose first line is a `prompt://` URI (`kb+prompt://` behind a gateway) is
-replaced with that prompt's text, read through the same connections, and the caller's lines after
-the URI follow it. The caller never reads the prompt itself. Placeholders are left as written. In
-auto mode the rewritten call is sent twice: auto mode won't judge a call a hook changed.
+A message whose first line is a `prompt://` URI (`kb+prompt://` behind a gateway), a new
+subagent's task or a SendMessage to a running agent, reaches that agent as the prompt's text, read
+through the same connections, with the caller's lines after it. The call itself stays as written,
+so auto mode reviews what was sent, and the caller never reads the prompt. Placeholders are left as
+written.
 
 ## Options
 

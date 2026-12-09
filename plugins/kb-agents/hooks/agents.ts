@@ -259,10 +259,10 @@ export function promptRef(prompt: unknown): PromptRef | undefined {
   return { uri: first.trim(), target: m[1], namespace: m[2] ?? '', rest: rest.join('\n').trim() }
 }
 
-// The prompt the subagent gets: the served prompt's body, then what the caller wrote after the
-// URI.
-export function expandedPrompt(served: string, rest: string): string {
-  const text = body(served)
+// What the receiving agent gets: where the text came from, the served prompt's body, then what
+// the caller wrote after the URI.
+export function expandedPrompt(uri: string, served: string, rest: string): string {
+  const text = `kb-agents read this prompt from ${uri}:\n\n${body(served)}`
   return rest ? `${text}\n\n${rest}` : text
 }
 
