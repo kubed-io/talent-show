@@ -2,7 +2,7 @@
   "name": "drawio",
   "displayName": "draw.io",
   "description": "Draw and edit draw.io diagrams: small, cheap edits to the diagram open in a live editor through lgazo/drawio-mcp-server, or .drawio files when none is open. Icon styles that render, a map of draw.io's docs, and prompts to draw, edit, tidy and explain.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"

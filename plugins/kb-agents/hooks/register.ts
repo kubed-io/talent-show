@@ -1,16 +1,21 @@
 import type { Register } from 'claude-code'
 import {
   agentName,
+  expandedPrompt,
   indexRows,
   indexUris,
   inScope,
   listedUris,
   type Options,
+  LIST_RESOURCES,
   persistedPath,
+  promptRef,
+  type PromptRef,
   READ_RESOURCE,
   readOptions,
   type Row,
   servedSkills,
+  servesNamespace,
   toSpec,
 } from './agents.ts'
 import {
@@ -92,6 +97,12 @@ async function knownServers($: any, o: Options): Promise<string[]> {
     // no resource tools yet, or nothing listed
   }
   return [...servers]
+}
+
+// A built-in's answer, handed back from one of the mod's copies.
+async function passOn($: any, r: any) {
+  if (r.deny || r.isError) return { deny: String(r.deny ?? r.text) }
+  return { result: await toolText($, r) }
 }
 
 type Found = { row: Row; markdown: string; server: string; skills: Record<string, string | undefined> }
@@ -273,6 +284,21 @@ async function fetchSkillFile($: any, uri: string): Promise<{ text: string; via:
   throw new Error(problems.length ? problems.join('; ') : 'no connected server serves it')
 }
 
+// A prompt:// URI's text, from the servers whose listing serves its namespace, else those that
+// served agents, else every connected one.
+async function readPrompt($: any, ref: PromptRef): Promise<string> {
+  const listed = [...listings].filter(([, uris]) => uris.some(u => servesNamespace(u, ref))).map(([s]) => s)
+  const problems: string[] = []
+  for (const server of new Set([...listed, ...roster.values(), ...connected])) {
+    try {
+      return await readResource($, server, ref.uri)
+    } catch (err) {
+      problems.push((err as Error).message)
+    }
+  }
+  throw new Error(problems.length ? problems.join('; ') : 'no connected server serves it')
+}
+
 export const register: Register = (on, options) => {
   const o = readOptions(options)
 
@@ -311,6 +337,16 @@ export const register: Register = (on, options) => {
           uri: { type: 'string', description: 'The resource URI to read' },
         },
         required: ['server', 'uri'],
+      },
+    })
+    await $.tool.register({
+      name: 'list_resources',
+      description:
+        "Lists the resources the connected MCP servers serve, as ListMcpResourcesTool does, " +
+        "through this session's own MCP connections.",
+      inputSchema: {
+        type: 'object',
+        properties: { server: { type: 'string', description: 'Only this MCP server' } },
       },
     })
     try {
@@ -352,18 +388,40 @@ export const register: Register = (on, options) => {
     }
   })
 
-  // ReadMcpResourceTool for subagents, which don't get the built-in in the background: the
-  // same call made from here, its answer handed back as it came.
+  // The resource built-ins for subagents, which don't get them in the background: the same
+  // call made from here, its answer handed back as it came.
   on('tool.call', { tool: READ_RESOURCE }, async ($, e) => {
     const { server, uri } = e as any
     if (typeof server !== 'string' || typeof uri !== 'string') return { deny: 'server and uri are both required' }
-    const r = await $.tool.call({ tool: 'ReadMcpResourceTool', server, uri })
-    if (r.deny || r.isError) return { deny: String(r.deny ?? r.text) }
-    return { result: await toolText($, r) }
+    return passOn($, await $.tool.call({ tool: 'ReadMcpResourceTool', server, uri }))
+  })
+  on('tool.call', { tool: LIST_RESOURCES }, async ($, e) => {
+    const { server } = e as any
+    const r =
+      typeof server === 'string'
+        ? await $.tool.call({ tool: 'ListMcpResourcesTool', server })
+        : await $.tool.call({ tool: 'ListMcpResourcesTool' })
+    return passOn($, r)
   })
 
-  // The main conversation has ReadMcpResourceTool itself: only subagents are offered the copy.
+  // The main conversation has the built-ins: only subagents are offered the copies.
   on('tool.offer', { tool: READ_RESOURCE }, async ($, e, next) => (e.agentId ? next(e) : { isOffered: false }))
+  on('tool.offer', { tool: LIST_RESOURCES }, async ($, e, next) => (e.agentId ? next(e) : { isOffered: false }))
+
+  // A subagent prompt that starts with a prompt:// URI gets the prompt's text in its place, read
+  // here: the caller never reads the prompt into its own context. What follows the URI's line
+  // is kept after the text.
+  on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
+    const ref = promptRef((e as any).prompt)
+    if (!ref) return next(e)
+    let served: string
+    try {
+      served = await readPrompt($, ref)
+    } catch (err) {
+      return { deny: `kb-agents couldn't read ${ref.uri}: ${(err as Error).message}` }
+    }
+    return next({ ...e, prompt: expandedPrompt(served, ref.rest) } as any)
+  })
 
   // Learns which server serves a skill from the model's own reads.
   on('tool.call', { tool: 'ReadMcpResourceTool' }, async ($, e, next) => {

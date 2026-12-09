@@ -2,6 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import {
   agentName,
   body,
+  expandedPrompt,
   indexRows,
   indexUris,
   inScope,
@@ -9,11 +10,15 @@ import {
   many,
   namespaceOf,
   persistedPath,
+  promptRef,
   readOptions,
   mcpPrefix,
-  RESOURCE_TOOLS,
+  LIST_RESOURCES,
+  READ_RESOURCE,
+  servesNamespace,
   sessionTool,
   toSpec,
+  wrapped,
 } from './agents.ts'
 import { BASH_HINT } from './skillfiles.ts'
 
@@ -95,20 +100,34 @@ test('a served agent becomes a definition: the body is its prompt, the shared fr
   expect(spec.mcpServers).toBe(undefined)
 })
 
-test('a tools list keeps the resource tools, and a server without metadata still gives the frontmatter', async () => {
+test('the resource tools are opt-in: a tools list that names them gets the copies, one that does not, nothing', async () => {
   const row = { name: 'explorer', uri: 'agent://selenium-flow/explorer.md' }
-  const file = '---\nname: explorer\ndescription: "Explores a site"\ntools: Read, Bash\nmodel: haiku\n---\nExplore.'
-  const spec: any = toSpec(row, file, 'selenium-flow', readOptions({ skill_uris: false }))
-  expect(spec.tools).toEqual(['Read', 'Bash', ...RESOURCE_TOOLS])
+  const named = '---\nname: explorer\ndescription: "Explores a site"\ntools: Read, ReadMcpResourceTool, ListMcpResourcesTool\nmodel: haiku\n---\nExplore.'
+  const spec: any = toSpec(row, named, 'selenium-flow', readOptions({ skill_uris: false }))
+  expect(spec.tools).toEqual(['Read', READ_RESOURCE, LIST_RESOURCES, 'ToolSearch'])
   expect(spec.description).toBe('Explores a site')
   expect(spec.model).toBe('haiku')
+  expect(spec.prompt).toContain(`read a skill:// URI with ${READ_RESOURCE}, server \`selenium-flow\``)
   expect(spec.prompt.includes(BASH_HINT)).toBe(false)
-  expect(body(file)).toBe('Explore.')
+  expect(body(named)).toBe('Explore.')
+
+  const unnamed: any = toSpec(row, '---\ntools: Read, Bash\n---\nExplore.', 'selenium-flow', o)
+  expect(unnamed.tools).toEqual(['Read', 'Bash'])
+  expect(unnamed.prompt).not.toContain('Your skills are MCP resources')
 })
 
-test('a disallowed resource tool is kept: the agent could not read its skills without it', async () => {
+test("the agent's text names the copies wherever it names the built-ins", async () => {
+  expect(wrapped('Read it with ReadMcpResourceTool; ListMcpResourcesTool lists them. ReadMcpResourceToolX stays.')).toBe(
+    `Read it with ${READ_RESOURCE}; ${LIST_RESOURCES} lists them. ReadMcpResourceToolX stays.`,
+  )
+  const spec: any = toSpec(ROW, '---\nname: d\n---\nUse ReadMcpResourceTool first.', 'drawio', o)
+  expect(spec.prompt.startsWith(`Use ${READ_RESOURCE} first.`)).toBe(true)
+  expect(spec.prompt).not.toContain('ReadMcpResourceTool')
+})
+
+test('a disallowed resource tool is withheld as its copy', async () => {
   const row = { ...ROW, _meta: { 'io.kubed/agent': { frontmatter: { disallowedTools: ['Write', 'ReadMcpResourceTool'] } } } }
-  expect((toSpec(row, FILE, 'drawio', o) as any).disallowedTools).toEqual(['Write'])
+  expect((toSpec(row, FILE, 'drawio', o) as any).disallowedTools).toEqual(['Write', READ_RESOURCE])
 })
 
 test('agent names keep to the characters a type allows', async () => {
@@ -143,7 +162,36 @@ test("a served skill is preloaded from its text, or named when it couldn't be re
   expect(unread.prompt.endsWith('Read your driving skill at skill://sf/driving/SKILL.md before you start.')).toBe(true)
 })
 
-test('an agent that names no tools gets every tool of the session, the resource tools spelled out', async () => {
+test('an agent that names no tools gets no tools list: every MCP tool, the copies included', async () => {
   const spec: any = toSpec(ROW, FILE, 'drawio', o, { toolNames: new Set(['Read', 'mcp__drawio__add-edge']), skills: {} })
-  expect(spec.tools).toEqual(['Read', 'mcp__drawio__add-edge', ...RESOURCE_TOOLS])
+  expect(spec.tools).toBe(undefined)
+})
+
+test('a prompt that starts with a prompt:// URI names it; anything else is left alone', async () => {
+  expect(promptRef('prompt://selenium-flow/build_flow.md\nTask: open the orders page')).toEqual({
+    uri: 'prompt://selenium-flow/build_flow.md',
+    target: undefined,
+    namespace: 'selenium-flow',
+    rest: 'Task: open the orders page',
+  })
+  expect(promptRef('  kb+prompt://drawio/explain.md  ')).toMatchObject({ uri: 'kb+prompt://drawio/explain.md', target: 'kb', namespace: 'drawio', rest: '' })
+  expect(promptRef('/projects/x is a path')).toBe(undefined)
+  expect(promptRef('Read prompt://a/b.md first')).toBe(undefined)
+  expect(promptRef('prompt://a')).toBe(undefined)
+  expect(promptRef(undefined)).toBe(undefined)
+})
+
+test("the served prompt's body goes first, the caller's lines after it", async () => {
+  expect(expandedPrompt('---\ndescription: d\n---\nBuild a flow.\n', 'Task: x')).toBe('Build a flow.\n\nTask: x')
+  expect(expandedPrompt('Build a flow.', '')).toBe('Build a flow.')
+})
+
+test('a listed URI serves a namespace in its own spelling, direct or through a gateway', async () => {
+  const direct = { namespace: 'selenium-flow' }
+  const gateway = { target: 'kb', namespace: 'drawio' }
+  expect(servesNamespace('skill://selenium-flow/driving-a-browser/SKILL.md', direct)).toBe(true)
+  expect(servesNamespace('skill://kb/drawio/drawio/SKILL.md', gateway)).toBe(true)
+  expect(servesNamespace('kb+agent://drawio/_index.md', gateway)).toBe(true)
+  expect(servesNamespace('skill://kb/drawio/drawio/SKILL.md', direct)).toBe(false)
+  expect(servesNamespace('grafana+grafana://drawio/x', { namespace: 'drawio' })).toBe(false)
 })

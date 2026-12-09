@@ -183,7 +183,11 @@ lists the events it hooks and every `$` call it makes; read that first.
   hook that changes it gets "no verdict: a hook changed this call's input", with the rewritten
   input to send again. The model's second, identical call passes. A permission rule that
   matches the *rewritten* command skips the classifier and the round trip; one that matches only
-  the model's spelling doesn't help. **tested** 2.1.317, with a control that missed the rule
+  the model's spelling doesn't help. **tested** 2.1.317, with a control that missed the rule.
+  The Agent tool too: a hook that swapped a subagent's `prompt` got "no verdict for Agent: a hook
+  changed this call's input after auto mode reviewed it", and the model sent the rewritten call
+  again, so the new text landed in its own context. Default mode ran it the first time.
+  **tested** 2.1.332
 - **`prompt.compose` runs only for the default prompt.** A section added there never reaches an
   `--agent` main session or a subagent: an agent's own prompt replaces the default, and nothing is
   composed. To tell every session something, a mod answers `classic.SessionStart` (main sessions,

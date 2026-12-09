@@ -10,8 +10,15 @@ server's agents are at `agent://<namespace>/_index.json` (`<target>+agent://…`
 agentgateway), and its listed `skill://` resources name the namespaces.
 
 An agent's own server's tools are named as this session names them (`mcp__<server>__<tool>`),
-and the skills it preloads are read into its prompt. Subagents also get `read_resource`, the
-mod's `ReadMcpResourceTool`: a subagent run in the background doesn't get the built-in.
+and the skills it preloads are read into its prompt. A subagent run in the background doesn't
+get `ReadMcpResourceTool` or `ListMcpResourcesTool`, so where an agent names them, in its
+`tools` or its text, it gets the mod's copies instead: `read_resource` and `list_resources`,
+offered to subagents only.
+
+A subagent prompt whose first line is a `prompt://` URI (`kb+prompt://` behind a gateway) is
+replaced with that prompt's text, read through the same connections, and the caller's lines after
+the URI follow it. The caller never reads the prompt itself. Placeholders are left as written. In
+auto mode the rewritten call is sent twice: auto mode won't judge a call a hook changed.
 
 ## Options
 
