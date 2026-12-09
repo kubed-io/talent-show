@@ -48,6 +48,8 @@ const connected = new Set<string>()
 const listings = new Map<string, string[]>()
 // The agent types registered, and the server each came from. First server wins a name.
 const roster = new Map<string, string>()
+// The index each registered type was listed in, as `<server> <index URI>`.
+const sources = new Map<string, string>()
 // Servers whose listing was still empty when the start stopped waiting.
 const unlisted = new Set<string>()
 let started = false
@@ -110,8 +112,9 @@ async function passOn($: any, r: any) {
   return { result: await toolText($, r) }
 }
 
-type Found = { row: Row; markdown: string; server: string; skills: Record<string, string | undefined> }
-type Loaded = { found: Found[]; problems: string[]; listed: string[] }
+type Found = { row: Row; markdown: string; server: string; index: string; skills: Record<string, string | undefined> }
+// `indexed`: the indexes read this time, as `<server> <index URI>`. Only these can say an agent is gone.
+type Loaded = { found: Found[]; problems: string[]; listed: string[]; indexed: string[] }
 
 // The served skills an agent preloads, each read from the server that serves the agent.
 async function readSkills($: any, server: string, row: Row): Promise<Record<string, string | undefined>> {
@@ -128,6 +131,7 @@ async function readSkills($: any, server: string, row: Row): Promise<Record<stri
 async function loadServer($: any, o: Options, server: string, uris: string[]) {
   const found: Found[] = []
   const problems: string[] = []
+  const indexed: string[] = []
   const indexes = indexUris(uris).filter(i => inScope(o, i))
   await Promise.all(
     indexes.map(async index => {
@@ -135,20 +139,21 @@ async function loadServer($: any, o: Options, server: string, uris: string[]) {
       try {
         rows = indexRows(await readResource($, server, index))
       } catch {
-        return // not every namespace serves agents
+        return // not every namespace serves agents, and a read can fail while a server reconnects
       }
+      indexed.push(`${server} ${index}`)
       for (const row of rows) {
         if (o.agents.length && !o.agents.includes(row.name)) continue
         try {
           const markdown = await readResource($, server, row.uri)
-          found.push({ row, markdown, server, skills: await readSkills($, server, row) })
+          found.push({ row, markdown, server, index, skills: await readSkills($, server, row) })
         } catch (err) {
           problems.push(`${row.name} (${server}): ${(err as Error).message}`)
         }
       }
     }),
   )
-  return { found, problems }
+  return { found, problems, indexed }
 }
 
 // Lists each server until it answers with resources, then loads it; each server on its own, so
@@ -158,7 +163,7 @@ async function loadServer($: any, o: Options, server: string, uris: string[]) {
 // has come in for QUIET_MS. Returns what it found and the servers still unlisted.
 async function loadServers($: any, o: Options, servers: string[], waitMs: number) {
   const wanted = [...new Set(servers)].filter(s => !o.servers.length || o.servers.includes(s))
-  const loaded: Loaded = { found: [], problems: [], listed: [] }
+  const loaded: Loaded = { found: [], problems: [], listed: [], indexed: [] }
   const left: string[] = []
   const begun = await $.clock.now()
   const clock = { deadline: begun + waitMs, lastNew: begun }
@@ -186,9 +191,10 @@ async function pollServer(
       listings.set(server, uris)
       loaded.listed.push(server)
       if (indexUris(uris).length) clock.lastNew = await $.clock.now()
-      const { found, problems } = await loadServer($, o, server, uris)
+      const { found, problems, indexed } = await loadServer($, o, server, uris)
       loaded.found.push(...found)
       loaded.problems.push(...problems)
+      loaded.indexed.push(...indexed)
       return
     }
     const now = await $.clock.now()
@@ -206,20 +212,30 @@ async function pollServer(
 async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> {
   const now: string[] = []
   const problems = [...loaded.problems]
-  for (const [type, server] of roster) if (loaded.listed.includes(server)) roster.delete(type)
+  // Withheld only when its own index was read again without it. A read that failed, or a listing
+  // that came back without the namespace (a server reconnecting), proves nothing: it stays.
+  const indexed = new Set(loaded.indexed)
+  const served = new Set(loaded.found.map(f => `kb-agents:${agentName(f.row.name)}`))
+  for (const [type, source] of sources) {
+    if (indexed.has(source) && !served.has(type)) {
+      roster.delete(type)
+      sources.delete(type)
+    }
+  }
   let toolNames = new Set<string>()
   try {
     toolNames = new Set((await $.tool.list()).map((t: any) => t.name))
   } catch {
     // no tool list: bare tool names stay as written
   }
-  for (const { row, markdown, server, skills } of loaded.found) {
+  for (const { row, markdown, server, index, skills } of loaded.found) {
     const type = `kb-agents:${agentName(row.name)}`
     const owner = roster.get(type)
     if (owner && owner !== server) continue
     try {
       const { agent } = await $.agent.register(toSpec(row, markdown, server, o, { toolNames, skills }))
       roster.set(agent, server)
+      sources.set(agent, `${server} ${index}`)
       now.push(`${agent} (${server})`)
     } catch (err) {
       problems.push(`${row.name} (${server}): ${(err as Error).message}`)
@@ -478,8 +494,10 @@ export const register: Register = (on, options) => {
     return problems.length && !r.deny ? { ...r, context: [...(r.context ?? []), ...problems] } : r
   })
 
-  // The tools these features change say so, to every agent that has them: the one place the
-  // organization's sec-default lets a plugin add words that every agent reads.
+  // The tools these features change say so. sec-default lets this through, but an interactive
+  // session describes its start-time tools (Bash, Agent) before the mod is up: only `-p` and
+  // deferred tools (SendMessage) get the line. The resource-uris skill's description is the
+  // hint every session sees.
   on('tool.describe', async ($, e, next) => {
     const r: any = await next(e)
     const hint =

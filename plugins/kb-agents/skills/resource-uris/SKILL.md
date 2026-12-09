@@ -1,0 +1,58 @@
+---
+name: resource-uris
+description: >-
+  kb-agents is on: Bash takes an MCP resource URI where a file path goes (python3
+  skill://drawio/drawio/scripts/check.py, grep -n x n8n+n8n://agents/reference), and an Agent
+  prompt or SendMessage whose first line is a prompt:// URI reaches the agent as that prompt's
+  text. Read this before handing a subagent a prompt:// or running a skill's script.
+---
+
+# Resource URIs
+
+kb-agents reads everything through this session's own MCP connections, with
+`ReadMcpResourceTool`. There is no URL to set and no other sign-in.
+
+## In Bash
+
+Where a file path goes, name the resource:
+
+```bash
+python3 skill://drawio/drawio/scripts/check.py diagram.drawio
+head -40 n8n+n8n://instance/context
+grep -n mutate_agent n8n+n8n://agents/reference
+head -20 prompt://superpowers/ultrapowers/review-came-in.md
+```
+
+- Any scheme a connected server lists or was read under works, plus `skill://`, `agent://`,
+  `prompt://` and `rule://`, which kubed servers serve without listing. A gateway's prefix
+  (`kb+skill://`, `n8n+n8n://`) works too: use the URI as the listing spells it.
+- `http(s)://`, `file://`, `git://`, `ssh://` and schemes no server serves are left to the command.
+- The command runs on a copy in the session's scratchpad (`kb-resources/<scheme>/<path>`), read
+  again for every command. A skill's files keep their places beside each other, so a script finds
+  its siblings.
+- Only unquoted shell code counts: a URI inside quotes or a heredoc stays text.
+- Text resources only. A binary one, or one no server serves, runs as written, with a note why.
+- **Auto mode:** the first call comes back "no verdict" with the rewritten command, because the
+  hook changed it after the review. Send the rewritten command as it is.
+
+Use this for a large resource: search it with `jq` or `grep` instead of reading it whole.
+
+## A prompt:// for a subagent
+
+Make the prompt's URI the first line of the Agent `prompt` or the SendMessage `message`, and
+your own lines after it:
+
+```text
+prompt://superpowers/ultrapowers/review-came-in.md
+The review is on PR #12. Fix what it found.
+```
+
+The agent receives "kb-agents read this prompt from <uri>:", the prompt's text, then your lines.
+You never read the prompt yourself, and the call stays as you wrote it, so auto mode reviews
+just that. Placeholders (`{{ name }}`, `$ARGUMENTS`) stay as written: put their values in your
+lines. Behind a gateway the URI carries its prefix (`kb+prompt://drawio/…`).
+
+## Subagents in the background
+
+They don't get `ReadMcpResourceTool`. An agent whose `tools` names it gets
+`mcp__kb-agents__read_resource` (`server`, `uri`) instead, and Bash URIs work for every agent.

@@ -37,7 +37,8 @@ plugins/<plugin>/
   installed copy's hooks ran. **tested** 2.1.332
 - **What of a plugin the model reads:** its skills' `description`s, in the skill list of the main
   session and of foreground and background subagents. Not `plugin.json`'s `description`, which is for
-  people. **tested** 2.1.332, a code word in each
+  people. **tested** 2.1.332, a code word in each. The listing HTML-escapes `<` and `>`
+  (`&lt;library&gt;`), so write examples without angle brackets.
 - **No rules component.** A plugin's `rules/` and root `CLAUDE.md` never load;
   see [rules.md](rules.md) for what to ship instead, and for output styles.
 - A plugin's MCP servers load into the **main** session. For a server only one

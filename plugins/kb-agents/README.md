@@ -28,8 +28,9 @@ can be searched with `jq` or `grep` instead of read whole. `http(s)://`, `file:/
 server lists are left to the command. Text resources only. In auto mode the first such call comes
 back once with the rewritten command, which the model sends again.
 
-Bash, Agent and SendMessage carry a line about these in their descriptions, so every agent that has
-the tool knows.
+The `kb-agents:resource-uris` skill tells every agent about both, in its description and in full.
+Bash, Agent and SendMessage also carry a line in their descriptions where Claude Code lets a mod
+add one: under `-p`, and for deferred tools.
 
 ## Options
 
