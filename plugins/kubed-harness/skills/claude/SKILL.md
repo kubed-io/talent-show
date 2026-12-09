@@ -45,7 +45,7 @@ Load only the one you need.
 
 | Mistake | Instead |
 |---|---|
-| Telling a subagent to read a `skill://` (MCP resource) skill | A background subagent (`run_in_background`) had no `ReadMcpResourceTool` on 2.1.332, even when its `tools` named it (`-p`); a foreground one had it every time. Give it an MCP tool that reads: a mod's registered tool, or the server in tools mode in its own `mcpServers` ([agents.md](references/agents.md)) |
+| Telling a subagent to read a `skill://` (MCP resource) skill | A background subagent (`run_in_background`) had no `ReadMcpResourceTool` on 2.1.332, even when its `tools` named it (interactive and `-p`); a foreground one had it every time. Give it an MCP tool that reads: a mod's `read_resource` wrapping the built-in, offered to subagents only, or the server in tools mode in its own `mcpServers` ([agents.md](references/agents.md)) |
 | `tools: [mcp__a__x]` to limit an agent to one tool of its own MCP server | `tools` doesn't filter the agent's own `mcpServers`. Add `disallowedTools` for the rest |
 | `- grafana` (a name) in `mcpServers` of an agent that runs under `--strict-mcp-config` | A name only reuses a session server, and strict removed it. Write the full definition |
 | Counting on a subagent to see MCP server instructions | Sometimes it does, sometimes not. Name the starting point in the agent's own prompt |

@@ -165,6 +165,9 @@ lists the events it hooks and every `$` call it makes; read that first.
   resource built-ins: `$.tool.register({ name, description, inputSchema })` answered in a
   `tool.call` hook with `{ result }` (or `{ deny }`). `validate` refuses the other traits
   (`isReadOnly`, `isConcurrencySafe`, `searchHint`) on 2.1.332. **tested** 2.1.332
+- **A registered tool can be offered to subagents only**: `on('tool.offer', { tool }, ($, e, next)
+  => e.agentId ? next(e) : { isOffered: false })`. The main conversation's `ToolSearch` then
+  doesn't find it; a background subagent loads and calls it. **tested** 2.1.332
 - `$.tool.list()` gives each tool's `name`, not its server: an MCP tool is `mcp__<server>__<tool>`,
   the server's name with anything but letters, digits, `_` and `-` as `_`. **tested** 2.1.332
 - A mod has no scratchpad API, but the folder is `/tmp/claude-<uid>/<cwd with / as ->/<session
