@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: streamable-http-session-and-stream-drops
+expected_outcome: |
+  For 2025-11-25: a 404 on a request carrying Mcp-Session-Id means the session is gone, so the client must start a new session with a fresh initialize sent without the session header, never retry the old id. A dropped SSE stream is not a cancellation there: the client may resume with GET and Last-Event-ID, and cancels with notifications/cancelled. For 2026-07-28: there are no protocol sessions and no Mcp-Session-Id (a modern server ignores the header and never mints one; state lives in server-minted handles passed as arguments), there is no resumption or Last-Event-ID, closing the response stream is itself the cancellation, and a client that lost a stream re-sends the request as a new request with a new id.

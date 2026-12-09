@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: library-scoping-skips-middleware
+expected_outcome: |
+  Explains that a library's folder rows (resources/directory/read, the _index.md and _index.json listings) and completions are answered from the collection hooks, not through on_read_resource middleware, so scoping only in middleware leaks other owners' rows (quick-mcp#202). Fix: scope inside the hooks using the Caller's headers, so the collection hook returns only the caller's rows and the item hook returns a plain miss (None or NotFound()) for another owner's note, the same as an absent note; NotFound("you may not read this note") confirms the note exists. A hook's other exceptions are logged with their traceback and nothing masked in 0.12, so the hook catches the storage client's error and raises a clean one without the URL.

@@ -75,9 +75,16 @@ of its own: a label, a push, a review, red checks.
 
 ## 🛠️ kubed-harness
 
-Field notes on the AI coding harnesses we build on — **Claude Code** (`claude`), **Antigravity**
-(`antigravity`) and **Codex** (`codex`). What each harness's hooks, subagents, plugins, MCP client
-and headless runs actually do, verified against the live tools and grown as we test.
+Field notes for agents, verified against the live tools and grown as we test. Three skills, each a
+router that sends you to the page you need:
+
+- **`providers`**: the coding harnesses we build on, Claude Code, Codex and Antigravity. What their
+  hooks, subagents, plugins, MCP client and headless runs actually do.
+- **`protocol`**: the agent protocols, MCP, A2A and ACP, as the current specs define them and as
+  real clients behave.
+- **`quickmcp`**: building MCP servers on [quick-mcp](https://github.com/kubed-io/quick-mcp)
+  (`kubed-mcp`) and FastMCP: plugins, delivery, the container, entry points, config, state,
+  telemetry, testing and packaging.
 
 [`plugins/kubed-harness`](plugins/kubed-harness/skills)
 

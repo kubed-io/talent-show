@@ -1,8 +1,8 @@
 {
   "name": "kubed-harness",
   "displayName": "kubed-harness",
-  "description": "Field notes on AI coding harnesses (Claude Code, Antigravity, Codex), checked by running them: subagents, hooks, plugins, MCP servers, prompts, headless runs, and verified quirks. Grows as we learn.",
-  "version": "0.3.9",
+  "description": "Field notes for agents, checked by running things: the big three coding harnesses (Claude Code, Codex, Antigravity) and their subagents, hooks, plugins, MCP setup and headless runs; the agent protocols MCP, A2A and ACP; and building MCP servers on quick-mcp (kubed-mcp) and FastMCP. Grows as we learn.",
+  "version": "0.4.0",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"
@@ -20,6 +20,12 @@
     "agents",
     "mcp",
     "prompts",
-    "plugins"
+    "plugins",
+    "protocols",
+    "a2a",
+    "acp",
+    "fastmcp",
+    "quick-mcp",
+    "kubed-mcp"
   ]
 }

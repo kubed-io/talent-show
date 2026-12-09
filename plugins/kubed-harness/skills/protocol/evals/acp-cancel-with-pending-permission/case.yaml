@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: acp-cancel-with-pending-permission
+expected_outcome: |
+  In ACP v1 the client sends a session/cancel notification (no id, no response) for the session, marks unfinished tool calls cancelled, and must answer the still-pending session/request_permission with the outcome {"outcome": "cancelled"}. The agent stops its model and tool work, sends any last session/update notifications before answering, catches the abort exception its LLM library throws, and answers the original session/prompt with stopReason "cancelled" rather than an error. Remembered allow_always / reject_always decisions belong to the agent, which stores them and decides their scope; the client does not keep them.
