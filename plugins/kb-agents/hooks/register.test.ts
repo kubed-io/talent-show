@@ -75,8 +75,6 @@ function engine(on: any, { listsAt = {} as Record<string, number>, served = SERV
       if (text === undefined) return { isError: true, result: undefined, text: `Resource not found: ${e.uri}` }
       return { result: { contents: [{ uri: e.uri, text }] } }
     }
-    // The subagent tool: answers with the prompt it was handed, as the subagent would get it.
-    if (e.tool === 'Agent') return { result: e.prompt }
     return { deny: `no ${e.tool} here` }
   })
   on('agent.register', async (_: any, e: any) => {
@@ -246,18 +244,31 @@ test('list_resources answers as ListMcpResourcesTool does, and only subagents ar
   expect(await offer('a1')).toEqual({ isOffered: true })
 })
 
-test("a subagent prompt given as a prompt:// URI is the prompt's text when the subagent gets it", OPTIONS, async ($, on) => {
+test("a prompt:// URI reaches the subagent it starts, or the agent it is sent to, as the prompt's text", OPTIONS, async ($, on) => {
   const { clock, reads } = engine(on)
+  const spawned: string[] = []
+  const sent: string[] = []
+  on('agent.spawn', (_: any, e: any) => {
+    spawned.push(e.prompt)
+    return { model: 'sonnet' }
+  })
+  on('session.send', (_: any, e: any) => {
+    sent.push(e.text)
+    return { isDelivered: true }
+  })
   const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
   await clock.advance(2_000)
   await started
-  const spawn = (prompt: string) => $.tool.call({ tool: 'Agent', description: 'd', prompt } as any) as any
+  const expanded = 'kb-agents read this prompt from prompt://selenium-flow/build_flow.md:\n\nBuild a selenium-flow flow.\n\nTask: x'
+  const spawn = (prompt: string) =>
+    $.agent.spawn({ tool_use_id: 't1', prompt, description: 'd', subagentType: 'general-purpose', provider: { plugin: 'engine' } } as any) as any
 
-  const expanded = await spawn('prompt://selenium-flow/build_flow.md\nTask: open the orders page')
-  expect(expanded.result).toBe('Build a selenium-flow flow.\n\nTask: open the orders page')
+  await spawn('prompt://selenium-flow/build_flow.md\nTask: x')
+  await spawn('Just do the task.')
+  expect(spawned).toEqual([expanded, 'Just do the task.'])
   expect(reads.at(-1)).toBe('selenium-flow prompt://selenium-flow/build_flow.md')
+  expect((await spawn('prompt://selenium-flow/nope.md')).deny).toContain("kb-agents couldn't read prompt://selenium-flow/nope.md")
 
-  expect((await spawn('Just do the task.')).result).toBe('Just do the task.')
-  const missing = await spawn('prompt://selenium-flow/nope.md')
-  expect(missing.deny).toContain("kb-agents couldn't read prompt://selenium-flow/nope.md")
+  await $.session.send({ to: 'worker', text: 'prompt://selenium-flow/build_flow.md\nTask: x' } as any)
+  expect(sent).toEqual([expanded])
 })

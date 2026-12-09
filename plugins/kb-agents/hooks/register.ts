@@ -408,19 +408,26 @@ export const register: Register = (on, options) => {
   on('tool.offer', { tool: READ_RESOURCE }, async ($, e, next) => (e.agentId ? next(e) : { isOffered: false }))
   on('tool.offer', { tool: LIST_RESOURCES }, async ($, e, next) => (e.agentId ? next(e) : { isOffered: false }))
 
-  // A subagent prompt that starts with a prompt:// URI gets the prompt's text in its place, read
-  // here: the caller never reads the prompt into its own context. What follows the URI's line
-  // is kept after the text.
-  on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
-    const ref = promptRef((e as any).prompt)
+  // A message whose first line is a prompt:// URI reaches its agent as the prompt's text: a new
+  // subagent's task, or a SendMessage to a running one. Both are rewritten after the call was
+  // reviewed, as it was written: the caller never reads the prompt into its own context.
+  on('agent.spawn', async ($, e, next) => {
+    const ref = promptRef(e.prompt)
     if (!ref) return next(e)
-    let served: string
     try {
-      served = await readPrompt($, ref)
+      return next({ ...e, prompt: expandedPrompt(ref.uri, await readPrompt($, ref), ref.rest) })
     } catch (err) {
       return { deny: `kb-agents couldn't read ${ref.uri}: ${(err as Error).message}` }
     }
-    return next({ ...e, prompt: expandedPrompt(served, ref.rest) } as any)
+  })
+  on('session.send', async ($, e, next) => {
+    const ref = promptRef(e.text)
+    if (!ref) return next(e)
+    try {
+      return next({ ...e, text: expandedPrompt(ref.uri, await readPrompt($, ref), ref.rest) })
+    } catch (err) {
+      return { isDelivered: false, reason: `kb-agents couldn't read ${ref.uri}: ${(err as Error).message}` }
+    }
   })
 
   // Learns which server serves a skill from the model's own reads.

@@ -181,9 +181,11 @@ test('a prompt that starts with a prompt:// URI names it; anything else is left 
   expect(promptRef(undefined)).toBe(undefined)
 })
 
-test("the served prompt's body goes first, the caller's lines after it", async () => {
-  expect(expandedPrompt('---\ndescription: d\n---\nBuild a flow.\n', 'Task: x')).toBe('Build a flow.\n\nTask: x')
-  expect(expandedPrompt('Build a flow.', '')).toBe('Build a flow.')
+test("the served prompt's body goes first, named by its URI, the caller's lines after it", async () => {
+  expect(expandedPrompt('prompt://a/b.md', '---\ndescription: d\n---\nBuild a flow.\n', 'Task: x')).toBe(
+    'kb-agents read this prompt from prompt://a/b.md:\n\nBuild a flow.\n\nTask: x',
+  )
+  expect(expandedPrompt('prompt://a/b.md', 'Build a flow.', '')).toBe('kb-agents read this prompt from prompt://a/b.md:\n\nBuild a flow.')
 })
 
 test('a listed URI serves a namespace in its own spelling, direct or through a gateway', async () => {
