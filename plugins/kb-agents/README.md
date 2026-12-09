@@ -10,8 +10,8 @@ server's agents are at `agent://<namespace>/_index.json` (`<target>+agent://…`
 agentgateway), and its listed `skill://` resources name the namespaces.
 
 An agent's own server's tools are named as this session names them (`mcp__<server>__<tool>`),
-the skills it preloads are read into its prompt, and it can read the rest of its server's
-skills with `ReadMcpResourceTool`.
+and the skills it preloads are read into its prompt. Subagents also get `read_resource`, the
+mod's `ReadMcpResourceTool`: a subagent run in the background doesn't get the built-in.
 
 ## Options
 

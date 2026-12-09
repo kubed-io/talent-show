@@ -13,14 +13,14 @@ import { BASH_HINT } from './skillfiles.ts'
 export const SHARED_META = 'io.kubed/agent'
 export const KB_META = 'io.kubed.mcp-kb/agent'
 
-// The mod's own tool that reads a skill through the session's connections. A subagent run in
-// the background had no resource built-ins on 2.1.332, named in `tools` or not (foreground ones
-// did); it keeps MCP tools, and this is one.
-export const READ_SKILL = 'mcp__kb-agents__read_skill'
+// The mod's ReadMcpResourceTool for subagents: same arguments, same answer. A background
+// subagent gets a fixed set of built-ins, without the resource tools, and every MCP tool
+// (2.1.332), so a registered tool is how it reads a resource.
+export const READ_RESOURCE = 'mcp__kb-agents__read_resource'
 
 // What a kubed agent reads its skills with: the mod's tool anywhere, the built-ins in the
 // foreground. They join any list an agent names.
-export const RESOURCE_TOOLS = [READ_SKILL, 'ReadMcpResourceTool', 'ListMcpResourcesTool', 'ToolSearch']
+export const RESOURCE_TOOLS = [READ_RESOURCE, 'ReadMcpResourceTool', 'ListMcpResourcesTool', 'ToolSearch']
 
 export type Options = {
   // Only these MCP servers, by the name /mcp lists. Empty: every connected server.
@@ -220,7 +220,8 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
   // context, and a subagent doesn't always see a server's instructions.
   spec.prompt +=
     `\n\nYour skills are MCP resources on the \`${server}\` server, not in the Skill tool. Read a ` +
-    `skill:// URI with the ${READ_SKILL} tool (load it with ToolSearch first when it is deferred).`
+    `skill:// URI with ${READ_RESOURCE}, server \`${server}\` (load it with ToolSearch first when ` +
+    `it is deferred).`
   if (o.skillUris) spec.prompt += `\n\n${BASH_HINT}`
   for (const name of skills ?? []) {
     const uri = served[name]

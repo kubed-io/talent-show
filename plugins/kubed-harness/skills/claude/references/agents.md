@@ -76,20 +76,25 @@ So a background subagent has **no `ReadMcpResourceTool` or
 `ListMcpResourcesTool`**. Tested 2.1.316: it could see the MCP server's
 instructions listing `skill://…` URIs, and had no tool that could read one.
 
-**Naming them in `tools` doesn't bring them back.** **tested** 2.1.332, `claude -p`:
-an agent whose `tools` is only `[ReadMcpResourceTool, ListMcpResourcesTool,
-ToolSearch]`, from `--agents` or a mod's `$.agent.register`, found neither in
-the background (`ToolSearch` came back empty), and in the foreground loaded and
-used both. With no `tools` at all, a foreground subagent had them too. `['*',
-'ReadMcpResourceTool']` changed nothing in the background.
+**Naming them in `tools` doesn't bring them back.** The background list is fixed, and
+`tools` only narrows it. **tested** 2.1.332, interactive and `claude -p`: agents whose
+`tools` named `ReadMcpResourceTool` (from `--agents`, or a mod's `$.agent.register`)
+couldn't load it in the background, and loaded and used it in the foreground. A
+foreground subagent with no `tools` had it too. `['*', 'ReadMcpResourceTool']` changed
+nothing. One background mod agent's whole list: `Agent`, `Bash`, `Edit`, `Read`,
+`Skill`, `ToolSearch`, `Write`, deferred `EnterWorktree`, `ExitWorktree`, `Monitor`,
+`NotebookEdit`, `SendMessage`, `TaskStop`, `WebSearch`, and every MCP tool.
 
-**Skills over MCP in a subagent.** Expose them as MCP *tools*: a background
-subagent keeps every MCP tool. Two ways:
+**Resources in a background subagent.** Give it an MCP *tool* that reads them, since it
+keeps every MCP tool. Two ways:
 
-- A mod registers a tool (`$.tool.register`) that reads the resource with
+- A mod wraps the built-in: `$.tool.register` a `read_resource` with
+  `ReadMcpResourceTool`'s arguments (`server`, `uri`), answered by
   `$.tool.call({ tool: 'ReadMcpResourceTool', server, uri })` on the session's own
-  connection and sign-in. kb-agents' `mcp__kb-agents__read_skill` does this. A
-  background subagent called it and read its skill. **tested** 2.1.332
+  connection and sign-in. A `tool.offer` hook offers it to subagents only (`e.agentId`
+  is absent in the main conversation, which has the built-in). kb-agents'
+  `mcp__kb-agents__read_resource` does this: a background agent read its skill with it,
+  and the main session's `ToolSearch` couldn't find it. **tested** 2.1.332
 - Give the agent the server in tools mode, inline. kubed-io/mcp-kb does this with
   `?resources=off` (`list_resources`, `read_resource`). Tested 2.1.316:
 

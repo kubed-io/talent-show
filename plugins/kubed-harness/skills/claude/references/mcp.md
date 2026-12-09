@@ -50,7 +50,7 @@ and whatever comes last is cut first. A subagent may not see them at all
 | Prompts | Slash commands `/mcp__<server>__<prompt>` ([prompts.md](prompts.md)) |
 
 The resource tools are built-ins, so a **background subagent doesn't have
-them**. On 2.1.332 it had none even when its `tools` named them (`-p`), nor with no `tools` (interactive and `-p`); a foreground one had them every time. 2.1.323 with them named worked (**tested**). Anything a subagent must
+them**. On 2.1.332 it had none, named in its `tools` or not, interactive and `-p`; a foreground one had them every time. 2.1.323 with them named worked (**tested**). Anything a subagent must
 read should be a tool ([agents.md](agents.md)).
 
 `ListMcpResourcesTool` answers "No resources found" both for a server with no
