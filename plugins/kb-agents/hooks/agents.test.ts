@@ -20,7 +20,6 @@ import {
   toSpec,
   wrapped,
 } from './agents.ts'
-import { BASH_HINT } from './skillfiles.ts'
 
 const o = readOptions({})
 
@@ -95,7 +94,7 @@ test('a served agent becomes a definition: the body is its prompt, the shared fr
   expect(spec.model).toBe('sonnet')
   expect(spec.prompt.startsWith('You draw diagrams.\n\nYour skills are MCP resources on the `drawio` server')).toBe(true)
   expect(spec.prompt).toContain('with mcp__kb-agents__read_resource, server `drawio`')
-  expect(spec.prompt.endsWith(BASH_HINT)).toBe(true)
+  expect(spec.prompt).not.toContain('kb-agents: where a file path goes')
   expect(spec.tools).toBe(undefined)
   expect(spec.mcpServers).toBe(undefined)
 })
@@ -103,12 +102,11 @@ test('a served agent becomes a definition: the body is its prompt, the shared fr
 test('the resource tools are opt-in: a tools list that names them gets the copies, one that does not, nothing', async () => {
   const row = { name: 'explorer', uri: 'agent://selenium-flow/explorer.md' }
   const named = '---\nname: explorer\ndescription: "Explores a site"\ntools: Read, ReadMcpResourceTool, ListMcpResourcesTool\nmodel: haiku\n---\nExplore.'
-  const spec: any = toSpec(row, named, 'selenium-flow', readOptions({ skill_uris: false }))
+  const spec: any = toSpec(row, named, 'selenium-flow', readOptions({ resource_uris: false }))
   expect(spec.tools).toEqual(['Read', READ_RESOURCE, LIST_RESOURCES, 'ToolSearch'])
   expect(spec.description).toBe('Explores a site')
   expect(spec.model).toBe('haiku')
   expect(spec.prompt).toContain(`read a skill:// URI with ${READ_RESOURCE}, server \`selenium-flow\``)
-  expect(spec.prompt.includes(BASH_HINT)).toBe(false)
   expect(body(named)).toBe('Explore.')
 
   const unnamed: any = toSpec(row, '---\ntools: Read, Bash\n---\nExplore.', 'selenium-flow', o)

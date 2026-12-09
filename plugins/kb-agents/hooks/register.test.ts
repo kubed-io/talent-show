@@ -54,6 +54,9 @@ function engine(on: any, { listsAt = {} as Record<string, number>, served = SERV
   const logs: string[] = []
   const specs: any[] = []
   const reads: string[] = []
+  // The Bash commands that ran, as the mod passed them on.
+  const ran: string[] = []
+  on('session.id', () => ({ value: 's1' }))
   on('command.register', () => ({ value: { command: 'kb-agents' } }))
   on('tool.register', (_: any, e: any) => ({ value: { tool: `mcp__kb-agents__${e.name}` } }))
   on('ui.log', (_: any, e: any) => {
@@ -75,6 +78,10 @@ function engine(on: any, { listsAt = {} as Record<string, number>, served = SERV
       if (text === undefined) return { isError: true, result: undefined, text: `Resource not found: ${e.uri}` }
       return { result: { contents: [{ uri: e.uri, text }] } }
     }
+    if (e.tool === 'Bash') {
+      ran.push(e.command)
+      return { result: 'ok' }
+    }
     return { deny: `no ${e.tool} here` }
   })
   on('agent.register', async (_: any, e: any) => {
@@ -87,7 +94,7 @@ function engine(on: any, { listsAt = {} as Record<string, number>, served = SERV
   on('agent.offer', () => ({ isOffered: true }))
   on('tool.offer', () => ({ isOffered: true }))
   on('tool.list', () => ({ value: [{ name: 'Read' }, { name: 'mcp__selenium-flow__open_session' }] }))
-  return { clock, logs, specs, reads }
+  return { clock, logs, specs, reads, ran }
 }
 
 test('the start loads every connected server through its resources, and no URL is involved', OPTIONS, async ($, on) => {
@@ -271,4 +278,61 @@ test("a prompt:// URI reaches the subagent it starts, or the agent it is sent to
 
   await $.session.send({ to: 'worker', text: 'prompt://selenium-flow/build_flow.md\nTask: x' } as any)
   expect(sent).toEqual([expanded])
+})
+
+// n8n lists its instance context; a Bash command reads it, and a kb skill's script, by URI.
+const WITH_N8N: Record<string, Served> = {
+  ...SERVED,
+  n8n: { list: ['n8n://instance/context'], read: { 'n8n://instance/context': '{"workflows":3}' } },
+}
+
+test('Bash runs on local copies of the resources it names, and leaves other schemes alone', OPTIONS, async ($, on) => {
+  const { clock, reads, ran } = engine(on, { served: WITH_N8N })
+  const files = new Map<string, string>()
+  on('fs.write', (_: any, e: any) => {
+    files.set(e.path, e.content ?? e.text ?? e.data)
+    return { value: undefined }
+  })
+  on('fs.list', () => ({ value: [] }))
+  on('fs.stat', () => ({ value: undefined }))
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+
+  await $.tool.call({ tool: 'Bash', command: 'jq .workflows n8n://instance/context && python3 skill://kb/drawio/drawio/scripts/check.py' } as any)
+  const root = [...files.keys()][0].replace(/\/n8n\/instance\/context$/, '')
+  expect(ran.at(-1)).toBe(`jq .workflows ${root}/n8n/instance/context && python3 ${root}/skill/kb/drawio/drawio/scripts/check.py`)
+  expect(files.get(`${root}/n8n/instance/context`)).toBe('{"workflows":3}')
+  expect(reads).toContain('n8n n8n://instance/context')
+  expect(reads).toContain('drawio skill://kb/drawio/drawio/scripts/check.py')
+
+  await $.tool.call({ tool: 'Bash', command: 'curl https://x.io/a && psql postgres://db/x' } as any)
+  expect(ran.at(-1)).toBe('curl https://x.io/a && psql postgres://db/x')
+
+  const missing: any = await $.tool.call({ tool: 'Bash', command: 'cat n8n://nope/x' } as any)
+  expect(ran.at(-1)).toBe('cat n8n://nope/x')
+  expect(missing.context.join('\n')).toContain("kb-agents couldn't fetch n8n://nope/x")
+})
+
+test('Bash, Agent and SendMessage say what the mod adds to them; other tools are untouched', OPTIONS, async ($, on) => {
+  engine(on)
+  on('tool.describe', (_: any, e: any) => ({ description: e.description }))
+  const describe = async (tool: string) =>
+    ((await $.tool.describe({ tool, description: `${tool} does things.`, provider: { plugin: 'engine' } } as any)) as any).description
+  expect(await describe('Bash')).toContain('kb-agents: where a file path goes, a command may name an MCP resource')
+  expect(await describe('Agent')).toContain('first line is a prompt:// URI')
+  expect(await describe('SendMessage')).toContain('first line is a prompt:// URI')
+  expect(await describe('Read')).toBe('Read does things.')
+})
+
+test('with resource_uris off, Bash is neither rewritten nor described as taking URIs', { options: { resource_uris: false } }, async ($, on) => {
+  const { clock, ran } = engine(on, { served: WITH_N8N })
+  on('tool.describe', (_: any, e: any) => ({ description: e.description }))
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  await $.tool.call({ tool: 'Bash', command: 'cat n8n://instance/context' } as any)
+  expect(ran).toEqual(['cat n8n://instance/context'])
+  const d: any = await $.tool.describe({ tool: 'Bash', description: 'Bash.', provider: { plugin: 'engine' } } as any)
+  expect(d.description).toBe('Bash.')
 })

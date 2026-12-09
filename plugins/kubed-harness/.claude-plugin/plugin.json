@@ -2,7 +2,7 @@
   "name": "kubed-harness",
   "displayName": "kubed-harness",
   "description": "Field notes on AI coding harnesses (Claude Code, Antigravity, Codex), checked by running them: subagents, hooks, plugins, MCP servers, prompts, headless runs, and verified quirks. Grows as we learn.",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"
