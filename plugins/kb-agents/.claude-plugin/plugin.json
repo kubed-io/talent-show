@@ -2,7 +2,7 @@
   "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
   "name": "kb-agents",
   "displayName": "kb-agents",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "description": "Loads the subagents the kubed MCP servers serve as agent:// resources (kb, selenium-flow, any quick-mcp server), hands a subagent a prompt:// as its text, and lets Bash take a resource URI where a file path goes. All through Claude Code's own MCP connections.",
   "author": {
     "name": "kubed-io",

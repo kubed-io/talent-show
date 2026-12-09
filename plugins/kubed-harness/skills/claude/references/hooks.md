@@ -181,6 +181,26 @@ lists the events it hooks and every `$` call it makes; read that first.
 - **A registered tool can be offered to subagents only**: `on('tool.offer', { tool }, ($, e, next)
   => e.agentId ? next(e) : { isOffered: false })`. The main conversation's `ToolSearch` then
   doesn't find it; a background subagent loads and calls it. **tested** 2.1.332
+- **`tool.offer` can only take a tool away.** For a subagent it fires only for the tools its
+  `tools` list allows, with `{ tool, provider, for: 'list', agentId, subagentType }`. An agent file
+  whose list didn't name the tool raised no event at all, so `{ isOffered: true }` can't add one.
+  Naming `mcp__<plugin>__<tool>` in the agent's `tools` works, in the background too. `tool.list`
+  carries no agent (`{}`), so it can't add one per agent either. **tested** 2.1.332
+- **A spawn can be sent to another agent type, if the model is offered it.** `agent.spawn`'s event is
+  `{ tool_use_id, prompt, description, subagentType, provider, model, parentModel, permissionMode,
+  background, fork, name, cwd }`; `next({ ...e, subagentType })` runs the other type. A type
+  `agent.offer` withholds is refused: "a hook's subagentType '<type>' names no agent this call can
+  dispatch". **tested** 2.1.332
+- **No hook changes a file agent's tools.** No event sees an agent file before it loads; `agent.offer`
+  gets `{ agent, description, source, provider }` and ignores a `tools` passed to `next()` or
+  returned; `agent.spawn` can't change tools. The only route found is a twin registered with
+  `$.agent.register`, left offered (listed beside the original), with spawns of the original
+  rewritten to it. kb-agents tried it and chose not to: the agent writes the tools it needs.
+  **tested** 2.1.332
+- **`$.env.get('NAME')` takes a literal name**: a variable is refused at load ("takes a literal name
+  as its first argument, so the variables a module reads and writes can be listed"). It returns the
+  value or `undefined`; `CLAUDE_CONFIG_DIR` and `HOME` read fine. `$.fs.list(dir)` returns `{ name,
+  kind, size, mtimeMs, isLink }`. **tested** 2.1.332
 - `$.tool.list()` gives each tool's `name`, not its server: an MCP tool is `mcp__<server>__<tool>`,
   the server's name with anything but letters, digits, `_` and `-` as `_`. **tested** 2.1.332
 - A mod has no scratchpad API, but the folder is `/tmp/claude-<uid>/<cwd with / as ->/<session

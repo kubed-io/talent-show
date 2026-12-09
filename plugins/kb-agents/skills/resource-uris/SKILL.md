@@ -54,5 +54,12 @@ lines. Behind a gateway the URI carries its prefix (`kb+prompt://drawio/…`).
 
 ## Subagents in the background
 
-They don't get `ReadMcpResourceTool`. An agent whose `tools` names it gets
-`mcp__kb-agents__read_resource` (`server`, `uri`) instead, and Bash URIs work for every agent.
+A background subagent never gets `ListMcpResourcesTool` or `ReadMcpResourceTool`, whatever its
+`tools` says. It keeps every MCP tool, so kb-agents offers subagents copies:
+`mcp__kb-agents__read_resource` (`server`, `uri`) and `mcp__kb-agents__list_resources` (`server`).
+
+- An agent kb-agents loads from a server gets them in place of the built-ins its `tools` names.
+- An agent with no `tools` list gets them, as it gets every MCP tool.
+- Any other agent has them only if its `tools` names them: `mcp__kb-agents__read_resource`,
+  `mcp__kb-agents__list_resources`, `ToolSearch`. kb-agents doesn't change local agents.
+- Bash resource URIs work for every agent that has Bash.
