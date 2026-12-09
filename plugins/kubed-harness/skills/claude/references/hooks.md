@@ -187,7 +187,12 @@ lists the events it hooks and every `$` call it makes; read that first.
   The Agent tool too: a hook that swapped a subagent's `prompt` got "no verdict for Agent: a hook
   changed this call's input after auto mode reviewed it", and the model sent the rewritten call
   again, so the new text landed in its own context. Default mode ran it the first time.
-  **tested** 2.1.332
+  An `Agent` allow rule doesn't help: with `"Agent"` in `permissions.allow`, a fresh `-p
+  --permission-mode auto` run still got "no verdict" and sent the call twice. Auto mode judges
+  Agent calls itself, whatever the rules. Rewrite where the message is delivered instead:
+  `agent.spawn`'s `prompt` ("the prompt the subagent runs with") and `session.send`'s `text` (a
+  SendMessage on its way) come after the review, so the call stays as sent. One Agent call and one
+  SendMessage, no "no verdict", in auto mode. **tested** 2.1.332
 - **`prompt.compose` runs only for the default prompt.** A section added there never reaches an
   `--agent` main session or a subagent: an agent's own prompt replaces the default, and nothing is
   composed. To tell every session something, a mod answers `classic.SessionStart` (main sessions,
