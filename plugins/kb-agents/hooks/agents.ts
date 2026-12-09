@@ -7,8 +7,6 @@
 // share the namespace (quick-mcp PLUG-16, PLUG-18). Behind agentgateway a skill reads as
 // `skill://<target>/<namespace>/…` and an agent as `<target>+agent://<namespace>/…`.
 
-import { BASH_HINT } from './skillfiles.ts'
-
 // The shape every kubed server shares (frontmatter, skills), and kb's own extras (library, ...).
 export const SHARED_META = 'io.kubed/agent'
 export const KB_META = 'io.kubed.mcp-kb/agent'
@@ -37,7 +35,8 @@ export type Options = {
   namespaces: string[]
   // Only these agents, by the name the server gives them. Empty: every one.
   agents: string[]
-  skillUris: boolean
+  // A Bash command may name an MCP resource by its URI where a file path goes.
+  resourceUris: boolean
   timeoutMs: number
 }
 
@@ -69,7 +68,7 @@ export function readOptions(options: Readonly<Record<string, unknown>>): Options
     servers: many(options.servers),
     namespaces: many(options.namespaces),
     agents: many(options.agents),
-    skillUris: options.skill_uris !== false && options.skill_uris !== 'false',
+    resourceUris: options.resource_uris !== false && options.resource_uris !== 'false',
     timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 5000,
   }
 }
@@ -234,7 +233,6 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
       `\n\nYour skills are MCP resources on the \`${server}\` server, not in the Skill tool: read ` +
       `a skill:// URI with ReadMcpResourceTool, server \`${server}\`.`
   }
-  if (o.skillUris) spec.prompt += `\n\n${BASH_HINT}`
   for (const name of skills ?? []) {
     const uri = served[name]
     if (!uri) continue

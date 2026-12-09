@@ -51,7 +51,10 @@ on('prompt.context', async ($, e, next) => {
 ```
 
 Read from its source on 2026-12-02 (**docs**, not run here). When `e.instructionFiles` is
-undefined, pass `e` on unchanged. Mod basics (shipping, imports, `$` calls) are
+undefined, pass `e` on unchanged. From a user-installed plugin it does nothing on 2.1.332: the
+built-in `cc-plugin-sec-default` skips the hook ("prompt.context bypassed by cc-plugin-sec-default
+(tier user)"). A skill's description or `tool.describe` ([hooks.md](hooks.md)) reaches the model
+instead. **tested** 2.1.332 Mod basics (shipping, imports, `$` calls) are
 in [hooks.md](hooks.md).
 
 ## What plugins ship anyway

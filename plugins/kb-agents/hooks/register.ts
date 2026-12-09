@@ -19,14 +19,19 @@ import {
   toSpec,
 } from './agents.ts'
 import {
-  isSkillUri,
+  BASH_HINT,
+  isResourceUri,
   learnedKeys,
   localPath,
   lookup,
+  PROMPT_HINT,
   resourceText,
+  resourceUris,
   rewriteCommand,
-  skillUris,
-} from './skillfiles.ts'
+  servedSchemes,
+  topKey,
+  under,
+} from './resourcefiles.ts'
 
 // Agents come only through the session's own MCP connections, with the resource built-ins: each
 // server's sign-in is Claude Code's, and no URL is ever configured here.
@@ -49,10 +54,10 @@ let started = false
 let retried = false
 // The registrations under way, one load's after the last's.
 let registering: Promise<unknown> = Promise.resolve()
-// Which connected server answered for a skill's folder or library, learned from the model's
-// reads. Kept for the session only: server names are this session's config.
+// Which connected server answered for a resource's folder, top folder or scheme, learned from the
+// model's reads and the mod's own. Kept for the session only: server names are this session's config.
 const learned = new Map<string, string>()
-// Where this session's copies of skill files go: its scratchpad, found once.
+// Where this session's copies of resources go: its scratchpad, found once.
 let scratch: string | undefined
 let launchCwd = ''
 
@@ -253,23 +258,29 @@ async function scratchRoot($: any): Promise<string> {
   for (const top of tops) {
     for (const entry of await $.fs.list(`/tmp/${top.name}`).catch(() => [])) {
       if (entry.kind === 'dir' && (await $.fs.exists(`/tmp/${top.name}/${entry.name}/${sid}`))) {
-        return (scratch = `/tmp/${top.name}/${entry.name}/${sid}/scratchpad/kb-skills`)
+        return (scratch = `/tmp/${top.name}/${entry.name}/${sid}/scratchpad/kb-resources`)
       }
     }
   }
   for (const top of tops) {
     if (await $.fs.exists(`/tmp/${top.name}/${project}`)) {
-      return (scratch = `/tmp/${top.name}/${project}/${sid}/scratchpad/kb-skills`)
+      return (scratch = `/tmp/${top.name}/${project}/${sid}/scratchpad/kb-resources`)
     }
   }
-  return (scratch = `/tmp/kb-agents-${sid}/kb-skills`)
+  return (scratch = `/tmp/kb-agents-${sid}/kb-resources`)
 }
 
-// The server learned for it, else those whose listing serves its library, else every server
+// The schemes a Bash command's URIs are fetched for: the ones this session's servers list or
+// were read under, and kubed's unlisted kinds.
+function schemes(): Set<string> {
+  return servedSchemes([...[...listings.values()].flat(), ...learned.keys()])
+}
+
+// The server learned for it, else those whose listing serves its top folder, else every server
 // that served agents, else every connected one.
-async function fetchSkillFile($: any, uri: string): Promise<{ text: string; via: string }> {
-  const library = learnedKeys(uri)[1]
-  const listed = [...listings].filter(([, uris]) => uris.some(u => u.startsWith(`${library}/`))).map(([s]) => s)
+async function fetchResource($: any, uri: string): Promise<{ text: string; via: string }> {
+  const top = topKey(uri)
+  const listed = [...listings].filter(([, uris]) => uris.some(u => under(top, u))).map(([s]) => s)
   const order = [lookup(learned, uri), ...listed, ...new Set(roster.values()), ...connected]
   const problems: string[] = []
   for (const server of new Set(order.filter((s): s is string => !!s))) {
@@ -430,11 +441,11 @@ export const register: Register = (on, options) => {
     }
   })
 
-  // Learns which server serves a skill from the model's own reads.
+  // Learns which server serves a resource from the model's own reads.
   on('tool.call', { tool: 'ReadMcpResourceTool' }, async ($, e, next) => {
     const r: any = await next(e)
     const { server, uri } = e as any
-    if (!r.deny && !r.isError && typeof uri === 'string' && isSkillUri(uri)) {
+    if (!r.deny && !r.isError && typeof uri === 'string' && isResourceUri(uri, servedSchemes([uri]))) {
       try {
         for (const key of learnedKeys(uri)) learned.set(key, server)
       } catch {}
@@ -442,10 +453,11 @@ export const register: Register = (on, options) => {
     return r
   })
 
-  // `python3 skill://x/y/scripts/z.py` runs a copy in the session's scratchpad, fetched now.
+  // `python3 skill://x/y/scripts/z.py` and `jq . n8n://instance/context` run on a copy in the
+  // session's scratchpad, fetched now. In tool.call, since tool.run pins the input.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const command = (e as any).command
-    const uris = o.skillUris && typeof command === 'string' ? skillUris(command) : []
+    const uris = o.resourceUris && typeof command === 'string' ? resourceUris(command, schemes()) : []
     if (uris.length === 0) return next(e)
     const root = await scratchRoot($)
     const paths = new Map<string, string>()
@@ -453,7 +465,7 @@ export const register: Register = (on, options) => {
     for (const uri of uris) {
       try {
         const path = localPath(root, uri)
-        const { text, via } = await fetchSkillFile($, uri)
+        const { text, via } = await fetchResource($, uri)
         await $.fs.write(path, text)
         paths.set(uri, path)
         $.ui.log(`kb-agents: ${uri} from ${via} at ${path}`, { to: 'debug' })
@@ -464,6 +476,15 @@ export const register: Register = (on, options) => {
     // A URI that fetched nothing stays as written: the command still runs, and says why.
     const r: any = await next({ ...e, command: rewriteCommand(command, paths) } as any)
     return problems.length && !r.deny ? { ...r, context: [...(r.context ?? []), ...problems] } : r
+  })
+
+  // The tools these features change say so, to every agent that has them: the one place the
+  // organization's sec-default lets a plugin add words that every agent reads.
+  on('tool.describe', async ($, e, next) => {
+    const r: any = await next(e)
+    const hint =
+      e.tool === 'Bash' ? (o.resourceUris ? BASH_HINT : '') : e.tool === 'Agent' || e.tool === 'SendMessage' ? PROMPT_HINT : ''
+    return hint && typeof r?.description === 'string' ? { ...r, description: `${r.description}\n\n${hint}` } : r
   })
 
   // A type can't be unregistered: one no server serves any more is withheld from the model.

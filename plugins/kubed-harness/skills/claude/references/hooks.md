@@ -197,4 +197,23 @@ lists the events it hooks and every `$` call it makes; read that first.
   `--agent` main session or a subagent: an agent's own prompt replaces the default, and nothing is
   composed. To tell every session something, a mod answers `classic.SessionStart` (main sessions,
   `--agent` ones too) and `classic.SubagentStart` with `{ ...await next(e), additionalContext:
-  [text] }`. **tested** 2.1.317, each with its own code word
+  [text] }`. **tested** 2.1.317, each with its own code word. **No longer from a user plugin:**
+  on 2.1.332 the built-in `cc-plugin-sec-default` (tier `prepend`) skips a user-tier plugin's
+  `classic.SessionStart`, `classic.SubagentStart`, `prompt.context` and `prompt.section` hooks. The
+  debug log says "<plugin>: classic.SessionStart bypassed by cc-plugin-sec-default (tier user)", and
+  the model saw none of the text. **tested** 2.1.332
+- **`tool.describe` is how a user plugin adds words every agent reads.** It fires once per tool per
+  session, with no `agentId`: `{ tool, description, provider, isDeferred?, mcpServer? }` in, `{
+  description, isDeferred? }` out. Text appended to Bash's description reached the main session and
+  a background subagent, and sec-default let it through. Put a hint on the tool it's about: kb-agents
+  tells Bash that it takes resource URIs, and Agent and SendMessage that they take a `prompt://`.
+  **tested** 2.1.332
+- **`tool.run` pins the input.** It fires after the permission check, with the input's fields at the
+  top level (`{ tool, tool_use_id, command, description }` for Bash). A changed `command` throws
+  "next() passed an argument with a changed command (the call runs as it was allowed and is pinned; a
+  rewrite belongs in tool.call, ahead of the permission check)", and the call runs as allowed. So a
+  Bash rewrite has no after-review event like `agent.spawn`: in auto mode it costs one "no verdict"
+  round trip, even for `head`. **tested** 2.1.332
+- **A mod's registered tools get fixed server instructions:** "Tools registered by the <plugin> plugin
+  through $.tool.register." A plugin can't change them, and a tool hidden from the main session with
+  `tool.offer` hides them too. (2.1.332 binary)

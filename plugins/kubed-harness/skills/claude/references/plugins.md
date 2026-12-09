@@ -31,7 +31,13 @@ plugins/<plugin>/
   file outside the plugin is copied into the cache as the real file. **tested** 2.1.316
 - **`defaultEnabled: false`** in `plugin.json` keeps the plugin off under `--plugin-dir`
   too: `--agent <plugin>:x` is "not found" until `--settings` sets
-  `"<plugin>@inline": true`. **tested** 2.1.316
+  `"<plugin>@inline": true`. **tested** 2.1.316. Its hooks module never loads either, though the
+  debug log says "Read hooks.json for plugin <name> (enabled=true)" and "Loaded inline plugin":
+  look for "hooks module <name>@inline loaded" instead. With the installed copy also enabled, the
+  installed copy's hooks ran. **tested** 2.1.332
+- **What of a plugin the model reads:** its skills' `description`s, in the skill list of the main
+  session and of foreground and background subagents. Not `plugin.json`'s `description`, which is for
+  people. **tested** 2.1.332, a code word in each
 - **No rules component.** A plugin's `rules/` and root `CLAUDE.md` never load;
   see [rules.md](rules.md) for what to ship instead, and for output styles.
 - A plugin's MCP servers load into the **main** session. For a server only one

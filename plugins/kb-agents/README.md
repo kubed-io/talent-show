@@ -21,6 +21,16 @@ through the same connections, with the caller's lines after it. The call itself 
 so auto mode reviews what was sent, and the caller never reads the prompt. Placeholders are left as
 written.
 
+A Bash command may name any resource a connected server serves where a file path goes:
+`python3 skill://drawio/drawio/scripts/check.py f`, `jq .workflows n8n://instance/context`. The
+mod reads it into the session's scratchpad and the command runs on that copy, so a large resource
+can be searched with `jq` or `grep` instead of read whole. `http(s)://`, `file://` and schemes no
+server lists are left to the command. Text resources only. In auto mode the first such call comes
+back once with the rewritten command, which the model sends again.
+
+Bash, Agent and SendMessage carry a line about these in their descriptions, so every agent that has
+the tool knows.
+
 ## Options
 
 | Option | What it does |
@@ -28,7 +38,7 @@ written.
 | `servers` | Only these MCP servers, by the name /mcp lists. Named servers are also waited for, so the start is quicker and certain |
 | `namespaces` | Only these namespaces: kb's libraries, or a server's own name |
 | `agents` | Only these agents |
-| `skill_uris` | Let a Bash command name a skill's file by its `skill://` URI (default on) |
+| `resource_uris` | Let a Bash command name an MCP resource by its URI (default on) |
 | `timeout_ms` | How long the start waits for the servers to list their resources (default 5000) |
 
 A run sets them with `--settings`:
@@ -39,6 +49,3 @@ A run sets them with `--settings`:
   "pluginConfigs": {"kb-agents@talent-show": {"options": {"servers": ["drawio", "selenium-flow"]}}}
 }
 ```
-
-A skill's scripts run where they are served: `python3 skill://drawio/drawio/scripts/check.py f`
-runs a copy fetched into the session's scratchpad just before the command. Text files only.
