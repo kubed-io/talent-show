@@ -42,7 +42,8 @@ add one: under `-p`, and for deferred tools.
 | `resource_uris` | Let a Bash command name an MCP resource by its URI (default on) |
 | `timeout_ms` | How long the start waits for the servers to list their resources (default 5000) |
 
-A run sets them with `--settings`:
+Claude Code reads plugin options from user settings, `--settings` and managed settings only; a
+project's `.claude/settings.json` is ignored. A run sets them with `--settings`:
 
 ```json
 {

@@ -92,10 +92,32 @@ async function listServer($: any, server: string): Promise<string[]> {
   return listedUris(await toolText($, r))
 }
 
+// The session has no ListMcpResourcesTool until a server that serves resources has connected:
+// under `-p` the start can come first. Not an answer from any server, so it is waited out.
+function toolMissing(err: unknown): boolean {
+  return /no tool named/.test((err as Error)?.message ?? '')
+}
+
+// Waits, up to `ms`, for the resource tools to arrive with the first server that serves resources.
+async function resourceToolsBy($: any, ms: number): Promise<boolean> {
+  const until = (await $.clock.now()) + ms
+  for (;;) {
+    try {
+      if ((await $.tool.list()).some((t: any) => t.name === 'ListMcpResourcesTool')) return true
+    } catch {
+      return false // no tool list to look at: go on as before
+    }
+    if ((await $.clock.now()) >= until) return false
+    await $.clock.sleep(POLL_MS)
+  }
+}
+
 // The servers to look at: those that connected, and those the session's whole listing names.
 // A plugin installed mid-session hears no `mcp.connect`, so the listing is how it finds them.
 async function knownServers($: any, o: Options): Promise<string[]> {
   const servers = new Set([...connected, ...o.servers])
+  // Named servers are waited for in pollServer; otherwise the listing is all there is to go by.
+  if (!o.servers.length) await resourceToolsBy($, QUIET_MS)
   try {
     const r = await $.tool.call({ tool: 'ListMcpResourcesTool' })
     const rows = JSON.parse(await toolText($, r))
@@ -184,8 +206,11 @@ async function pollServer(
     try {
       uris = await listServer($, server)
     } catch (err) {
-      loaded.problems.push(`${server}: ${(err as Error).message}`)
-      return
+      if (!toolMissing(err)) {
+        loaded.problems.push(`${server}: ${(err as Error).message}`)
+        return
+      }
+      uris = [] // no server serving resources has connected yet: not listed, so far
     }
     if (uris.length) {
       listings.set(server, uris)

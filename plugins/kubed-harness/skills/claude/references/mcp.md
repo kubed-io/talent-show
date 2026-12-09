@@ -30,7 +30,7 @@ claude-code-action keeps only the last of several `--mcp-config` flags.
 | `headers` | Static headers. `${VAR}` expands |
 | `headersHelper` | A command whose stdout is a JSON object of headers, e.g. `{"Authorization": "Bearer …"}`. Good for client-credentials tokens in CI |
 | `oauth: {clientId, callbackPort}` | OAuth with a fixed client and callback port. A non-interactive session can't sign in: the server shows `needs-auth` and its tools are missing |
-| `alwaysLoad: true` | Startup waits for this server (capped at 5 s, tested 2.1.270) |
+| `alwaysLoad: true` | Startup waits for this server (capped at 5 s, tested 2.1.270), **and** every one of its tools is in every prompt, never deferred behind tool search, unless the server marks a tool `_meta["anthropic/alwaysLoad"]: false` (2.1.332's own schema text). Don't use it to make a server's resources ready for a mod: a mod can wait for `ListMcpResourcesTool` ([hooks.md](hooks.md)) |
 
 ## Instructions
 
