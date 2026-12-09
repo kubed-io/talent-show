@@ -13,14 +13,22 @@ import { BASH_HINT } from './skillfiles.ts'
 export const SHARED_META = 'io.kubed/agent'
 export const KB_META = 'io.kubed.mcp-kb/agent'
 
-// The mod's ReadMcpResourceTool for subagents: same arguments, same answer. A background
-// subagent gets a fixed set of built-ins, without the resource tools, and every MCP tool
-// (2.1.332), so a registered tool is how it reads a resource.
+// The mod's copies of the resource built-ins, for subagents: same arguments, same answers. A
+// background subagent gets a fixed set of built-ins, without these, and every MCP tool
+// (2.1.332), so a registered tool is how it reads resources.
 export const READ_RESOURCE = 'mcp__kb-agents__read_resource'
+export const LIST_RESOURCES = 'mcp__kb-agents__list_resources'
 
-// What a kubed agent reads its skills with: the mod's tool anywhere, the built-ins in the
-// foreground. They join any list an agent names.
-export const RESOURCE_TOOLS = [READ_RESOURCE, 'ReadMcpResourceTool', 'ListMcpResourcesTool', 'ToolSearch']
+// A built-in a served agent names, and the mod's copy that stands in for it.
+export const WRAPPERS: Readonly<Record<string, string>> = {
+  ReadMcpResourceTool: READ_RESOURCE,
+  ListMcpResourcesTool: LIST_RESOURCES,
+}
+
+// The agent's text with each built-in it names swapped for the mod's copy.
+export function wrapped(text: string): string {
+  return text.replace(/\b(ReadMcpResourceTool|ListMcpResourcesTool)\b/g, name => WRAPPERS[name] ?? name)
+}
 
 export type Options = {
   // Only these MCP servers, by the name /mcp lists. Empty: every connected server.
@@ -196,13 +204,15 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
     description: row.description ?? String(fm.description ?? row.name),
     prompt: body(markdown),
   }
-  // An agent that names no tools gets every tool this session has, spelled out, so the list
-  // can carry the skill tools too.
-  const tools = names(fm.tools)?.map(t => sessionTool(t, server, toolNames)) ?? (toolNames.size ? [...toolNames] : undefined)
-  if (tools) spec.tools = [...new Set([...tools, ...RESOURCE_TOOLS])]
-  const disallowed = names(fm.disallowedTools)
-    ?.filter(t => !RESOURCE_TOOLS.includes(t))
-    .map(t => sessionTool(t, server, toolNames))
+  // A built-in resource tool the agent names becomes the mod's copy; one it doesn't name isn't
+  // added. An agent that names no tools gets every MCP tool, the copies included.
+  const tools = names(fm.tools)?.map(t => WRAPPERS[t] ?? sessionTool(t, server, toolNames))
+  if (tools) {
+    // The copies are deferred, as the built-ins are: loading one takes ToolSearch.
+    if (tools.some(t => t === READ_RESOURCE || t === LIST_RESOURCES)) tools.push('ToolSearch')
+    spec.tools = [...new Set(tools)]
+  }
+  const disallowed = names(fm.disallowedTools)?.map(t => WRAPPERS[t] ?? sessionTool(t, server, toolNames))
   if (disallowed?.length) spec.disallowedTools = disallowed
   if (typeof fm.model === 'string') spec.model = fm.model
   for (const key of ['effort', 'maxTurns', 'autoCompactWindow', 'memory', 'background', 'omitClaudeMd'] as const) {
@@ -216,12 +226,14 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
   if (local?.length) spec.skills = local
   if (fm.isolation === 'worktree') spec.isolation = 'worktree'
 
-  // In the agent's own prompt: the organization's sec-default skips every hook that adds
-  // context, and a subagent doesn't always see a server's instructions.
-  spec.prompt +=
-    `\n\nYour skills are MCP resources on the \`${server}\` server, not in the Skill tool. Read a ` +
-    `skill:// URI with ${READ_RESOURCE}, server \`${server}\` (load it with ToolSearch first when ` +
-    `it is deferred).`
+  // Which server its skills are on, for an agent that can read them: the text can't know the
+  // name this session gave its server. In the agent's own prompt, since the organization's
+  // sec-default skips every hook that adds context.
+  if (!tools || tools.includes(READ_RESOURCE)) {
+    spec.prompt +=
+      `\n\nYour skills are MCP resources on the \`${server}\` server, not in the Skill tool: read ` +
+      `a skill:// URI with ReadMcpResourceTool, server \`${server}\`.`
+  }
   if (o.skillUris) spec.prompt += `\n\n${BASH_HINT}`
   for (const name of skills ?? []) {
     const uri = served[name]
@@ -231,5 +243,36 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
       ? `\n\n<skill name="${name}" uri="${uri}">\n${body(text)}\n</skill>`
       : `\n\nRead your ${name} skill at ${uri} before you start.`
   }
+  spec.prompt = wrapped(spec.prompt as string)
   return spec
+}
+
+// A subagent prompt whose first line is a prompt:// URI (a gateway may prefix it, as in
+// kb+prompt://): the URI, the namespace it names, and the lines after it.
+export type PromptRef = { uri: string; target?: string; namespace: string; rest: string }
+
+export function promptRef(prompt: unknown): PromptRef | undefined {
+  if (typeof prompt !== 'string') return undefined
+  const [first = '', ...rest] = prompt.trimStart().split('\n')
+  const m = /^(?:([a-z][a-z0-9.-]*)\+)?prompt:\/\/([^\s/]+)\/\S+$/.exec(first.trim())
+  if (!m || m[2] === '.' || m[2] === '..') return undefined
+  return { uri: first.trim(), target: m[1], namespace: m[2] ?? '', rest: rest.join('\n').trim() }
+}
+
+// The prompt the subagent gets: the served prompt's body, then what the caller wrote after the
+// URI.
+export function expandedPrompt(served: string, rest: string): string {
+  const text = body(served)
+  return rest ? `${text}\n\n${rest}` : text
+}
+
+// Whether a listed URI is in this namespace, in the spelling its server uses: direct
+// (`skill://drawio/…`, `prompt://drawio/…`) or through a gateway target (`skill://kb/drawio/…`,
+// `kb+prompt://drawio/…`).
+export function servesNamespace(listed: string, ref: Pick<PromptRef, 'target' | 'namespace'>): boolean {
+  const ns = ref.namespace
+  if (ref.target) {
+    return listed.startsWith(`${ref.target}+`) ? listed.includes(`://${ns}/`) : listed.includes(`://${ref.target}/${ns}/`)
+  }
+  return !/^[a-z][a-z0-9.-]*\+/.test(listed) && listed.includes(`://${ns}/`)
 }

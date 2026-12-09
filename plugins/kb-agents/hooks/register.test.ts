@@ -16,7 +16,7 @@ const EXPLORER_ROW = {
   _meta: {
     'io.kubed/agent': {
       name: 'explorer',
-      frontmatter: { name: 'explorer', tools: ['open_session', 'Read'], skills: ['driving-a-browser'] },
+      frontmatter: { name: 'explorer', tools: ['open_session', 'Read', 'ReadMcpResourceTool', 'ToolSearch'], skills: ['driving-a-browser'] },
       skills: { 'driving-a-browser': 'skill://selenium-flow/driving-a-browser/SKILL.md' },
     },
   },
@@ -39,6 +39,7 @@ const SERVED: Record<string, Served> = {
       'agent://selenium-flow/_index.json': JSON.stringify([EXPLORER_ROW]),
       'agent://selenium-flow/explorer.md': '---\nname: explorer\n---\nExplore.',
       'skill://selenium-flow/driving-a-browser/SKILL.md': '---\nname: driving-a-browser\n---\n# Driving a browser\nPrefer extract.',
+      'prompt://selenium-flow/build_flow.md': '---\ndescription: Build a flow\n---\nBuild a selenium-flow flow.',
     },
   },
   jina: { list: [], read: {} },
@@ -74,6 +75,8 @@ function engine(on: any, { listsAt = {} as Record<string, number>, served = SERV
       if (text === undefined) return { isError: true, result: undefined, text: `Resource not found: ${e.uri}` }
       return { result: { contents: [{ uri: e.uri, text }] } }
     }
+    // The subagent tool: answers with the prompt it was handed, as the subagent would get it.
+    if (e.tool === 'Agent') return { result: e.prompt }
     return { deny: `no ${e.tool} here` }
   })
   on('agent.register', async (_: any, e: any) => {
@@ -99,14 +102,8 @@ test('the start loads every connected server through its resources, and no URL i
   expect(specs.map(s => s.name).sort()).toEqual(['drawio_diagrammer', 'explorer'])
   const explorer = specs.find(s => s.name === 'explorer')
   // Its own server's tools as this session names them; its served skill read into the prompt.
-  expect(explorer.tools).toEqual([
-    'mcp__selenium-flow__open_session',
-    'Read',
-    'mcp__kb-agents__read_resource',
-    'ReadMcpResourceTool',
-    'ListMcpResourcesTool',
-    'ToolSearch',
-  ])
+  // The built-in it names is the mod's copy now: the only resource tool it gets.
+  expect(explorer.tools).toEqual(['mcp__selenium-flow__open_session', 'Read', 'mcp__kb-agents__read_resource', 'ToolSearch'])
   expect(explorer.skills).toBe(undefined)
   expect(explorer.prompt.startsWith('Explore.\n\nYour skills are MCP resources on the `selenium-flow` server')).toBe(true)
   expect(explorer.prompt).toContain(
@@ -232,4 +229,35 @@ test('only subagents are offered read_resource: the main conversation has the bu
     $.tool.offer({ tool: 'mcp__kb-agents__read_resource', provider: { plugin: 'kb-agents' }, for: 'list', agentId } as any)
   expect(await offer()).toEqual({ isOffered: false })
   expect(await offer('a1')).toEqual({ isOffered: true })
+})
+
+test('list_resources answers as ListMcpResourcesTool does, and only subagents are offered it', OPTIONS, async ($, on) => {
+  const { clock } = engine(on)
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  const one: any = await $.tool.call({ tool: 'mcp__kb-agents__list_resources', server: 'drawio' } as any)
+  expect(JSON.parse(one.result).map((r: any) => r.uri)).toEqual(['skill://kb/drawio/drawio/SKILL.md'])
+  const all: any = await $.tool.call({ tool: 'mcp__kb-agents__list_resources' } as any)
+  expect(JSON.parse(all.result).map((r: any) => r.server)).toContain('selenium-flow')
+  const offer = (agentId?: string) =>
+    $.tool.offer({ tool: 'mcp__kb-agents__list_resources', provider: { plugin: 'kb-agents' }, for: 'list', agentId } as any)
+  expect(await offer()).toEqual({ isOffered: false })
+  expect(await offer('a1')).toEqual({ isOffered: true })
+})
+
+test("a subagent prompt given as a prompt:// URI is the prompt's text when the subagent gets it", OPTIONS, async ($, on) => {
+  const { clock, reads } = engine(on)
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  const spawn = (prompt: string) => $.tool.call({ tool: 'Agent', description: 'd', prompt } as any) as any
+
+  const expanded = await spawn('prompt://selenium-flow/build_flow.md\nTask: open the orders page')
+  expect(expanded.result).toBe('Build a selenium-flow flow.\n\nTask: open the orders page')
+  expect(reads.at(-1)).toBe('selenium-flow prompt://selenium-flow/build_flow.md')
+
+  expect((await spawn('Just do the task.')).result).toBe('Just do the task.')
+  const missing = await spawn('prompt://selenium-flow/nope.md')
+  expect(missing.deny).toContain("kb-agents couldn't read prompt://selenium-flow/nope.md")
 })
