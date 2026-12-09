@@ -69,7 +69,7 @@ it doesn't use the MCP skills extension (`skills/list`, `skills/get`). So:
 |---|---|
 | The main session | Yes, with `ReadMcpResourceTool`. Instructions that name the index help it start |
 | A foreground subagent | Yes, deferred: `ToolSearch` loads `ReadMcpResourceTool` (**tested** 2.1.332) |
-| A background subagent | No, whatever its `tools` says. Give it a tool that reads: a mod's `$.tool.register` tool, or the server in tools mode (mcp-kb: `?resources=off` → `list_resources`, `read_resource`) |
+| A background subagent | No, whatever its `tools` says. Give it a tool that reads: a mod's `$.tool.register` wrapper of `ReadMcpResourceTool` on the session's connection (kb-agents' `read_resource`). An inline server in tools mode also works but needs the server's URL; kubed-io agents never use one |
 | A client without resources (n8n, claude.ai) | Tools mode again |
 | Behind a multiplexing gateway (agentgateway) | Resource URIs are rewritten to `<target>+<uri>` and bare ones refused. Tools mode, or a resource prefix the server applies itself. kb's skills list in path form instead (`skill://kb/drawio/…`), while its agents read as `kb+agent://drawio/…` (**tested** 2.1.332) |
 
