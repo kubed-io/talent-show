@@ -105,8 +105,8 @@ kb-agents reads its resources.
   can rewrite the prompt text; its `context` and `turn.start`'s don't reach the model.) Only a
   prompt someone typed or sent gets mail, not a task notification or an expanded slash command:
   `prompt.submit`'s `origin` tells them apart. *(My call; the builder learns the `origin` kinds.)*
-- **The model doesn't read the inbox itself.** A `tool.call` hook refuses a model's or subagent's
-  `ReadMcpResourceTool` of `a2a://inbox/_next`, saying mail arrives on its own. Such a read would
+- **The model doesn't read the inbox itself, and neither do subagents** (Dr K). A `tool.call` hook
+  refuses their `ReadMcpResourceTool` of `a2a://inbox/_next`, saying mail arrives on its own. Such a read would
   acknowledge mail the plugin then never delivers, and show it without the wrapping. The mod's own
   reads must pass. *(My call.)*
 - **Mail mid-turn:** after a tool call in the main conversation, the `tool.call` hook reads the inbox
