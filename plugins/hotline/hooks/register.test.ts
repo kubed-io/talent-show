@@ -312,6 +312,29 @@ test('every prompt joins again, so a lost binding comes back', {}, async ($, on)
   expect(joins[1].member_id).toBe('claude:s1')
 })
 
+for (const title of ['x [ab]', 'Plan — review the [c0ffee] build', 'Café ünïcode 🚀 [日本]']) {
+  test(`the title "${title}" reaches the join whole`, {}, async ($, on) => {
+    const { joins } = engine(on, { display: title })
+    await start($)
+    await $.prompt.submit(typed('hi'))
+    expect(joins.map(j => j.title)).toEqual([title])
+  })
+}
+
+test('a title shaped like a run name but not the launch folder\'s is kept', {}, async ($, on) => {
+  const { joins } = engine(on, { display: 'deploy-ab' })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  expect(joins.map(j => j.title)).toEqual(['deploy-ab'])
+})
+
+test('the launch folder\'s <folder>-<2 hex> is sent as no title', {}, async ($, on) => {
+  const { joins } = engine(on, { display: 'cluster-3f' })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  expect(joins).toEqual([{ namespace: 'cluster', member_id: 'claude:s1' }])
+})
+
 test('a title Hotline refuses is dropped and Hotline names the member', {}, async ($, on) => {
   const { joins, logs } = engine(on, { refuseTitle: true })
   await start($)
@@ -954,6 +977,20 @@ test('before a join, this chat is left out by its title', {}, async ($, on) => {
   const r: any = await $.tool.call({ tool: 'ListAgents' } as any)
   expect(section(r)).toContain('  default/bubbles  ·  online')
   expect(section(r)).not.toContain('quick-mcp-orchestrator')
+})
+
+test('before a join, this chat is left out by a title ending in a bracket', {}, async ($, on) => {
+  const { state } = engine(on, { display: 'x [ab]', native: ['Plan — review [c0ffee]'] })
+  state.agentRows.push(
+    memberRow('cluster', 'x-ab', { title: 'x [ab]' }),
+    memberRow('cluster', 'x', { title: 'x' }),
+    memberRow('cluster', 'plan-review-c0ffee', { title: 'Plan — review [c0ffee]' }),
+  )
+  await start($)
+  const r: any = await $.tool.call({ tool: 'ListAgents' } as any)
+  expect(section(r)).not.toContain('x-ab')
+  expect(section(r)).not.toContain('plan-review')
+  expect(section(r)).toContain('\n  cluster/x  ·  online')
 })
 
 test('rows without a title in _meta (an older Hotline) are listed', {}, async ($, on) => {

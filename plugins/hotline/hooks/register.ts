@@ -24,8 +24,12 @@ const POLL_MS = 250
 export const MID_TURN_MS = 30_000
 // `ListAgents` waits this long for Hotline's index, then answers as it would without the plugin.
 export const AGENTS_WAIT_MS = 2_000
-// The name ListAgents gives a `-p` run, and gave every chat before 2.1.341: `<folder>-<2 hex>`.
-const RUN_NAME = /^[a-z0-9._-]+-[0-9a-f]{2}$/
+// The name ListAgents gives a `-p` run, and gave every chat before 2.1.341: the launch folder's
+// name and 2 hex (S1: `cluster-30` for /projects/cluster).
+function isRunName(name: string, cwd: string): boolean {
+  const folder = cwd.split('/').filter(Boolean).pop() ?? ''
+  return new RegExp(`^${folder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-[0-9a-f]{2}$`).test(name)
+}
 
 // The chat's Hotline membership: set only while this prompt's join succeeded.
 let member: Member | undefined
@@ -85,7 +89,7 @@ async function chatTitle($: any): Promise<string | undefined> {
     const r = await ownCall($, { tool: 'ListAgents' })
     const listing = typeof r?.result?.listing === 'string' ? r.result.listing : await toolText($, r)
     const own = ownName(listing)
-    return own && !RUN_NAME.test(own) ? own : undefined
+    return own && !isRunName(own, launchCwd ?? '') ? own : undefined
   } catch {
     return undefined
   }

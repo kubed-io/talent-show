@@ -55,10 +55,11 @@ function described(row: AgentRow, status: string | undefined): string {
   return oneLine(d, MAX_DESCRIPTION)
 }
 
-// The listing's first line names this session: `This session is <name> [<ref>]` (S1). The name
-// is a chat's title from 2.1.341 on, and may hold spaces.
+// The listing's first line names this session: `This session is <name> [<ref>] — …` (S1). The
+// name is a chat's title from 2.1.341 on, and may hold spaces, brackets and dashes: the ref is
+// the last bracket before ` —` or the line's end.
 export function ownName(listing: string): string | undefined {
-  return /^This session is (.+?) \[[0-9a-f]+\]/.exec(listing)?.[1]
+  return /^This session is (.+) \[[0-9a-f]+\](?= —|\n|$)/.exec(listing)?.[1]
 }
 
 // The session and agent names the native result shows (S3): every `rows[].name` of its sections,
@@ -72,7 +73,7 @@ export function nativeNames(result: unknown): Set<string> {
   const listing = typeof r === 'string' ? r : typeof r?.listing === 'string' ? r.listing : ''
   const own = ownName(listing)
   if (own) names.add(own)
-  if (!sections.length) for (const m of listing.matchAll(/^ +(.+?) \[[0-9a-f]+\]/gm)) names.add(m[1])
+  if (!sections.length) for (const m of listing.matchAll(/^ +(.+) \[[0-9a-f]+\](?= {2}· {2}|$)/gm)) names.add(m[1])
   return names
 }
 
