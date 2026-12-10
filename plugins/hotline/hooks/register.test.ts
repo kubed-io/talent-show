@@ -4,14 +4,14 @@ import { isOwn } from './register.ts'
 // The engine beneath the plugin, grown by each task. Every mock is registered before it returns.
 function engine(
   on: any,
-  { joinListed = true, serverAt = 0, sessionId = 's1', refuseName = false, refuseJoin = false, display = 'cluster-30' } = {},
+  { joinListed = true, serverAt = 0, sessionId = 's1', refuseName = false, refuseJoin = false, throwName = false, display = 'cluster-30' } = {},
 ) {
   const clock = mock.clock(on)
   const logs: { text: string; to?: string }[] = []
   const joins: any[] = []
   const reads: string[] = []
   const prompts: string[] = []
-  const state = { sessionId, bound: false }
+  const state = { sessionId, bound: false, refuseJoin }
   const listed = () => [
     { name: 'Read' },
     { name: 'ListAgents' },
@@ -44,7 +44,8 @@ function engine(
     if (e.tool === 'mcp__hotline__join') {
       const { tool, tool_use_id, ...args } = e
       joins.push(args)
-      if (refuseJoin) return { deny: 'join refused' }
+      if (state.refuseJoin) return { deny: 'join refused' }
+      if (throwName && args.name !== undefined) throw new Error('connection reset')
       if (refuseName && args.name !== undefined) return mcpError(`the name '${args.name}' is taken in ${args.namespace}`)
       state.bound = true
       const name = args.name ?? 'hl-1a2b'
@@ -137,12 +138,14 @@ test('the namespace option wins over the launch folder', { options: { namespace:
 })
 
 test('before Hotline serves join, nothing joins and the prompt is untouched', {}, async ($, on) => {
-  const { joins, reads, prompts } = engine(on, { joinListed: false })
+  const { joins, reads, prompts, logs } = engine(on, { joinListed: false })
   await start($)
   await $.prompt.submit(typed('hi'))
   expect(joins).toEqual([])
   expect(reads).toEqual([])
   expect(prompts).toEqual(['hi'])
+  // The expected state until Hotline serves join: never shown.
+  expect(logs.filter(l => l.to !== 'debug')).toEqual([])
 })
 
 test('the first prompt waits for a server still connecting', {}, async ($, on) => {
@@ -177,6 +180,24 @@ test('a refused join leaves the prompt as typed and is shown once', {}, async ($
   await $.prompt.submit(typed('two'))
   expect(prompts).toEqual(['one', 'two'])
   expect(logs.filter(l => l.to !== 'debug' && l.text.startsWith('hotline:')).length).toBe(1)
+})
+
+test('a join that fails after one that succeeded drops the membership', {}, async ($, on) => {
+  const { state, joins, logs } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('one'))
+  state.refuseJoin = true
+  await $.prompt.submit(typed('two'))
+  expect(joins.map(j => j.name)).toEqual(['cluster-30', 'cluster-30', undefined])
+  expect(logs.some(l => l.to === 'debug' && l.text === 'hotline: no longer joined as cluster/cluster-30')).toBe(true)
+})
+
+test('a named join that throws is tried once more without the name', {}, async ($, on) => {
+  const { joins, logs } = engine(on, { throwName: true })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  expect(joins.map(j => j.name)).toEqual(['cluster-30', undefined])
+  expect(logs.some(l => l.text === 'hotline: joined cluster/hl-1a2b')).toBe(true)
 })
 
 // S5: the mod's own calls carry its plugin name in next.origin; a model's carry the engine's.

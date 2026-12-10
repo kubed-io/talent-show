@@ -16,7 +16,7 @@ const PLUGIN = 'hotline'
 const SERVER_WAIT_MS = 5_000
 const POLL_MS = 250
 
-// The chat's Hotline membership, set by a join that succeeded in this session.
+// The chat's Hotline membership: set only while this prompt's join succeeded.
 let member: Member | undefined
 // The folder the session started in: the namespace when the option leaves it empty.
 let launchCwd: string | undefined
@@ -91,29 +91,48 @@ async function fail($: any, text: string): Promise<undefined> {
   return undefined
 }
 
-// Joins the chat to Hotline, or again: a join is idempotent, and a lost binding comes back.
-async function ensureJoined($: any, o: Options): Promise<Member | undefined> {
+// A join's answer; a call that throws answers as an error, so it is retried like one.
+async function joinCall($: any, join: string, args: Record<string, unknown>): Promise<any> {
+  try {
+    return await ownCall($, { tool: join, ...args })
+  } catch (err) {
+    return { isError: true, text: (err as Error).message }
+  }
+}
+
+// Joins the chat to Hotline. A Hotline without `join` (before #102) is expected, not a failure.
+async function joinOnce($: any, o: Options): Promise<Member | undefined> {
   const tools = await serverTools($, o)
   if (!tools) return await fail($, `the ${o.server} MCP server isn't connected`)
   const join = toolName(o.server, 'join')
-  if (!tools.has(join)) return await fail($, `the ${o.server} MCP server has no join tool`)
+  if (!tools.has(join)) {
+    await $.ui.log(`hotline: the ${o.server} MCP server has no join tool yet`, { to: 'debug' })
+    return undefined
+  }
   const namespace = namespaceFor(o, launchCwd ?? '')
   if (!namespace) return await fail($, 'no namespace to join: set the namespace option')
   const sessionId = String(await $.session.id())
   const name = tools.has('ListAgents') ? await displayName($) : undefined
-  let r: any
-  try {
-    r = await ownCall($, { tool: join, ...joinArgs(sessionId, namespace, name) })
-    // Any error with a name given (a 409 among them): once more, and take Hotline's name.
-    if (name && !joinedMember(r, sessionId)) r = await ownCall($, { tool: join, ...joinArgs(sessionId, namespace) })
-  } catch (err) {
-    return await fail($, `join failed: ${(err as Error).message}`)
-  }
+  let r = await joinCall($, join, joinArgs(sessionId, namespace, name))
+  // Any error with a name given (a 409 among them): once more, and take Hotline's name.
+  if (name && !joinedMember(r, sessionId)) r = await joinCall($, join, joinArgs(sessionId, namespace))
   const joined = joinedMember(r, sessionId)
   if (!joined) return await fail($, `join failed: ${String(r?.deny ?? r?.text ?? r?.result ?? 'no answer')}`)
-  member = joined
   await $.ui.log(`hotline: joined ${joined.address}`, { to: 'debug' })
   return joined
+}
+
+// Joins at every prompt, so a lost binding comes back; a prompt that doesn't join drops the
+// membership, and mail with it. Never throws: the prompt goes on whatever happens here.
+async function ensureJoined($: any, o: Options): Promise<Member | undefined> {
+  const was = member
+  try {
+    member = await joinOnce($, o)
+  } catch (err) {
+    member = await fail($, `join failed: ${(err as Error).message}`)
+  }
+  if (was && !member) await $.ui.log(`hotline: no longer joined as ${was.address}`, { to: 'debug' })
+  return member
 }
 
 // Hotline is reached only through the session's own MCP connection: no URL is configured here.
@@ -136,8 +155,6 @@ export const register: Register = (on, options) => {
   // prompt goes on unchanged, joined or not.
   on('prompt.submit', async ($, e, next) => {
     await ensureJoined($, o)
-      .catch(err => fail($, `join failed: ${(err as Error).message}`))
-      .catch(() => undefined)
     return next(e)
   })
 }
