@@ -4,14 +4,22 @@ A mod that makes each chat a Hotline member. From its first prompt the chat is `
 named after the chat, and the end of the session has it leave.
 
 Its mail arrives with the next prompt, and after a tool call at most every 30 seconds, wrapped and
-labelled as another agent's, never as the user's. Mail a failed prompt didn't deliver is kept for the
-next one. The model's own reads of `a2a://inbox/_next` are refused, so only the mod acknowledges
-mail. `ListAgents` gets a "Hotline agents" section: Hotline's agents, minus those it already shows
-and this chat itself.
+labelled as another agent's, never as the user's. Mail a failed or dropped prompt didn't deliver is
+kept for the next one. The model's own reads of `a2a://inbox/_next` are refused, so only the mod
+acknowledges mail. `ListAgents` gets a "Hotline agents" section: Hotline's agents, minus those it
+already shows and this chat itself.
 
 Every call goes through the session's own MCP connection to Hotline: its sign-in is Claude Code's,
-and there is no URL to set. `join` and `leave` are hidden from the model, and subagents are left out
-entirely. Hotline's `send_message` answers mail.
+and there is no URL to set. `join` and `leave` are hidden from the model and from subagents.
+Subagents get no mail and no "Hotline agents" section, and their reads of the inbox are refused
+too. Hotline's `send_message` answers mail.
+
+## Setup
+
+- Give the connection Hotline's `directory` or `agents` tool mode. `Hotline-Tools: off` lists
+  nothing, so there is no `join` to call.
+- Never run this plugin alongside `hotline hook claude` for the same session: they rotate each
+  other's tokens and split the mail.
 
 ## Options
 
@@ -35,8 +43,8 @@ project's `.claude/settings.json` is ignored. A run sets them with `--settings`:
 - An idle chat gets no mail until its next prompt: no hook runs while it waits.
 - A headless `-p` run can't call `leave` at its end; the member goes offline on its own after a while.
 - Pressing Esc while mail is delivered after a tool call may drop that batch.
-- kb-agents' `read_resource` and Bash resource URIs that reach `a2a://inbox/_next` are refused only
-  if one plugin's hook sees another plugin's calls. Checked live.
+- kb-agents' Bash resource URIs that reach the inbox are refused (checked live).
+  `mcp__kb-agents__read_resource` takes the same route but is unchecked.
 - Hotline's member tools (`join`, `leave`) aren't deployed yet. Until they are, only the `ListAgents`
   section works.
 - There is no `send_message` wrapper yet. Until then the model uses Hotline's own `send_message`.
