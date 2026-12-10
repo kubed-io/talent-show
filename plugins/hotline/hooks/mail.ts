@@ -8,7 +8,14 @@ export const INBOX_NEXT = 'a2a://inbox/_next'
 // `_next` read by anyone, with or without a gateway prefix (`<target>+a2a://…`) or a query or
 // fragment. Only a URI that is this resource: `a2a://inbox/_next2` and `a2a://inbox/1-0` are not.
 export function isInboxNext(uri: unknown): boolean {
-  return typeof uri === 'string' && /^(?:[^/?#]*\+)?a2a:\/\/inbox\/_next(?:[?#].*)?$/.test(uri)
+  if (typeof uri !== 'string') return false
+  let u = uri.trim()
+  try {
+    u = decodeURIComponent(u)
+  } catch {}
+  // Case, a trailing slash and percent-encoding don't make another resource: over-refuse.
+  u = u.toLowerCase().replace(/\/+(?=[?#]|$)/, '')
+  return /^(?:[a-z][a-z0-9.-]*\+)?a2a:\/\/inbox\/_next(?:[?#][\s\S]*)?$/.test(u)
 }
 
 // What the model hears when it reads the inbox itself.

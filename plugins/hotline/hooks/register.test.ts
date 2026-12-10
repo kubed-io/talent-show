@@ -564,3 +564,48 @@ test("a subagent's read of the inbox is refused too", {}, async ($, on) => {
   expect(r.deny).toContain('Hotline mail arrives on its own')
   expect(inbox.length).toBe(1)
 })
+
+test('case, slash, encoding and whitespace variants of the inbox are refused too', {}, async ($, on) => {
+  const { inbox, reads } = engine(on)
+  inbox.push(HELLO)
+  await start($)
+  const variants = [
+    'A2A://inbox/_next',
+    'a2a://INBOX/_next',
+    'a2a://inbox/_NEXT',
+    'a2a://inbox/_next/',
+    'a2a://inbox/%5Fnext',
+    'a2a://inbox/%5fnext',
+    'a2a://inbox/_next?x\ny',
+    '  a2a://inbox/_next  ',
+    '\na2a://inbox/_next\n',
+  ]
+  for (const uri of variants) {
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    expect(r.deny).toContain('Hotline mail arrives on its own')
+  }
+  expect(reads).toEqual([])
+  expect(inbox.length).toBe(1)
+})
+
+test('a2a://inbox/_next2 and a message by id still read', {}, async ($, on) => {
+  const { reads } = engine(on)
+  await start($)
+  for (const uri of ['a2a://inbox/_next2', 'a2a://inbox/1-0']) {
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    expect(r.deny).toBe(undefined)
+  }
+  expect(reads).toEqual(['a2a://inbox/_next2', 'a2a://inbox/1-0'])
+})
+
+test("the mod's drain read reaches the engine while a model call with the same URI is refused", {}, async ($, on) => {
+  const { inbox, reads } = engine(on)
+  inbox.push(HELLO)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  const own = reads.filter(r => r === 'a2a://inbox/_next').length
+  expect(own).toBe(2)
+  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri: 'a2a://inbox/_next' } as any)
+  expect(r.deny).toContain('Hotline mail arrives on its own')
+  expect(reads.filter(x => x === 'a2a://inbox/_next').length).toBe(own)
+})
