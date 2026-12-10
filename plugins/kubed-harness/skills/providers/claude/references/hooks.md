@@ -235,6 +235,23 @@ lists the events it hooks and every `$` call it makes; read that first.
   `classic.SessionStart`, `classic.SubagentStart`, `prompt.context` and `prompt.section` hooks. The
   debug log says "<plugin>: classic.SessionStart bypassed by cc-plugin-sec-default (tier user)", and
   the model saw none of the text. **tested** 2.1.332
+- **What a user plugin can still put in front of the model** (each with its own code word, `-p`):
+  - A plain `command` hook in the plugin's `hooks/hooks.json` (beside `"modules"`): a
+    `UserPromptSubmit` hook's `additionalContext` reached the model. sec-default skips mod hooks
+    that add context, not a plugin's command hooks. A command hook can't call MCP, though.
+  - A mod's `tool.call` hook returning `{ ...await next(e), context: [text] }`: the model saw it
+    as "tool.call hook additional context" right after that tool's result. That's mid-turn.
+  - A mod's `prompt.submit` passing `next({ ...e, text })`: the rewritten text is the prompt, and
+    the model takes all of it as the user's words. The event is `{ text, wait, origin }`. Mark anything
+    appended that the user didn't write.
+  - Not: `context` returned from `turn.start` (`{ text, turnId }`) or `prompt.submit`; the model
+    saw neither. `$.session.send({ to: 'main', text })` from the main conversation is refused:
+    "You are the main conversation: \"main\" addresses you. Send to a named agent instead."
+  **tested** 2.1.332
+- **A mod can hide a listed MCP tool and still call it.** `on('tool.offer', { tool:
+  'mcp__<server>__<tool>' }, () => ({ isOffered: false }))`: the model's `ToolSearch select:` found
+  nothing, and the mod's `$.tool.call` returned the tool's real result. The server's instructions
+  still reach the model, so they shouldn't name a tool meant to stay hidden. **tested** 2.1.332
 - **`tool.describe` gets through sec-default, but not to every tool.** It fires once per tool per
   session, with no `agentId`: `{ tool, description, provider, isDeferred?, mcpServer? }` in, `{
   description, isDeferred? }` out. Under `-p`, text appended to Bash's description reached the main
