@@ -1,34 +1,89 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { isOwn } from './register.ts'
 
 // The engine beneath the plugin, grown by each task. Every mock is registered before it returns.
 function engine(
   on: any,
-  { joinListed = true, serverAt = 0, sessionId = 's1' } = {},
+  { joinListed = true, serverAt = 0, sessionId = 's1', refuseName = false, refuseJoin = false, display = 'cluster-30' } = {},
 ) {
   const clock = mock.clock(on)
   const logs: { text: string; to?: string }[] = []
+  const joins: any[] = []
+  const reads: string[] = []
+  const prompts: string[] = []
   const state = { sessionId, bound: false }
+  const listed = () => [
+    { name: 'Read' },
+    { name: 'ListAgents' },
+    { name: 'ListMcpResourcesTool' },
+    { name: 'ReadMcpResourceTool' },
+    ...(clock.now() >= serverAt
+      ? [
+          { name: 'mcp__hotline__send_message' },
+          ...(joinListed ? [{ name: 'mcp__hotline__join' }, { name: 'mcp__hotline__leave' }] : []),
+        ]
+      : []),
+  ]
+  // An MCP tool's error, as S8 recorded it. A tool.call a test answers has no `text`: core sets it.
+  const mcpError = (msg: string) => ({ result: `Error: ${msg}`, isError: true })
   on('session.id', () => ({ value: state.sessionId }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('prompt.submit', (_: any, e: any) => {
+    prompts.push(e.text)
+    return { text: e.text }
+  })
   on('ui.log', (_: any, e: any) => {
     logs.push({ text: e.text, to: e.to })
     return { value: undefined }
   })
   on('tool.offer', () => ({ isOffered: true }))
-  on('tool.list', () => ({
-    value: [
-      { name: 'Read' },
-      { name: 'ListMcpResourcesTool' },
-      { name: 'ReadMcpResourceTool' },
-      ...(clock.now() >= serverAt
-        ? [
-            { name: 'mcp__hotline__send_message' },
-            ...(joinListed ? [{ name: 'mcp__hotline__join' }, { name: 'mcp__hotline__leave' }] : []),
-          ]
-        : []),
-    ],
-  }))
-  return { clock, state, logs }
+  on('tool.list', () => ({ value: listed() }))
+  on('tool.call', (_: any, e: any) => {
+    // Claude Code throws for a tool the session doesn't list; a mock that throws is skipped.
+    if (!listed().some(t => t.name === e.tool)) return { deny: `$.tool.call: no tool named "${e.tool}" in this session` }
+    if (e.tool === 'mcp__hotline__join') {
+      const { tool, tool_use_id, ...args } = e
+      joins.push(args)
+      if (refuseJoin) return { deny: 'join refused' }
+      if (refuseName && args.name !== undefined) return mcpError(`the name '${args.name}' is taken in ${args.namespace}`)
+      state.bound = true
+      const name = args.name ?? 'hl-1a2b'
+      return {
+        result: JSON.stringify({
+          namespace: args.namespace,
+          name,
+          address: `${args.namespace}/${name}`,
+          member_key: `mk-${state.sessionId}`,
+          presence: 'online',
+        }),
+      }
+    }
+    if (e.tool === 'ReadMcpResourceTool') {
+      reads.push(e.uri)
+      return { result: { contents: [] } }
+    }
+    if (e.tool === 'ListAgents') {
+      const listing = `This session is ${display} [6fba83] — the name other sessions use to message it (it is not listed below; a message to it would be a message to yourself).\n\nPeer sessions (1):\n  cluster-fc [75aaf3]  ·  interactive  ·  busy`
+      return {
+        result: {
+          listing,
+          sections: [{ kind: 'sessions', total: 1, rows: [{ name: 'cluster-fc', ref: '75aaf3', type: 'interactive', status: 'busy' }] }],
+          notes: [],
+        },
+      }
+    }
+    return { deny: `no ${e.tool} here` }
+  })
+  return { clock, state, logs, joins, reads, prompts }
+}
+
+// A prompt typed at the terminal (S4).
+function typed(text: string) {
+  return { text, wait: false, origin: { kind: 'composer' } } as any
+}
+
+function start($: any) {
+  return $.session.start({ cwd: '/projects/cluster', surface: 'terminal', isInteractive: true } as any)
 }
 
 test('join and leave are hidden everywhere, and the mod is offered nothing else to hide', {}, async ($, on) => {
@@ -46,4 +101,87 @@ test('the server option names the tools that are hidden', { options: { server: '
   const offer = (tool: string) => $.tool.offer({ tool, provider: {}, for: 'list' } as any)
   expect(await offer('mcp__hot_line__join')).toEqual({ isOffered: false })
   expect(await offer('mcp__hotline__join')).toEqual({ isOffered: true })
+})
+
+test('the first prompt joins as this session, named for the chat, in the launch folder\'s namespace', {}, async ($, on) => {
+  const { joins, prompts } = engine(on)
+  await $.session.start({ cwd: '/projects/cluster', surface: 'terminal', isInteractive: true } as any)
+  expect(joins).toEqual([])
+  await $.prompt.submit(typed('hi'))
+  expect(joins).toEqual([{ namespace: 'cluster', member_id: 'claude:s1', labels: { session: 's1' }, name: 'cluster-30' }])
+  expect(prompts).toEqual(['hi'])
+})
+
+test('every prompt joins again, so a lost binding comes back', {}, async ($, on) => {
+  const { joins } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('one'))
+  await $.prompt.submit(typed('two'))
+  expect(joins.length).toBe(2)
+  expect(joins[1].member_id).toBe('claude:s1')
+})
+
+test('a name another session holds is dropped and Hotline names the member', {}, async ($, on) => {
+  const { joins, logs } = engine(on, { refuseName: true })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  expect(joins.map(j => j.name)).toEqual(['cluster-30', undefined])
+  expect(logs.some(l => /hotline: joined .*hl-1a2b/.test(l.text))).toBe(true)
+})
+
+test('the namespace option wins over the launch folder', { options: { namespace: 'lab' } }, async ($, on) => {
+  const { joins } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  expect(joins[0].namespace).toBe('lab')
+})
+
+test('before Hotline serves join, nothing joins and the prompt is untouched', {}, async ($, on) => {
+  const { joins, reads, prompts } = engine(on, { joinListed: false })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  expect(joins).toEqual([])
+  expect(reads).toEqual([])
+  expect(prompts).toEqual(['hi'])
+})
+
+test('the first prompt waits for a server still connecting', {}, async ($, on) => {
+  const { clock, joins } = engine(on, { serverAt: 1_000 })
+  await start($)
+  const p = $.prompt.submit(typed('hi'))
+  await clock.advance(1_500)
+  await p
+  expect(joins.length).toBe(1)
+})
+
+// Review Focus 4
+test('a server that never connects costs the first prompt 5 s and the rest nothing, logged once', {}, async ($, on) => {
+  const { clock, joins, prompts, logs } = engine(on, { serverAt: Infinity })
+  await start($)
+  let done = false
+  const p = $.prompt.submit(typed('one')).then(() => (done = true))
+  await clock.advance(4_000)
+  expect(done).toBe(false)
+  await clock.advance(1_500)
+  await p
+  await $.prompt.submit(typed('two')) // no clock advance: must not wait
+  expect(prompts).toEqual(['one', 'two'])
+  expect(joins).toEqual([])
+  expect(logs.filter(l => l.to !== 'debug').length).toBeLessThanOrEqual(1)
+})
+
+test('a refused join leaves the prompt as typed and is shown once', {}, async ($, on) => {
+  const { prompts, logs } = engine(on, { refuseJoin: true })
+  await start($)
+  await $.prompt.submit(typed('one'))
+  await $.prompt.submit(typed('two'))
+  expect(prompts).toEqual(['one', 'two'])
+  expect(logs.filter(l => l.to !== 'debug' && l.text.startsWith('hotline:')).length).toBe(1)
+})
+
+// S5: the mod's own calls carry its plugin name in next.origin; a model's carry the engine's.
+test('only a call the mod made is its own', {}, async () => {
+  expect(isOwn({}, { origin: { plugin: 'hotline', tier: 'user' } })).toBe(true)
+  expect(isOwn({}, { origin: { plugin: 'engine', tier: 'core' } })).toBe(false)
+  expect(isOwn({}, {})).toBe(false)
 })

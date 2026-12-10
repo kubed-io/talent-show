@@ -41,3 +41,43 @@ export function resourceText(text: string | undefined, uri: string): string {
   if (typeof c?.text === 'string') return c.text
   throw new Error(`${uri}: the read returned no content`)
 }
+
+// The namespace this chat joins: the option, else the launch folder's name.
+export function namespaceFor(o: Options, cwd: string): string {
+  return o.namespace || (cwd.split('/').filter(Boolean).pop() ?? '')
+}
+
+export function joinArgs(sessionId: string, namespace: string, name?: string): Record<string, unknown> {
+  return {
+    namespace,
+    member_id: `claude:${sessionId}`,
+    labels: { session: sessionId },
+    ...(name ? { name } : {}),
+  }
+}
+
+export type Member = { sessionId: string; namespace: string; name: string; address: string }
+
+// What a `join` answered, if it joined: no deny, no error, and JSON carrying `member_key` and
+// `address`. The JSON may come as an object, as its text, or as an MCP `content[0].text`.
+export function joinedMember(r: any, sessionId: string): Member | undefined {
+  if (!r || r.deny !== undefined || r.isError) return undefined
+  const body = parsed(r.result) ?? parsed(r.text)
+  if (typeof body?.member_key !== 'string' || typeof body?.address !== 'string') return undefined
+  return { sessionId, namespace: String(body.namespace ?? ''), name: String(body.name ?? ''), address: body.address }
+}
+
+function parsed(v: unknown): any {
+  if (typeof v === 'string') {
+    try {
+      return parsed(JSON.parse(v))
+    } catch {
+      return undefined
+    }
+  }
+  if (v && typeof v === 'object') {
+    const text = (v as any).content?.[0]?.text
+    return typeof text === 'string' ? parsed(text) : v
+  }
+  return undefined
+}
