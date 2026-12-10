@@ -51,26 +51,38 @@ kb-agents reads its resources.
 
 ### Hotline's side (#102, cluster-fc's)
 
-- **`join({namespace, name?, member_id, title?, labels: {k: v}, accepts?})`** registers the
-  member and binds the MCP connection to it; later reads and sends on that connection act as the
-  member. It answers `{namespace, name, address, member_key, presence}`. It is idempotent per
-  session, and the token is never needed again. (#102's provisional contract.)
-  - `member_id: "claude:<session_id>"` (MBR-1) is the identity: the same id is the same member and
-    name, so a resume or a rename comes back as itself. `/clear`'s new session id is a new member.
+The contract as #102's plan revised it (its latest comment). Claude Code 2.1.332 speaks MCP
+2026-07-28, which has no session, so there is no connection to bind: the member is proven on every
+request instead.
+
+- **`join({namespace, member_id, name?, title?, labels?, accepts?})`** registers the member and
+  answers `{namespace, name, address: "<namespace>/<name>", member_key, presence, next}`. It is
+  idempotent by `member_id`, and there is no token to keep.
+  - `member_id: "claude:<session_id>"` (MBR-1) is the identity, and a credential: the same id is the
+    same member and name, so a resume or a rename comes back as itself. `/clear`'s new session id is
+    a new member.
+  - **No `session` label.** Labels are public (`a2a://agents`, cards), so a label holding the session
+    id would let anyone join as that chat; Hotline refuses one. `accepts`, if ever sent, is a list of
+    selection items; the plugin sends none.
   - An explicit `name` another session holds is refused (409); with no `name`, Hotline derives one.
-- **`leave()`** takes the bound member offline at once (unbound, it's the tool error `no such
-  member`). It doesn't delete it: switching chats fires the same session end as closing one, so the
-  record stays for `members.record_ttl` and mail is still accepted.
-- **Presence:** every call from a bound connection renews it (`members.ttl`, 300 s; an hour after
-  `join`). Offline members are still addressable, and their mail waits. The record lives about 7 days
-  (`members.record_ttl`, proposed), so a week-idle open chat stays messageable.
+- **Reads follow `next`.** `next` is a one-use read address, `a2a://inbox/_next/<grant>` (behind a
+  gateway, `<target>+a2a://inbox/_next/<grant>`), and every `_next` answer gives the following one.
+  A later `join` ends every older address. A spent, stale or malformed address, or a read with no
+  proof, is the plain miss, `Resource not found`. Then join again and read once more.
+- **"Join again" errors:** a call proven by `member_id` for a member unknown or left is the tool
+  error `no such member` or `the member has left`.
+- **`leave({member_id})`** takes the member offline at once and answers `next: null`. It doesn't
+  delete it: switching chats fires the same session end as closing one, so the record stays for
+  `members.record_ttl` (7 days) and mail is still accepted and waits as long.
+- **Presence:** every successful proof renews it (`members.ttl`, 300 s), written at most once a
+  minute. Offline members are still addressable, and their mail waits.
 - **Both tools are listed normally and never named in Hotline's instructions.** The plugin hides
-  them from the model.
-- **An unjoined or unbound read is a plain miss,** `Resource not found: 'a2a://inbox/_next'`. The
-  inbox needs member proof on every request (MCP-34), and the `Hotline-Agent` header proves nothing,
-  so no chat can read a shared or wrong box. A miss means: join again.
-- **Mail:** `a2a://inbox/_next` answers `{message: {id, from, task_id, context_id, text} | null,
-  uri, remaining, inbox}`. Each read acknowledges the message the previous read gave, so reading
+  them from the model. The connection uses Hotline's `directory` or `agents` tool mode:
+  `Hotline-Tools: off` lists nothing, so `join` couldn't be called.
+- **Never beside `hotline hook claude`** for the same session: they rotate each other's tokens and
+  split the mail.
+- **Mail:** a `_next` read answers `{message: {id, from, task_id, context_id, text} | null, uri,
+  remaining, inbox, next}`. Each read acknowledges the message the previous read gave, so reading
   until `message` is null delivers and acknowledges everything. It answers at once (no wait).
 
 ### The plugin
@@ -81,32 +93,34 @@ kb-agents reads its resources.
 - **Hiding:** `tool.offer` answers `{isOffered: false}` for `mcp__<server>__join` and `__leave`
   everywhere it fires, so no subagent can call them either. The mod still `$.tool.call`s them.
   (Tested on 2.1.332.)
-- **Joining:** at every prompt (`prompt.submit`), since `join` is idempotent; that also restores a
-  binding lost to a reconnect. Not at session start. The plugin waits for `join` to appear in
+- **Joining:** at every prompt (`prompt.submit`), since `join` is idempotent; each join gives a
+  fresh read address. Not at session start. The plugin waits for `join` to appear in
   `$.tool.list()` first, because the server may not be connected yet.
   - **Arguments:** `member_id: "claude:<session_id>"`, `namespace` from the option, and `name` set to
-    the chat's display name (`cluster-30`), with `labels: {session: <session_id>}`. On a 409 for the
-    name, join again without `name` and take Hotline's.
+    the chat's display name (`cluster-30`). No labels. On a 409 for the name, join again without
+    `name` and take Hotline's.
   - **Headless `-p` runs join too** (Dr K), wherever the plugin is enabled. Their session ends with
     the process, so they leave reliably; automation runs them, and closing them is easy.
   - **Before #102 is deployed,** `join` isn't listed, so nothing joins and no mail is read. The
     plugin does `ListAgents` only.
-  - **A miss on a read** (`Resource not found` for `_next`) means the binding is gone: join again
-    and read once more.
-- **Leaving:** on session end, `leave()`. New chat, switching chats and closing a tab each fire it
+  - **A miss on a read** (`Resource not found`), `no such member` or `the member has left` means the
+    address or the member is gone: join again and read once more, at the new `next`.
+- **Leaving:** on session end, `leave({member_id})`. New chat, switching chats and closing a tab each fire it
   (`reason: other`).
   - **Resume:** fires session start with `source: resume` and the same `session_id`. The next prompt
     joins again as the same member.
   - **Opening a past chat** first starts and ends a fresh one within seconds. Because joining waits
     for a prompt, that fresh chat never joins.
 - **Mail only for a joined chat.** Each route below runs only once this chat's `join` succeeded.
-- **Mail at a prompt:** `prompt.submit` reads `a2a://inbox/_next` until `message` is null and
-  appends the messages to the prompt text, each wrapped as below. (Tested: a mod's `prompt.submit`
-  can rewrite the prompt text; its `context` and `turn.start`'s don't reach the model.) Only a
+- **Mail at a prompt:** `prompt.submit` reads the inbox, following `next`, until `message` is null,
+  and passes the messages down as the prompt's context, each wrapped as below:
+  `next({ ...e, context: [...] })`. (Tested: context passed down reaches the model as a block beside
+  the prompt; context put on the result after `next` resolved, and `turn.start`'s, don't.) Only a
   prompt someone typed or sent gets mail, not a task notification or an expanded slash command:
   `prompt.submit`'s `origin` tells them apart. *(My call; the builder learns the `origin` kinds.)*
 - **The model doesn't read the inbox itself, and neither do subagents** (Dr K). A `tool.call` hook
-  refuses their `ReadMcpResourceTool` of `a2a://inbox/_next`, saying mail arrives on its own. Such a read would
+  refuses their `ReadMcpResourceTool` of `a2a://inbox/_next` and of any `_next/<grant>`, saying
+  mail arrives on its own. Such a read would
   acknowledge mail the plugin then never delivers, and show it without the wrapping. The mod's own
   reads must pass. *(My call.)*
 - **Mail mid-turn:** after a tool call in the main conversation, the `tool.call` hook reads the inbox
@@ -134,15 +148,14 @@ kb-agents reads its resources.
   task, which `TaskStop` cancels (verified on #100).
 - **Tests:** `claude plugin test` through the real hooks, as kb-agents does: join, hiding, the
   prompt and tool routes, leave, unknown-member re-join, and ListAgents. Then a live check against
-  in-cluster Hotline (`http://hotline.flow:8000/mcp`, no auth) with harmless "reply OK" prompts to
-  bubbles.
+  in-cluster Hotline with harmless "reply OK" prompts to bubbles.
 - **Facts learned while building** go into the kubed-harness claude skill, as they did for
   kb-agents.
 
 ## Waiting on Hotline (#102)
 
-- The contract above is provisional until #102's plan lands. Still open there: where the binding
-  lives across reconnects and agentgateway.
+- The contract above is #102's plan's; it holds until #102 deploys and the live check (L4–L8)
+  confirms it. The binding question is settled: there is none, every request carries the proof.
 - The `a2a://agents` rows: read the live `a2a://agents/_index.json` from in-cluster Hotline. Members
   add `kind: "member"`, presence and labels.
 

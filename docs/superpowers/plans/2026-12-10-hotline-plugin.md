@@ -176,7 +176,7 @@ The probe's `plugin.json` has a `name` (`hotline-probe`) and **no `defaultEnable
 with `$.ui.log(JSON.stringify(...), { to: 'debug' })`, prefixed `PROBE`. `mcp.json`:
 
 ```json
-{"mcpServers": {"hotline": {"type": "http", "url": "http://hotline.flow:8000/mcp"}}}
+{"mcpServers": {"hotline": {"type": "http", "url": "http://hotline.example.com/mcp"}}}
 ```
 
 Every run below is:
@@ -1030,7 +1030,7 @@ the end of this plan.
   JSON-RPC probe from the pod) lists `default/bubbles`.
 - A scratch copy of the plugin with `defaultEnabled` removed: `cp -r plugins/hotline $SCRATCH/hl &&
   jq 'del(.defaultEnabled)' plugins/hotline/.claude-plugin/plugin.json > $SCRATCH/hl/.claude-plugin/plugin.json`.
-- `$SCRATCH/hl-mcp.json`: `{"mcpServers": {"hotline": {"type": "http", "url": "http://hotline.flow:8000/mcp"}}}` (no auth).
+- `$SCRATCH/hl-mcp.json`: `{"mcpServers": {"hotline": {"type": "http", "url": "http://hotline.example.com/mcp"}}}`, with in-cluster Hotline's URL in place of the example.
 - Every run: `claude -p --strict-mcp-config --mcp-config $SCRATCH/hl-mcp.json --plugin-dir $SCRATCH/hl --debug-file $SCRATCH/hl-<n>.log [--allowedTools …] "<prompt>"`, `grep 'hotline:' $SCRATCH/hl-<n>.log`.
 - Prompts to bubbles are harmless: "reply OK".
 
@@ -1088,8 +1088,8 @@ git commit -S -m "docs: hotline plugin live check"
 
 - [ ] **Step 2: Check**
 
-Run: `git diff --stat plugins/kubed-harness && grep -c 'hotline.flow' plugins/kubed-harness/skills/providers/claude/references/hooks.md`
-Expected: only the two files changed; the grep counts 0.
+Run: `git diff --stat plugins/kubed-harness && grep -cE 'https?://[a-z0-9.-]+\.(flow|lan|local)[:/]' plugins/kubed-harness/skills/providers/claude/references/hooks.md`
+Expected: only the two files changed; the grep counts 0 (no homelab host).
 
 - [ ] **Step 3: Commit**
 
@@ -1252,7 +1252,7 @@ deployed yet). Eleven runs (a–k); the quotes below are from their logs, cut sh
 
 ## Live check (Task 10)
 
-Run 2026-12-10 against in-cluster Hotline (`http://hotline.flow:8000/mcp`, 0.3.1.dev0), Claude Code
+Run 2026-12-10 against in-cluster Hotline (0.3.1.dev0), Claude Code
 2.1.332, `claude -p --model haiku --strict-mcp-config --plugin-dir <copy without defaultEnabled>`.
 L4-L8 wait on Hotline #102 (join/leave not deployed); L9 is interactive. No message was sent to any
 Hotline agent.
