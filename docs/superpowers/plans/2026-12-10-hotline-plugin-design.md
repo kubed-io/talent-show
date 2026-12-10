@@ -36,7 +36,8 @@ kb-agents reads its resources.
   as kb-agents does.
 - **Subagents, entirely.** Claude Code handles its subagents its own way. Hotline is for a chat's
   main thread to talk to members. Subagents aren't members, never get mail, and no hook does anything
-  for them (Dr K).
+  for them (Dr K). Only the main thread joins or leaves: a subagent's prompt or end never calls
+  `join` or `leave`, even if it passes through the same hooks.
 
 ## Anti-goals
 
