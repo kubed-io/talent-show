@@ -10,6 +10,7 @@ import {
   type Member,
   type Options,
 } from './hotline.ts'
+import { AGENTS_INDEX, agentRows, agentsSection, nativeNames } from './agents.ts'
 import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5).
@@ -225,6 +226,26 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: 'ReadMcpResourceTool' }, async ($, e, next) => {
     if (isInboxNext((e as any).uri) && !isOwn(e, next)) return { deny: INBOX_DENY }
     return next(e)
+  })
+
+  // `ListAgents` ends with Hotline's agents, less what its own answer already shows and this
+  // chat's own member. The model reads `result.listing` (S3). No join is needed. Not for the
+  // mod's own call (`displayName`, S5), a subagent's, or a denied or errored one; a failed read
+  // leaves the answer as it was.
+  on('tool.call', { tool: 'ListAgents' }, async ($, e, next) => {
+    const r: any = await next(e)
+    if (isOwn(e, next) || isSubagent(e) || r?.deny !== undefined || r?.isError) return r
+    try {
+      const read = await ownCall($, { tool: 'ReadMcpResourceTool', server: o.server, uri: AGENTS_INDEX })
+      if (read?.deny !== undefined || read?.isError) throw new Error(String(read.deny ?? read.text ?? read.result))
+      const rows = agentRows(resourceText(await toolText($, read), AGENTS_INDEX))
+      const section = agentsSection(rows, nativeNames(r?.result), member?.address)
+      if (!section || typeof r?.result?.listing !== 'string') return r
+      return { ...r, result: { ...r.result, listing: `${r.result.listing}\n\n${section}` } }
+    } catch (err) {
+      await $.ui.log(`hotline: the agents index failed: ${(err as Error).message}`, { to: 'debug' })
+      return r
+    }
   })
 
   // A `/clear` starts a new session: it joins afresh at its first prompt, and mail kept for the

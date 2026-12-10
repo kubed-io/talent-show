@@ -20,6 +20,7 @@ function engine(
     alwaysUnbind = false,
     unbindAfterReads = 0,
     blobNext = false,
+    native = [] as string[],
   } = {},
 ) {
   const clock = mock.clock(on)
@@ -29,10 +30,17 @@ function engine(
   const reads: string[] = []
   const prompts: string[] = []
   const inbox: any[] = []
+  const bubbles = {
+    name: 'bubbles',
+    uri: 'a2a://agents/default/bubbles',
+    description: "Bubbles (online). The homelab's general assistant in n8n, with its tools and workflows.",
+    mimeType: 'application/json',
+    _meta: { 'io.kubed.hotline/status': 'online', 'io.kubed.hotline/kind': 'openai_responses', 'io.kubed.hotline/labels': {}, 'io.kubed.hotline/wake': null },
+  }
   // `given`: the mail the last `_next` read gave, acknowledged by the next read.
   // `readMs`: how long a `_next` read takes; `inFlight`/`maxInFlight` count reads at once.
   // `denyTools`: the model's own tools (Bash) are denied, as by the user or a hook.
-  const state = { sessionId, bound: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false }
+  const state = { sessionId, bound: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false, agentRows: [bubbles] as any[], agentsMiss: false, nativeAnswer: undefined as any }
   const listed = () => [
     { name: 'Read' },
     { name: 'Bash' },
@@ -121,18 +129,29 @@ function engine(
           state.inFlight--
         }
       }
+      if (e.uri === 'a2a://agents/_index.json') {
+        if (state.agentsMiss) {
+          const error = `Resource not found: ${e.uri}`
+          return resource({ contents: [], error }, error)
+        }
+        return resource({ contents: [{ uri: e.uri, mimeType: 'application/json', text: JSON.stringify(state.agentRows) }] })
+      }
       return { result: { contents: [] } }
     }
     if (e.tool === 'Bash') return state.denyTools ? { deny: 'denied' } : state.errorTools ? { result: 'Error: boom', isError: true } : { result: 'ok' }
     if (e.tool === 'ListAgents') {
-      const listing = `This session is ${display} [6fba83] — the name other sessions use to message it (it is not listed below; a message to it would be a message to yourself).\n\nPeer sessions (1):\n  cluster-fc [75aaf3]  ·  interactive  ·  busy`
-      return {
+      // S3's native shape: the listing, the sessions as section rows, and no `text` of its own.
+      const peers = ['cluster-fc', ...native]
+      const lines = peers.map(n => `  ${n} [75aaf3]  ·  interactive  ·  busy`).join('\n')
+      const listing = `This session is ${display} [6fba83] — the name other sessions use to message it (it is not listed below; a message to it would be a message to yourself).\n\nPeer sessions (${peers.length}):\n${lines}`
+      state.nativeAnswer = {
         result: {
           listing,
-          sections: [{ kind: 'sessions', total: 1, rows: [{ name: 'cluster-fc', ref: '75aaf3', type: 'interactive', status: 'busy' }] }],
+          sections: [{ kind: 'sessions', total: peers.length, rows: peers.map(name => ({ name, ref: '75aaf3', type: 'interactive', status: 'busy' })) }],
           notes: [],
         },
       }
+      return state.nativeAnswer
     }
     return { deny: `no ${e.tool} here` }
   })
@@ -152,6 +171,24 @@ function notification(text: string) {
 // A slash command under `-p` (S4): `sdk`, told apart only by `command`.
 function slash(name: string) {
   return { text: `/${name}`, wait: false, origin: { kind: 'sdk' }, command: { name, args: '' } } as any
+}
+
+// A live-shaped row of the agents index (kind "member", as #102 adds).
+function memberRow(ns: string, name: string) {
+  return {
+    name,
+    uri: `a2a://agents/${ns}/${name}`,
+    description: `${name} (online). A Claude Code chat.`,
+    mimeType: 'application/json',
+    _meta: { 'io.kubed.hotline/status': 'online', 'io.kubed.hotline/kind': 'member', 'io.kubed.hotline/labels': {}, 'io.kubed.hotline/wake': null },
+  }
+}
+
+// The Hotline section of a ListAgents result: what follows the native listing (S3).
+function section(r: any): string {
+  const listing: string = r.result.listing
+  const at = listing.indexOf('Hotline agents (')
+  return at < 0 ? '' : listing.slice(at)
 }
 
 function start($: any) {
@@ -779,4 +816,86 @@ test('a tool call during a read in flight returns at once, with no mail', {}, as
   await clock.advance(2_000)
   await p
   expect(((await first) as any).context.join('\n')).toContain('Bubbles says hello.')
+})
+
+test('ListAgents ends with the Hotline agents section', {}, async ($, on) => {
+  engine(on)
+  await start($)
+  const r: any = await $.tool.call({ tool: 'ListAgents' } as any)
+  expect(section(r)).toBe(
+    "Hotline agents (message them with Hotline's send_message, to: <namespace>/<name>):\n" +
+      "- default/bubbles: Bubbles (online). The homelab's general assistant in n8n, with its tools and workflows.",
+  )
+  expect(r.result.listing).toContain('\n\nHotline agents (')
+  expect(r.result.sections.length).toBe(1)
+})
+
+test('a peer ListAgents already shows, and this chat itself, are left out', {}, async ($, on) => {
+  const { state } = engine(on, { native: ['cluster-31'] })
+  state.agentRows.push(memberRow('cluster', 'cluster-31'), memberRow('cluster', 'cluster-30'))
+  await start($)
+  await $.prompt.submit(typed('hi')) // joins as cluster/cluster-30
+  const r: any = await $.tool.call({ tool: 'ListAgents' } as any)
+  expect(section(r)).toContain('- default/bubbles:')
+  expect(section(r)).not.toContain('cluster-31')
+  expect(section(r)).not.toContain('cluster-30')
+})
+
+test('before a join, this chat is left out by its display name', {}, async ($, on) => {
+  const { state } = engine(on)
+  state.agentRows.push(memberRow('cluster', 'cluster-30'))
+  await start($)
+  const r: any = await $.tool.call({ tool: 'ListAgents' } as any)
+  expect(section(r)).toContain('- default/bubbles:')
+  expect(section(r)).not.toContain('cluster-30')
+})
+
+test('a row is left out when the native result shows its address', {}, async ($, on) => {
+  const { state } = engine(on, { native: ['default/bubbles'] })
+  await start($)
+  const r: any = await $.tool.call({ tool: 'ListAgents' } as any)
+  expect(r).toEqual(state.nativeAnswer)
+})
+
+test('with every row a duplicate, ListAgents answers as it would without the plugin', {}, async ($, on) => {
+  const { state } = engine(on, { native: ['bubbles'] })
+  await start($)
+  const r: any = await $.tool.call({ tool: 'ListAgents' } as any)
+  expect(r).toEqual(state.nativeAnswer)
+})
+
+test('an agents index that fails to read leaves ListAgents as it was', {}, async ($, on) => {
+  const { state, logs } = engine(on)
+  state.agentsMiss = true
+  await start($)
+  const r: any = await $.tool.call({ tool: 'ListAgents' } as any)
+  expect(r).toEqual(state.nativeAnswer)
+  expect(logs.some(l => l.to === 'debug' && l.text.includes('agents index'))).toBe(true)
+})
+
+test("a subagent's ListAgents is left alone", {}, async ($, on) => {
+  const { state } = engine(on)
+  await start($)
+  const r: any = await $.tool.call(subagentCall({ tool: 'ListAgents' }))
+  expect(r).toEqual(state.nativeAnswer)
+})
+
+test("the mod's own ListAgents gets no section and reads no index", {}, async ($, on) => {
+  const { reads } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi')) // displayName's own ListAgents call
+  expect(reads.filter(u => u === 'a2a://agents/_index.json')).toEqual([])
+})
+
+test('a ListAgents that both lists agents and brings mail keeps each in its place', {}, async ($, on) => {
+  const { clock, inbox } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO)
+  await clock.advance(31_000)
+  const r: any = await $.tool.call({ tool: 'ListAgents' } as any)
+  expect(section(r)).toContain('- default/bubbles:')
+  expect(r.result.listing).not.toContain('Bubbles says hello.')
+  expect(r.context.join('\n')).toContain('Bubbles says hello.')
+  expect(r.context.join('\n')).not.toContain('Hotline agents (')
 })
