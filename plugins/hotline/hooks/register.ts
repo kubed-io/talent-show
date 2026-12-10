@@ -20,6 +20,8 @@ const SERVER_WAIT_MS = 5_000
 const POLL_MS = 250
 // Mid-turn, mail comes with a tool's result at most this often.
 export const MID_TURN_MS = 30_000
+// `ListAgents` waits this long for Hotline's index, then answers as it would without the plugin.
+export const AGENTS_WAIT_MS = 2_000
 
 // The chat's Hotline membership: set only while this prompt's join succeeded.
 let member: Member | undefined
@@ -236,7 +238,18 @@ export const register: Register = (on, options) => {
     const r: any = await next(e)
     if (isOwn(e, next) || isSubagent(e) || r?.deny !== undefined || r?.isError) return r
     try {
-      const read = await ownCall($, { tool: 'ReadMcpResourceTool', server: o.server, uri: AGENTS_INDEX })
+      const stop = new AbortController()
+      const timeout = Symbol('timeout')
+      let read: any
+      try {
+        read = await Promise.race([
+          ownCall($, { tool: 'ReadMcpResourceTool', server: o.server, uri: AGENTS_INDEX }),
+          $.clock.sleep(AGENTS_WAIT_MS, { signal: stop.signal }).then(() => timeout, () => new Promise<never>(() => {})),
+        ])
+      } finally {
+        stop.abort()
+      }
+      if (read === timeout) throw new Error(`no answer in ${AGENTS_WAIT_MS} ms`)
       if (read?.deny !== undefined || read?.isError) throw new Error(String(read.deny ?? read.text ?? read.result))
       const rows = agentRows(resourceText(await toolText($, read), AGENTS_INDEX))
       const section = agentsSection(rows, nativeNames(r?.result), member?.address)

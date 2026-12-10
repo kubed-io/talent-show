@@ -5,7 +5,7 @@ export const AGENTS_INDEX = 'a2a://agents/_index.json'
 
 export type AgentRow = { name: string; uri: string; description?: string; _meta?: Record<string, any> }
 
-const ROW_URI = /^a2a:\/\/agents\/([^/]+)\/([^/]+)$/
+const ROW_URI = /^a2a:\/\/agents\/([^/\s]+)\/([^/\s]+)$/
 
 // The index's rows that name an agent as `a2a://agents/<namespace>/<name>`; anything else is
 // dropped, and text that isn't JSON gives none.
@@ -18,6 +18,13 @@ export function agentRows(text: string): AgentRow[] {
   }
   const rows: any[] = Array.isArray(body) ? body : Array.isArray(body?.resources) ? body.resources : []
   return rows.filter(r => typeof r?.name === 'string' && typeof r?.uri === 'string' && ROW_URI.test(r.uri))
+}
+
+// A description as one line of at most 200 characters: Hotline's text must never pass for the
+// native listing's lines.
+function oneLine(text: string): string {
+  const t = text.replace(/[\p{Cc}\s]+/gu, ' ').trim()
+  return t.length > 200 ? `${t.slice(0, 199)}…` : t
 }
 
 // The address a row stands for: `<namespace>/<name>`, from its uri.
@@ -45,8 +52,10 @@ export function nativeNames(result: unknown): Set<string> {
 // address is in `shown`, or when its address is `self` (this chat's own member).
 export function agentsSection(rows: AgentRow[], shown: Set<string>, self?: string): string {
   const lines = rows
+    // A bare name shown natively hides a Hotline agent of the same name, even an unrelated one:
+    // the controller's choice, over showing a peer twice.
     .filter(r => !shown.has(r.name) && !shown.has(address(r)) && address(r) !== self)
-    .map(r => `- ${address(r)}: ${r.description ?? ''}`.trimEnd())
+    .map(r => `- ${address(r)}: ${oneLine(r.description ?? '')}`.trimEnd())
   if (!lines.length) return ''
   return [`Hotline agents (message them with Hotline's send_message, to: <namespace>/<name>):`, ...lines].join('\n')
 }
