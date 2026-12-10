@@ -2,7 +2,7 @@
 
 A public plugin marketplace, `talent-show`. kubed's mcp-kb serves the skill plugins over MCP, one
 library per plugin (`github://kubed-io/talent-show//plugins/<plugin>?ref=<sha>`). The plugins with
-hooks (`kubed-control`, `kubed-runner`, `kb-agents`) are installed into Claude Code instead, and only
+hooks (`kubed-control`, `kubed-runner`, `kb-agents`, `hotline`) are installed into Claude Code instead, and only
 those: the skill plugins come through kb.
 
 ## Layout
