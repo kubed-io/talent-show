@@ -1,0 +1,33 @@
+{
+  "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "hotline",
+  "displayName": "Hotline",
+  "version": "0.1.0",
+  "description": "Joins this chat to Hotline as a member and delivers its mail, through Claude Code's own MCP connection to the Hotline server.",
+  "author": {
+    "name": "kubed-io",
+    "url": "https://github.com/kubed-io"
+  },
+  "repository": "https://github.com/kubed-io/talent-show",
+  "keywords": [
+    "hotline",
+    "a2a",
+    "mcp",
+    "mod"
+  ],
+  "defaultEnabled": false,
+  "userConfig": {
+    "server": {
+      "type": "string",
+      "title": "Hotline server",
+      "description": "The MCP server name /mcp lists for Hotline.",
+      "default": "hotline"
+    },
+    "namespace": {
+      "type": "string",
+      "title": "Namespace",
+      "description": "The Hotline namespace this chat joins. Empty: the launch folder's name.",
+      "default": ""
+    }
+  }
+}

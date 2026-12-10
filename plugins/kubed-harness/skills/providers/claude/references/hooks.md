@@ -92,6 +92,9 @@ ES module that imports nothing but relative files. **tested** 2.1.316:
 can't raise `mcp.connect`. Every outward call a mod makes needs an answer beneath
 (`on('tool.register' | 'tool.list' | 'agent.offer' | …)`), and a `tool.call` a test answers has no
 `text` (core sets it): the mod reads `result`. **tested** 2.1.332
+The engine is strict: a hook whose `next()` rejects ends the test (later calls get "this test has
+ended"); a mock can't be registered twice; a mock that throws is skipped; the `session.end` mock
+must return `{ sessionId }`. **tested** 2.1.332
 
 A plugin with `package.json` and an npm or Bun lockfile gets `node_modules`
 installed into its cache copy at install time. That doesn't happen for a plugin
@@ -202,7 +205,10 @@ lists the events it hooks and every `$` call it makes; read that first.
   value or `undefined`; `CLAUDE_CONFIG_DIR` and `HOME` read fine. `$.fs.list(dir)` returns `{ name,
   kind, size, mtimeMs, isLink }`. **tested** 2.1.332
 - `$.tool.list()` gives each tool's `name`, not its server: an MCP tool is `mcp__<server>__<tool>`,
-  the server's name with anything but letters, digits, `_` and `-` as `_`. **tested** 2.1.332
+  the server's name with anything but letters, digits, `_` and `-` as `_`. It still lists a tool that
+  `tool.offer` hides from the model (`mcp__jina__primer` came back `true`). A tool not listed throws
+  (`no tool named "<name>" in this session`, as for `ListMcpResourcesTool` above): check first.
+  **tested** 2.1.332
 - A mod has no scratchpad API, but the folder is `/tmp/claude-<uid>/<cwd with / as ->/<session
   id>/scratchpad` (`$.session.id()`); a mod's files there run like any other. Under `-p` the
   folder may not exist yet: the project's folder does. Seen, not documented. `$.fs.list` kinds
@@ -235,6 +241,28 @@ lists the events it hooks and every `$` call it makes; read that first.
   `classic.SessionStart`, `classic.SubagentStart`, `prompt.context` and `prompt.section` hooks. The
   debug log says "<plugin>: classic.SessionStart bypassed by cc-plugin-sec-default (tier user)", and
   the model saw none of the text. **tested** 2.1.332
+- **What a user plugin can still put in front of the model** (each with its own code word, `-p`):
+  - A plain `command` hook in the plugin's `hooks/hooks.json` (beside `"modules"`): a
+    `UserPromptSubmit` hook's `additionalContext` reached the model. sec-default skips mod hooks
+    that add context, not a plugin's command hooks. A command hook can't call MCP, though.
+  - A mod's `tool.call` hook returning `{ ...await next(e), context: [text] }`: the model saw it
+    as "tool.call hook additional context" right after that tool's result. That's mid-turn.
+  - A mod's `prompt.submit` passing context **down**: `next({ ...e, context: [...(e.context ?? []),
+    text] })`. The model saw it as a separate block beside the prompt (hook context in a system
+    reminder), not in the user's message, and the debug log showed no bypass or skip. `next`
+    resolved with `context` holding the block. This is the route for text that isn't the user's.
+    **tested** 2.1.332 (`-p`, haiku)
+  - A mod's `prompt.submit` passing `next({ ...e, text })`: the rewritten text is the prompt, and
+    the model takes all of it as the user's words. The event is `{ text, wait, origin }`. Mark anything
+    appended that the user didn't write.
+  - Not: `context` returned from `turn.start` (`{ text, turnId }`), or put on `prompt.submit`'s
+    result after `next` resolved (the prompt had already entered); the model saw neither. `$.session.send({ to: 'main', text })` from the main conversation is refused:
+    "You are the main conversation: \"main\" addresses you. Send to a named agent instead."
+  **tested** 2.1.332
+- **A mod can hide a listed MCP tool and still call it.** `on('tool.offer', { tool:
+  'mcp__<server>__<tool>' }, () => ({ isOffered: false }))`: the model's `ToolSearch select:` found
+  nothing, and the mod's `$.tool.call` returned the tool's real result. The server's instructions
+  still reach the model, so they shouldn't name a tool meant to stay hidden. **tested** 2.1.332
 - **`tool.describe` gets through sec-default, but not to every tool.** It fires once per tool per
   session, with no `agentId`: `{ tool, description, provider, isDeferred?, mcpServer? }` in, `{
   description, isDeferred? }` out. Under `-p`, text appended to Bash's description reached the main
@@ -252,3 +280,39 @@ lists the events it hooks and every `$` call it makes; read that first.
 - **A mod's registered tools get fixed server instructions:** "Tools registered by the <plugin> plugin
   through $.tool.register." A plugin can't change them, and a tool hidden from the main session with
   `tool.offer` hides them too. (2.1.332 binary)
+- **A mod's own call is marked `next.origin.plugin`** (`'<plugin>'`, tier `user`; a model's is
+  `'engine'`). It reaches the mod's other `tool.call` hooks, not the one that made it. An extra key
+  on `$.tool.call` is sent on: an MCP server rejected it, so no marker keys. **tested** 2.1.332
+- **One plugin's `tool.call` hook sees another plugin's nested `$.tool.call`.** A guard denying
+  `ReadMcpResourceTool` of a URI also denied kb-agents' own nested read of it (log: "tool.call
+  nested in kb-agents#11"). **tested** 2.1.332
+- **Subagents never reach `prompt.submit` or `session.end`.** A task and a `SendMessage` to one show
+  as `turn.start` with `agentId` and `session.send`; its finish reaches the main thread's
+  `prompt.submit` as origin `task-notification`. `session.end` fires once, at the process's end.
+  **tested** 2.1.332
+- **`prompt.submit`'s `origin.kind`:** `sdk` for a `-p` prompt (and for `-p "/plugin:cmd"`, where only
+  `e.command` `{ name, args }` marks the slash command), `task-notification` for a finished
+  background Bash or subagent. `composer`, `bridge`, `peer`, `scheduled-trigger` … are in the type
+  file; not seen. **tested** 2.1.332 (`-p`)
+- **A mod can call MCP in `prompt.submit` before `next`** (a resource read took 69 ms), and a mod's
+  `$.tool.call` of an MCP tool needs no permission rule (default and auto mode, tool hidden or
+  not). Tested for `send_message`; `join` and `leave` by analogy, unconfirmed live. **tested**
+  2.1.332
+- **A built-in's result can be changed.** A `tool.call` hook returning `{ ...r, result: { ...r.result,
+  listing } }` for `ListAgents` changed what the model read: it takes `result.listing`, not `text`.
+  Names are in `result.sections[].rows[].name`. `context: [text]` works too. **tested** 2.1.332
+- **A session's display name: `ListAgents`' `result.listing` first line**, `This session is <name>
+  [<ref>] — …` (under `-p`, the launch folder plus two hex digits). `$.session.info()` has no
+  name, `$.session.identity()` is refused for a mod managed settings don't name, and
+  `classic.UserPromptSubmit` is skipped by sec-default. Interactive chat: untested. **tested**
+  2.1.332 (`-p`)
+- **Under `-p`, `session.end` can't call MCP:** `$.tool.call` and `$.mcp.call` throw "no session is
+  bound in this process". The event does fire (`{ reason, sessionId, resume }`, `next.budget` about
+  1.5 s), `reason: "other"`, even if the run failed early. Catch and carry on. **tested** 2.1.332
+- **What `$.tool.call` answers:** an MCP tool's error is `{ result: 'Error: <msg>', text: <msg>,
+  isError: true }`. A resource miss has **no `isError`**: `result.contents` is `[]`, `text` reads
+  "Resource not found: <uri> — …" (reworded by Claude Code). Match that sentence anchored at the
+  start of `text`, and only when `result.contents` is empty: a read that answered carries its
+  contents in `text`, and their words may say anything. **tested** 2.1.332
+- **In auto mode Claude Code drops a leading `cd <current dir> &&`** before the Bash hook sees the
+  command, so "no verdict" quotes it without. `cd /tmp && …` stays. **tested** 2.1.332

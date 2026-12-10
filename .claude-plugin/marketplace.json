@@ -104,6 +104,19 @@
       ]
     },
     {
+      "name": "hotline",
+      "source": "./plugins/hotline",
+      "defaultEnabled": false,
+      "description": "A mod that makes each chat a Hotline member: its mail arrives with the next prompt or tool result, labelled as another agent's, and ListAgents shows Hotline's agents. Through the session's own MCP connection.",
+      "category": "hooks",
+      "keywords": [
+        "hotline",
+        "a2a",
+        "agents",
+        "mod"
+      ]
+    },
+    {
       "name": "n8n-rules",
       "source": "./plugins/n8n-rules",
       "description": "Rules for n8n workflow exports: stable node ids, connections keyed by name, credentials by reference, and no instance details committed.",
