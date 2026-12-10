@@ -49,6 +49,12 @@ and whatever comes last is cut first. A subagent may not see them at all
 | Resources | Read through the built-ins `ListMcpResourcesTool`, `ReadMcpResourceTool`, `ReadMcpResourceDirTool` (deferred). Directory listing needs server support; FastMCP has none |
 | Prompts | Slash commands `/mcp__<server>__<prompt>` ([prompts.md](prompts.md)) |
 
+A binary resource isn't inlined: `ReadMcpResourceTool` answers `{ contents: [{ uri, mimeType,
+blobSavedTo: "<session>/tool-results/mcp-resource-….bin", text: "[Resource from <server> at <uri>]
+Binary content (<mime>, <size>) saved to <path>" }] }`. kb serves extensionless scripts as
+`application/octet-stream`, so they come back this way; read `blobSavedTo`, not `text`. **tested**
+2.1.332
+
 The resource tools are built-ins, so a **background subagent doesn't have
 them**. On 2.1.332 it had none, named in its `tools` or not, interactive and `-p`; a foreground one had them every time. 2.1.323 with them named worked (**tested**). Anything a subagent must
 read should be a tool ([agents.md](agents.md)).
