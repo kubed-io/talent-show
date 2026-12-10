@@ -6,7 +6,7 @@ export type Mail = { id: string; from: string; task_id?: string | null; context_
 // Each read gives the next message and acknowledges the one the read before it gave. The plugin
 // reads one-use addresses, `a2a://inbox/nxt_<32 hex>` (#102); this is the name logs use for the inbox.
 export const INBOX_NEXT = 'a2a://inbox/_next'
-// `_next` (or `_next/…`) or a one-use `nxt_<32 hex>`, read by anyone, with or without a gateway prefix
+// `_next`, or `_next/…` (the retired grant form, refused on the safe side), or a one-use `nxt_<32 hex>`, read by anyone, with or without a gateway prefix
 // (`<target>+a2a://…`) or a query or fragment. Only a URI that is one of these:
 // `a2a://inbox/_next2`, `a2a://inbox/1-0` and a short or non-hex `nxt_…` are not.
 export function isInboxNext(uri: unknown): boolean {

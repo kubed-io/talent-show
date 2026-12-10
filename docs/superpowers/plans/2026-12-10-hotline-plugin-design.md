@@ -66,8 +66,8 @@ request instead.
     selection items; the plugin sends none.
   - An explicit `name` another session holds is refused (409); with no `name`, Hotline derives one.
 - **Reads follow `next`.** `next` is a one-use read address,
-  `a2a://inbox/nxt_<32 lowercase hex>` (behind a gateway, `<target>+a2a://inbox/nxt_<32 lowercase
-  hex>`), and every `_next` answer gives the following one.
+  `a2a://inbox/nxt_<32 lowercase hex>` (behind a gateway,
+  `<target>+a2a://inbox/nxt_<32 lowercase hex>`), and every `_next` answer gives the following one.
   A later `join` ends every older address. A spent, stale or malformed address, or a read with no
   proof, is the plain miss, `Resource not found`. Then join again and read once more.
 - **Proof:** every non-membership tool, `read_resource` included, accepts a `member_id` proof (headers

@@ -1196,6 +1196,8 @@ test("the model's and a subagent's reads of a one-use address are refused, in ev
     `a2a://inbox/_next/${g}`,
     `hotline+a2a://inbox/_next/${g}`,
     'a2a://inbox/_next/bogus',
+    'hotline+a2a://inbox/_next/x',
+    'A2A://INBOX/_NEXT/X',
   ]
   for (const uri of forms) {
     const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
@@ -1206,7 +1208,7 @@ test("the model's and a subagent's reads of a one-use address are refused, in ev
   expect(reads).toEqual([])
 })
 
-test('a2a://inbox/nxt_ addresses that are not grants still read', {}, async ($, on) => {
+test('addresses that are not grants still read, for the model and a subagent', {}, async ($, on) => {
   const { reads } = engine(on)
   await start($)
   const uris = [
@@ -1215,12 +1217,29 @@ test('a2a://inbox/nxt_ addresses that are not grants still read', {}, async ($, 
     'a2a://inbox/nxt_0123456789abcdef0123456789abcdefg',
     'a2a://inbox/nxt_0123456789abcdef0123456789abcdez0',
     'a2a://inbox/nxt_zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz',
+    'a2a://inbox/_next2',
+    'a2a://inbox/1-0',
+    'a2a://agents/_index.json',
   ]
   for (const uri of uris) {
     const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
     expect(r.deny).toBe(undefined)
+    const s: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'hotline', uri }))
+    expect(s.deny).toBe(undefined)
   }
-  expect(reads).toEqual(uris)
+  expect(reads).toEqual(uris.flatMap(u => [u, u]))
+})
+
+test('a miss on an nxt_ address rejoins once and reads again', {}, async ($, on) => {
+  const { inbox, joins, issued, prompts } = engine(on, { unbindAfterJoins: 2 })
+  await start($)
+  await $.prompt.submit(typed('one'))
+  inbox.push(HELLO)
+  const before = joins.length
+  await $.prompt.submit(typed('two'))
+  expect(issued.every(u => /a2a:\/\/inbox\/nxt_[0-9a-f]{32}$/.test(u))).toBe(true)
+  expect(joins.length - before).toBe(1)
+  expect(prompts[1]).toContain('Bubbles says hello.')
 })
 
 test('a2a://inbox/_next2/x still reads', {}, async ($, on) => {
