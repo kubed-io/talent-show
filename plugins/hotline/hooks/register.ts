@@ -5,10 +5,12 @@ import {
   namespaceFor,
   persistedPath,
   readOptions,
+  resourceText,
   toolName,
   type Member,
   type Options,
 } from './hotline.ts'
+import { INBOX_NEXT, MAX_MAIL, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5).
 const PLUGIN = 'hotline'
@@ -24,6 +26,11 @@ let launchCwd: string | undefined
 let waited = false
 // Whether a failure has been shown; later ones go to debug.
 let failed = false
+// When the last inbox read ended.
+let lastRead = 0
+// The inbox read in flight: `_next` acknowledges what the read before it gave, so two at once
+// would lose a message. One at a time, and one in flight is never abandoned.
+let reading: Promise<string[]> | undefined
 
 // A tool's answer as text, read from its file when it was too long to come back whole. Core
 // sets `text`; a hook that answers gives only its `result`.
@@ -135,6 +142,58 @@ async function ensureJoined($: any, o: Options): Promise<Member | undefined> {
   return member
 }
 
+// One `_next` read: its answer, 'miss' when the binding is gone, or undefined when it answered
+// anything else (logged to debug: mail is never worth breaking the prompt for).
+async function readNext($: any, o: Options): Promise<ReturnType<typeof nextAnswer> | 'miss' | undefined> {
+  try {
+    const r = await ownCall($, { tool: 'ReadMcpResourceTool', server: o.server, uri: INBOX_NEXT })
+    if (isMiss(r)) return 'miss'
+    if (r?.deny !== undefined || r?.isError) throw new Error(String(r.deny ?? r.text ?? r.result))
+    return nextAnswer(resourceText(await toolText($, r), INBOX_NEXT))
+  } catch (err) {
+    await $.ui.log(`hotline: inbox read failed: ${(err as Error).message}`, { to: 'debug' })
+    return undefined
+  }
+}
+
+// Reads the inbox until it is empty or MAX_MAIL messages came, each wrapped. A miss joins again
+// and reads once more; a second miss ends it.
+async function drainNow($: any, o: Options): Promise<string[]> {
+  const blocks: string[] = []
+  let rejoined = false
+  try {
+    while (blocks.length < MAX_MAIL) {
+      const n = await readNext($, o)
+      if (n === 'miss') {
+        if (rejoined) break
+        rejoined = true
+        if (!(await ensureJoined($, o))) break
+        continue
+      }
+      if (!n?.message) break
+      blocks.push(wrapMail(n.message, n.uri))
+      if (blocks.length === MAX_MAIL && n.remaining > 0) blocks.push(moreLine(n.remaining))
+    }
+    return blocks
+  } finally {
+    lastRead = await $.clock.now()
+  }
+}
+
+// The mail waiting for this chat, as wrapped blocks. Only for a chat whose join succeeded; waits
+// for any read in flight, then reads.
+async function drain($: any, o: Options): Promise<string[]> {
+  while (reading) await reading.catch(() => undefined)
+  if (!member) return []
+  const mine = drainNow($, o)
+  reading = mine
+  try {
+    return await mine
+  } finally {
+    if (reading === mine) reading = undefined
+  }
+}
+
 // Hotline is reached only through the session's own MCP connection: no URL is configured here.
 export const register: Register = (on, options) => {
   const o = readOptions(options)
@@ -151,11 +210,14 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // Subagents never raise prompt.submit (S5), so every prompt here is the main thread's. The
-  // prompt goes on unchanged, joined or not.
+  // Subagents never raise prompt.submit (S5), so every prompt here is the main thread's. Mail
+  // comes after a prompt the user typed or sent (S4), never a slash command's; anything else goes
+  // on unchanged, joined or not.
   on('prompt.submit', async ($, e, next) => {
     await ensureJoined($, o)
-    return next(e)
+    if (!member || !mailOrigin(e.origin) || (e as any).command) return next(e)
+    const blocks = await drain($, o)
+    return next(blocks.length ? { ...e, text: `${e.text}\n\n${blocks.join('\n\n')}` } : e)
   })
   // Leaves Hotline when the chat ends (S5: subagents never raise session.end). Under `-p` the
   // event can't call MCP (S2), so the leave is tried and its failure kept to debug; the member
