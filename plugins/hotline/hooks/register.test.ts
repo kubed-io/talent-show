@@ -4,7 +4,7 @@ import { isOwn } from './register.ts'
 const HELLO = { id: '1-0', from: 'default/bubbles', task_id: 't1', context_id: 'c1', text: 'Bubbles says hello.' }
 
 // A one-use read address (#102, MCP-36), with or without a gateway prefix.
-const GRANT = /^(?:([^\s+]+)\+)?a2a:\/\/inbox\/_next\/(nxt_[0-9a-f]{32})$/
+const GRANT = /^(?:([^\s+]+)\+)?a2a:\/\/inbox\/(nxt_[0-9a-f]{32})$/
 function grantReads(reads: string[]): string[] {
   return reads.filter(u => GRANT.test(u))
 }
@@ -96,7 +96,7 @@ function engine(
   // A new one-use read address, as Hotline writes it: with the request's gateway prefix.
   const mint = () => {
     state.grant = `nxt_${(++state.grants).toString(16).padStart(32, '0')}`
-    const at = `${gateway ? `${gateway}+` : ''}a2a://inbox/_next/${state.grant}`
+    const at = `${gateway ? `${gateway}+` : ''}a2a://inbox/${state.grant}`
     issued.push(at)
     return at
   }
@@ -1088,7 +1088,7 @@ test('behind a gateway the drain follows the prefixed address', {}, async ($, on
   await start($)
   await $.prompt.submit(typed('hi'))
   expect(reads.length).toBe(2)
-  expect(reads.every(u => u.startsWith('hl+a2a://inbox/_next/nxt_'))).toBe(true)
+  expect(reads.every(u => u.startsWith('hl+a2a://inbox/nxt_'))).toBe(true)
   expect(prompts[0]).toContain('Bubbles says hello.')
 })
 
@@ -1184,15 +1184,17 @@ test("the model's and a subagent's reads of a one-use address are refused, in ev
   await start($)
   const g = 'nxt_0123456789abcdef0123456789abcdef'
   const forms = [
+    `a2a://inbox/${g}`,
+    `hotline+a2a://inbox/${g}`,
+    `my_target+a2a://inbox/${g}`,
+    `A2A://INBOX/${g.toUpperCase()}`,
+    `a2a://inbox/${g}/`,
+    `a2a://inbox/%6Ext_0123456789abcdef0123456789abcdef`,
+    `a2a://inbox/${g.replace('_', '%5F')}`,
+    `a2a://inbox/${g}?x=1`,
+    `  a2a://inbox/${g}\n`,
     `a2a://inbox/_next/${g}`,
     `hotline+a2a://inbox/_next/${g}`,
-    `my_target+a2a://inbox/_next/${g}`,
-    `A2A://INBOX/_NEXT/${g.toUpperCase()}`,
-    `a2a://inbox/_next/${g}/`,
-    `a2a://inbox/%5Fnext/${g}`,
-    `a2a://inbox/_next%2F${g}`,
-    `a2a://inbox/_next/${g}?x=1`,
-    `  a2a://inbox/_next/${g}\n`,
     'a2a://inbox/_next/bogus',
   ]
   for (const uri of forms) {
@@ -1202,6 +1204,23 @@ test("the model's and a subagent's reads of a one-use address are refused, in ev
     expect(s.deny).toContain('Hotline mail arrives on its own')
   }
   expect(reads).toEqual([])
+})
+
+test('a2a://inbox/nxt_ addresses that are not grants still read', {}, async ($, on) => {
+  const { reads } = engine(on)
+  await start($)
+  const uris = [
+    'a2a://inbox/nxt_',
+    'a2a://inbox/nxt_0123456789abcdef0123456789abcde',
+    'a2a://inbox/nxt_0123456789abcdef0123456789abcdefg',
+    'a2a://inbox/nxt_0123456789abcdef0123456789abcdez0',
+    'a2a://inbox/nxt_zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz',
+  ]
+  for (const uri of uris) {
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    expect(r.deny).toBe(undefined)
+  }
+  expect(reads).toEqual(uris)
 })
 
 test('a2a://inbox/_next2/x still reads', {}, async ($, on) => {

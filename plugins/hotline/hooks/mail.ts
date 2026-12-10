@@ -4,11 +4,11 @@
 export type Mail = { id: string; from: string; task_id?: string | null; context_id?: string | null; text: string }
 
 // Each read gives the next message and acknowledges the one the read before it gave. The plugin
-// reads one-use addresses, `a2a://inbox/_next/<grant>` (#102); this is the name logs use for them.
+// reads one-use addresses, `a2a://inbox/nxt_<32 hex>` (#102); this is the name logs use for the inbox.
 export const INBOX_NEXT = 'a2a://inbox/_next'
-// `_next` or a one-use `_next/<grant>`, read by anyone, with or without a gateway prefix
+// `_next` (or `_next/…`) or a one-use `nxt_<32 hex>`, read by anyone, with or without a gateway prefix
 // (`<target>+a2a://…`) or a query or fragment. Only a URI that is one of these:
-// `a2a://inbox/_next2` and `a2a://inbox/1-0` are not.
+// `a2a://inbox/_next2`, `a2a://inbox/1-0` and a short or non-hex `nxt_…` are not.
 export function isInboxNext(uri: unknown): boolean {
   if (typeof uri !== 'string') return false
   let u = uri.trim()
@@ -17,7 +17,7 @@ export function isInboxNext(uri: unknown): boolean {
   } catch {}
   // Case, a trailing slash and percent-encoding don't make another resource: over-refuse.
   u = u.toLowerCase().replace(/\/+(?=[?#]|$)/, '')
-  return /^(?:[^?#]*\+)?a2a:\/\/inbox\/_next(?:\/[^?#]*)?(?:[?#][\s\S]*)?$/.test(u)
+  return /^(?:[^?#]*\+)?a2a:\/\/inbox\/(?:_next(?:\/[^?#]*)?|nxt_[0-9a-f]{32})(?:[?#][\s\S]*)?$/.test(u)
 }
 
 // What the model hears when it reads the inbox itself.
@@ -97,7 +97,7 @@ export function moreLine(n: number): string {
 
 // Claude Code's rewording of Hotline's miss on a `_next` address (S9), as the whole answer's
 // text: the fixed one or a one-use one, with or without a gateway prefix.
-const MISS_TEXT = /^Resource not found: \S*a2a:\/\/inbox\/_next(?:\/\S*)?(?:\s|$)/
+const MISS_TEXT = /^Resource not found: \S*a2a:\/\/inbox\/(?:_next(?:\/\S*)?|nxt_[0-9a-f]{32})(?:\s|$)/
 
 // A read that answered carries its contents in `text`, and a message may say anything: nothing
 // counts as a miss or an error while there are contents.

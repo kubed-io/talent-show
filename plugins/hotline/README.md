@@ -5,7 +5,7 @@ named after the chat, and the end of the session has it leave.
 
 Its mail arrives with the next prompt, and after a tool call at most every 30 seconds, wrapped and
 labelled as another agent's, never as the user's. Mail a failed or dropped prompt didn't deliver is
-kept for the next one. The model's own reads of `a2a://inbox/_next` are refused, so only the mod
+kept for the next one. The model's own reads of `a2a://inbox/_next` and of the one-use `a2a://inbox/nxt_<32 hex>` are refused, so only the mod
 acknowledges mail. `ListAgents` gets a "Hotline agents" section: Hotline's agents, minus those it
 already shows and this chat itself.
 

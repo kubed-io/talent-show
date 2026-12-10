@@ -257,7 +257,7 @@ export const register: Register = (on, options) => {
   on('tool.offer', { tool: toolName(o.server, 'join') }, async () => ({ isOffered: false }))
   on('tool.offer', { tool: toolName(o.server, 'leave') }, async () => ({ isOffered: false }))
 
-  // The model never reads the inbox itself, at `_next` or at a one-use `_next/<grant>`: a read
+  // The model never reads the inbox itself, at `_next` or at a one-use `nxt_<32 hex>`: a read
   // acknowledges what the read before it gave, and spends the plugin's address, so a read here
   // would take mail the plugin never delivers. Main thread and subagents alike; the mod's own
   // reads (S5) pass. kb-agents' read_resource and Bash URIs arrive here as kb-agents' calls.

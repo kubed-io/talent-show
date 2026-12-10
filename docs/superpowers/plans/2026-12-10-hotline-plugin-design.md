@@ -65,10 +65,13 @@ request instead.
     id would let anyone join as that chat; Hotline refuses one. `accepts`, if ever sent, is a list of
     selection items; the plugin sends none.
   - An explicit `name` another session holds is refused (409); with no `name`, Hotline derives one.
-- **Reads follow `next`.** `next` is a one-use read address, `a2a://inbox/_next/<grant>` (behind a
-  gateway, `<target>+a2a://inbox/_next/<grant>`), and every `_next` answer gives the following one.
+- **Reads follow `next`.** `next` is a one-use read address,
+  `a2a://inbox/nxt_<32 lowercase hex>` (behind a gateway, `<target>+a2a://inbox/nxt_<32 lowercase
+  hex>`), and every `_next` answer gives the following one.
   A later `join` ends every older address. A spent, stale or malformed address, or a read with no
   proof, is the plain miss, `Resource not found`. Then join again and read once more.
+- **Proof:** every non-membership tool, `read_resource` included, accepts a `member_id` proof (headers
+  win), and a member a runner joined is never proven by `member_id`.
 - **"Join again" errors:** a call proven by `member_id` for a member unknown or left is the tool
   error `no such member` or `the member has left`.
 - **`leave({member_id})`** takes the member offline at once and answers `next: null`. It doesn't
@@ -119,7 +122,7 @@ request instead.
   prompt someone typed or sent gets mail, not a task notification or an expanded slash command:
   `prompt.submit`'s `origin` tells them apart. *(My call; the builder learns the `origin` kinds.)*
 - **The model doesn't read the inbox itself, and neither do subagents** (Dr K). A `tool.call` hook
-  refuses their `ReadMcpResourceTool` of `a2a://inbox/_next` and of any `_next/<grant>`, saying
+  refuses their `ReadMcpResourceTool` of `a2a://inbox/_next` and of any `nxt_<32 hex>`, saying
   mail arrives on its own. Such a read would
   acknowledge mail the plugin then never delivers, and show it without the wrapping. The mod's own
   reads must pass. *(My call.)*
