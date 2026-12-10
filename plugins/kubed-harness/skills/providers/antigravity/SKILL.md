@@ -1,6 +1,9 @@
-# Antigravity
+---
+name: antigravity
+description: "Use when building on Google Antigravity (`agy` CLI, Antigravity 2.0, Antigravity IDE) itself: writing hooks (`hooks.json`), packaging plugins, rules or skills, working with subagents or `/swarm`, integrating MCP servers, using the local `ConversationService` API, running `agy -p` or `agy acp`, or when Antigravity behaves differently from its docs or from Claude Code."
+---
 
-Read this when building on Google Antigravity (`agy` CLI, Antigravity 2.0, Antigravity IDE) itself: writing hooks (`hooks.json`), packaging plugins, rules or skills, working with subagents or `/swarm`, integrating MCP servers, using the local `ConversationService` API, running `agy -p` or `agy acp`, or when Antigravity behaves differently from its docs or from Claude Code.
+# Antigravity
 
 Part of the [providers](../SKILL.md) skill.
 

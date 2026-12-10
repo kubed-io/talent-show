@@ -1,3 +1,8 @@
+---
+name: a2a
+description: "Use when an agent hands work to another agent it doesn't run: publishing an Agent Card, calling a remote A2A agent, or building a server that tracks tasks, messages and artifacts for its callers (A2A 1.0)."
+---
+
 # A2A, Agent2Agent
 
 Read this when an agent hands work to another agent it doesn't run: you publish an
@@ -55,7 +60,7 @@ each agent as an A2A endpoint and as MCP tools on the same app.
 
 "ACP" in older A2A material means IBM's Agent Communication Protocol, which merged
 into A2A in 2025. It is unrelated to the Agent Client Protocol in
-[../acp/README.md](../acp/README.md).
+[../acp/SKILL.md](../acp/SKILL.md).
 
 ## Minimal call
 

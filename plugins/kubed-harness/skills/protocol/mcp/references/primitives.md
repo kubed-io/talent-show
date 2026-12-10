@@ -5,7 +5,7 @@ around them: completion, pagination, caching, progress, cancellation, logging.
 Rules are **spec** 2026-07-28 unless a line says otherwise; links go to the section.
 
 Every example leaves out the `_meta` block that each 2026-07-28 request needs
-([README](../README.md#a-minimal-modern-exchange)).
+([SKILL.md](../SKILL.md#a-minimal-modern-exchange)).
 
 ## Capabilities
 
