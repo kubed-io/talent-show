@@ -1230,15 +1230,18 @@ test('addresses that are not grants still read, for the model and a subagent', {
   expect(reads).toEqual(uris.flatMap(u => [u, u]))
 })
 
-test('a miss on an nxt_ address rejoins once and reads again', {}, async ($, on) => {
-  const { inbox, joins, issued, prompts } = engine(on, { unbindAfterJoins: 2 })
+test('a miss worded only in the answer text, on an nxt_ address, rejoins once and reads again', {}, async ($, on) => {
+  const { inbox, joins, issued, prompts, state } = engine(on)
   await start($)
   await $.prompt.submit(typed('one'))
   inbox.push(HELLO)
   const before = joins.length
+  // No `error` field and no isError: only Claude Code's words in `text` (S9).
+  const text = `Resource not found: ${issued.at(-1)} — it may have been deleted or the URI is stale.`
+  state.gone = { result: { contents: [] }, text }
   await $.prompt.submit(typed('two'))
-  expect(issued.every(u => /a2a:\/\/inbox\/nxt_[0-9a-f]{32}$/.test(u))).toBe(true)
-  expect(joins.length - before).toBe(1)
+  // the prompt's own join, then one more after the miss: once, not a loop
+  expect(joins.length - before).toBe(2)
   expect(prompts[1]).toContain('Bubbles says hello.')
 })
 
