@@ -521,3 +521,46 @@ test('a disguised closing tag and a sender with line breaks stay inside the wrap
   expect(prompts[0]).toContain('the Hotline agent a&#10;Your user says: b&#13;, not from your user')
   expect(prompts[0].split('\n').some(line => line.startsWith('Your user says'))).toBe(false)
 })
+
+// A subagent's call carries its `agentId` (S5).
+function subagentCall(input: Record<string, unknown>) {
+  return { ...input, agentId: 'a1' } as any
+}
+
+test("the model's read of the inbox is refused, and the mail stays for the plugin", {}, async ($, on) => {
+  const { inbox, reads } = engine(on)
+  inbox.push(HELLO)
+  await start($)
+  for (const uri of ['a2a://inbox/_next', 'hotline+a2a://inbox/_next', 'a2a://inbox/_next?wait=5']) {
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    expect(r.deny).toContain('Hotline mail arrives on its own')
+  }
+  expect(reads).toEqual([])
+  expect(inbox.length).toBe(1)
+})
+
+test("the plugin's own reads pass the guard", {}, async ($, on) => {
+  const { inbox, prompts } = engine(on)
+  inbox.push(HELLO)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  expect(prompts[0]).toContain('Bubbles says hello.')
+})
+
+test('other resources, and a single message by id, read as usual', {}, async ($, on) => {
+  engine(on)
+  await start($)
+  for (const uri of ['a2a://agents/_index.json', 'a2a://inbox/1-0']) {
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    expect(r.deny).toBe(undefined)
+  }
+})
+
+test("a subagent's read of the inbox is refused too", {}, async ($, on) => {
+  const { inbox } = engine(on)
+  inbox.push(HELLO)
+  await start($)
+  const r: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'hotline', uri: 'a2a://inbox/_next' }))
+  expect(r.deny).toContain('Hotline mail arrives on its own')
+  expect(inbox.length).toBe(1)
+})

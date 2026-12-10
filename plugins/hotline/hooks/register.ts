@@ -10,7 +10,7 @@ import {
   type Member,
   type Options,
 } from './hotline.ts'
-import { INBOX_NEXT, MAX_MAIL, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
+import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5).
 const PLUGIN = 'hotline'
@@ -216,6 +216,14 @@ export const register: Register = (on, options) => {
   // call them. No agentId check, so the hide holds wherever the offer is raised.
   on('tool.offer', { tool: toolName(o.server, 'join') }, async () => ({ isOffered: false }))
   on('tool.offer', { tool: toolName(o.server, 'leave') }, async () => ({ isOffered: false }))
+
+  // The model never reads the inbox itself: `_next` acknowledges what the read before it gave, so
+  // a read here would take mail the plugin never delivers. Main thread and subagents alike; the
+  // mod's own reads (S5) pass. kb-agents' read_resource and Bash URIs arrive here as kb-agents' calls.
+  on('tool.call', { tool: 'ReadMcpResourceTool' }, async ($, e, next) => {
+    if (isInboxNext((e as any).uri) && !isOwn(e, next)) return { deny: INBOX_DENY }
+    return next(e)
+  })
 
   // A `/clear` starts a new session: it joins afresh at its first prompt.
   on('session.start', async ($, e, next) => {

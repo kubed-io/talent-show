@@ -5,6 +5,16 @@ export type Mail = { id: string; from: string; task_id?: string | null; context_
 
 // Each read gives the next message and acknowledges the one the read before it gave.
 export const INBOX_NEXT = 'a2a://inbox/_next'
+// `_next` read by anyone, with or without a gateway prefix (`<target>+a2a://…`) or a query or
+// fragment. Only a URI that is this resource: `a2a://inbox/_next2` and `a2a://inbox/1-0` are not.
+export function isInboxNext(uri: unknown): boolean {
+  return typeof uri === 'string' && /^(?:[^/?#]*\+)?a2a:\/\/inbox\/_next(?:[?#].*)?$/.test(uri)
+}
+
+// What the model hears when it reads the inbox itself.
+export const INBOX_DENY =
+  'Hotline mail arrives on its own: the hotline plugin reads a2a://inbox/_next and hands each message over with your next prompt or tool result. Reading it here would acknowledge mail you would never see.'
+
 // The most messages one delivery carries; the rest wait for the next.
 export const MAX_MAIL = 20
 
