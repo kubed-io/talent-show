@@ -1259,19 +1259,22 @@ Hotline agent.
 
 - [x] **L1 ListAgents: pass.** The answer carried one section, once:
   `Hotline agents (message them with Hotline's send_message, to: <namespace>/<name>):` then
-  `- default/bubbles: Bubbles (online). The homelab's general assistant in n8n, ...`. Native
+  `- default/bubbles: Bubbles (online). The homelab's general assistant in n8n, ...` (quote truncated). Native
   "Peer sessions (3)" came first and were not repeated. Shape of `a2a://agents/_index.json`, read by
   a JSON-RPC probe: a top-level JSON array of rows (`name`, `uri` = `a2a://agents/default/bubbles`,
   `description`, `mimeType`, `_meta` with `io.kubed.hotline/status` = `online`), so the code's array
   assumption holds. No code change.
-- [x] **L2 Nothing joins: pass.** The debug log has no `join` call and no `a2a://inbox/_next` read,
-  the prompt ran as typed, and there is no `hotline:` plugin line (the only matches are Claude Code's
-  own `plugin hotline:` lines). The hooks module loaded: `events: tool.offer,tool.call,session.start,prompt.submit,session.end`.
+- [x] **L2 Nothing joins: pass.** The prompt ran as typed, and the log shows no join call and no
+  `a2a://inbox/_next` read. Evidence, on the L1 log:
+  `grep -nE 'hotline: |hotline__join|"join"|inbox/_next' hl-1.log | grep -v 'plugin hotline:'` gave one
+  line, the plugin's own debug-only note (not shown to the model or the user):
+  `[hotline] $.ui.log (to debug): hotline: the hotline MCP server has no join tool yet`. Its
+  `events:` line: `hooks module hotline@inline loaded (worker, ...); events: tool.offer,tool.call,session.start,prompt.submit,session.end`.
 - [x] **L3 The guard: pass.** The model's own ReadMcpResourceTool of `a2a://inbox/_next` came back
   with the guard's text: "Hotline mail arrives on its own: the hotline plugin reads
   a2a://inbox/_next and hands each message over with your next prompt or tool result. Reading it
   here would acknowledge mail you would never see."
-  - **Side door, Bash `cat a2a://inbox/_next`, kb-agents ON:** closed, two ways. (a) When Hotline's
+  - **Side door, Bash `cat a2a://inbox/_next`, kb-agents ON:** closed in this run, two ways. (a) When Hotline's
     listing doesn't serve an `a2a` scheme (`"listed":["skills"]`), kb-agents doesn't rewrite the
     command at all: `cat: 'a2a://inbox/_next': No such file or directory`, nothing read. (b) After
     the model had read `a2a://agents/_index.json` (the scheme is learned), kb-agents did try the
@@ -1285,3 +1288,17 @@ Hotline agent.
     failed — none of 1 found`, in three runs). By the code it makes the same nested
     `ReadMcpResourceTool` call as the Bash path, so it should hit the same guard; verify in the
     interactive check (L9) or a background-agent run.
+- [ ] **L4 Hidden tools:** `ToolSearch select:mcp__hotline__join` finds nothing. Waiting on Hotline #102.
+- [ ] **L5 Join:** the log shows `hotline: joined cluster/...`, and `a2a://agents/_index.json` lists
+  the member online. Waiting on Hotline #102.
+- [ ] **L6 Mail at the prompt, and resume:** a reply from bubbles arrives wrapped with the next
+  prompt, attributed to bubbles not the user; `--resume` rejoins as the same `member_id`. Waiting on
+  Hotline #102.
+- [ ] **L7 Mail mid-turn:** bubbles' reply arrives as hook context after a Bash result during a
+  `sleep 40` turn. Waiting on Hotline #102.
+- [ ] **L8 Leave:** after a run ends the member shows offline in the agents index (or the log shows
+  the leave failed and it lapses after `members.ttl`). Waiting on Hotline #102.
+- [ ] **L9 Interactive:** a VS Code chat joins under its display name at its first prompt; a second
+  chat sees it once in `ListAgents`, natively, not again under Hotline agents; and
+  `mcp__kb-agents__read_resource` of `a2a://inbox/_next` is refused when called from a subagent.
+  Waiting on Dr K (interactive).
