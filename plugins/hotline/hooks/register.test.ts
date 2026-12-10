@@ -579,6 +579,10 @@ test('case, slash, encoding and whitespace variants of the inbox are refused too
     'a2a://inbox/_next?x\ny',
     '  a2a://inbox/_next  ',
     '\na2a://inbox/_next\n',
+    'my_target+a2a://inbox/_next',
+    'hot/line+a2a://inbox/_next',
+    'a2a://inbox/_next%20',
+    'a2a://inbox/_next%0A',
   ]
   for (const uri of variants) {
     const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)

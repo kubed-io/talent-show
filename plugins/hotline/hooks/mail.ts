@@ -11,11 +11,11 @@ export function isInboxNext(uri: unknown): boolean {
   if (typeof uri !== 'string') return false
   let u = uri.trim()
   try {
-    u = decodeURIComponent(u)
+    u = decodeURIComponent(u).trim()
   } catch {}
   // Case, a trailing slash and percent-encoding don't make another resource: over-refuse.
   u = u.toLowerCase().replace(/\/+(?=[?#]|$)/, '')
-  return /^(?:[a-z][a-z0-9.-]*\+)?a2a:\/\/inbox\/_next(?:[?#][\s\S]*)?$/.test(u)
+  return /^(?:[^?#]*\+)?a2a:\/\/inbox\/_next(?:[?#][\s\S]*)?$/.test(u)
 }
 
 // What the model hears when it reads the inbox itself.
