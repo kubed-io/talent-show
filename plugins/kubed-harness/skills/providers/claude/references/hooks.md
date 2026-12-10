@@ -247,11 +247,16 @@ lists the events it hooks and every `$` call it makes; read that first.
     that add context, not a plugin's command hooks. A command hook can't call MCP, though.
   - A mod's `tool.call` hook returning `{ ...await next(e), context: [text] }`: the model saw it
     as "tool.call hook additional context" right after that tool's result. That's mid-turn.
+  - A mod's `prompt.submit` passing context **down**: `next({ ...e, context: [...(e.context ?? []),
+    text] })`. The model saw it as a separate block beside the prompt (hook context in a system
+    reminder), not in the user's message, and the debug log showed no bypass or skip. `next`
+    resolved with `context` holding the block. This is the route for text that isn't the user's.
+    **tested** 2.1.332 (`-p`, haiku)
   - A mod's `prompt.submit` passing `next({ ...e, text })`: the rewritten text is the prompt, and
     the model takes all of it as the user's words. The event is `{ text, wait, origin }`. Mark anything
     appended that the user didn't write.
-  - Not: `context` returned from `turn.start` (`{ text, turnId }`) or `prompt.submit`; the model
-    saw neither. `$.session.send({ to: 'main', text })` from the main conversation is refused:
+  - Not: `context` returned from `turn.start` (`{ text, turnId }`), or put on `prompt.submit`'s
+    result after `next` resolved (the prompt had already entered); the model saw neither. `$.session.send({ to: 'main', text })` from the main conversation is refused:
     "You are the main conversation: \"main\" addresses you. Send to a named agent instead."
   **tested** 2.1.332
 - **A mod can hide a listed MCP tool and still call it.** `on('tool.offer', { tool:
@@ -306,6 +311,8 @@ lists the events it hooks and every `$` call it makes; read that first.
   1.5 s), `reason: "other"`, even if the run failed early. Catch and carry on. **tested** 2.1.332
 - **What `$.tool.call` answers:** an MCP tool's error is `{ result: 'Error: <msg>', text: <msg>,
   isError: true }`. A resource miss has **no `isError`**: `result.contents` is `[]`, `text` reads
-  "Resource not found: <uri> — …" (reworded by Claude Code). Test `text`. **tested** 2.1.332
+  "Resource not found: <uri> — …" (reworded by Claude Code). Match that sentence anchored at the
+  start of `text`, and only when `result.contents` is empty: a read that answered carries its
+  contents in `text`, and their words may say anything. **tested** 2.1.332
 - **In auto mode Claude Code drops a leading `cd <current dir> &&`** before the Bash hook sees the
   command, so "no verdict" quotes it without. `cd /tmp && …` stays. **tested** 2.1.332
