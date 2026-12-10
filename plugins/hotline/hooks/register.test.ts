@@ -32,7 +32,7 @@ function engine(
   // `given`: the mail the last `_next` read gave, acknowledged by the next read.
   // `readMs`: how long a `_next` read takes; `inFlight`/`maxInFlight` count reads at once.
   // `denyTools`: the model's own tools (Bash) are denied, as by the user or a hook.
-  const state = { sessionId, bound: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false }
+  const state = { sessionId, bound: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false }
   const listed = () => [
     { name: 'Read' },
     { name: 'Bash' },
@@ -123,7 +123,7 @@ function engine(
       }
       return { result: { contents: [] } }
     }
-    if (e.tool === 'Bash') return state.denyTools ? { deny: 'denied' } : { result: 'ok' }
+    if (e.tool === 'Bash') return state.denyTools ? { deny: 'denied' } : state.errorTools ? { result: 'Error: boom', isError: true } : { result: 'ok' }
     if (e.tool === 'ListAgents') {
       const listing = `This session is ${display} [6fba83] — the name other sessions use to message it (it is not listed below; a message to it would be a message to yourself).\n\nPeer sessions (1):\n  cluster-fc [75aaf3]  ·  interactive  ·  busy`
       return {
@@ -651,6 +651,21 @@ test('a denied tool call reads no mail', {}, async ($, on) => {
   state.denyTools = true
   const r: any = await $.tool.call({ tool: 'Bash', command: 'rm x' } as any)
   expect(r.deny).toBe('denied')
+  expect(inbox.length).toBe(1)
+})
+
+// Context on an error result isn't shown to reach the model, and `_next` would already have
+// acknowledged the mail: an error result gets none, and the message stays in the inbox.
+test('a tool call that errors reads no mail', {}, async ($, on) => {
+  const { clock, inbox, state } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO)
+  await clock.advance(31_000)
+  state.errorTools = true
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'false' } as any)
+  expect(r.isError).toBe(true)
+  expect(r.context).toBe(undefined)
   expect(inbox.length).toBe(1)
 })
 

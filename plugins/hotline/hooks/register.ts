@@ -238,15 +238,16 @@ export const register: Register = (on, options) => {
 
   // Mail mid-turn: after the main thread's tool call, as hook context on its result, at most every
   // MID_TURN_MS. Not on the mod's own calls (its joins and inbox reads come through here too, S5),
-  // a subagent's, or a denied call's (the guard's refusals included), whose result may never reach
-  // the model. A read in flight is skipped, not waited for: its mail goes out where it was asked.
+  // a subagent's, or a denied or errored call's (the guard's refusals included), whose result may
+  // never reach the model: context on an error isn't shown to, and `_next` would already have
+  // acknowledged the mail. A read in flight is skipped, not waited for: its mail goes out where it was asked.
   on('tool.call', async ($, e, next) => {
     const r: any = await next(e)
-    if (isOwn(e, next) || isSubagent(e) || !member || r?.deny !== undefined) return r
+    if (isOwn(e, next) || isSubagent(e) || !member || r?.deny !== undefined || r?.isError) return r
     if ((await $.clock.now()) - lastRead < MID_TURN_MS || reading) return r
     const blocks = await drain($, o)
     if (!blocks.length) return r
-    return deliver(blocks, async () => ({ ...r, context: [...(r.context ?? []), ...blocks] }))
+    return deliver(blocks, async () => ({ ...r, context: [...(r?.context ?? []), ...blocks] }))
   })
 
   // Subagents never raise prompt.submit (S5), so every prompt here is the main thread's. Mail
