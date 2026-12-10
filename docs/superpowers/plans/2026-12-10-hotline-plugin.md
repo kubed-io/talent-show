@@ -1110,7 +1110,7 @@ Claude Code 2.1.332, 2026-12-10. Every run: `claude -p --model haiku --strict-mc
 --mcp-config mcp.json --plugin-dir probe --debug-file <run>.log` from an empty scratch folder
 (`cwd`), the probe a mod (`hotline-probe`, no `defaultEnabled`) whose hooks log `PROBE …` lines to
 debug, in-cluster Hotline 0.3.1.dev0 (tools: `send_message` only; `join` and `leave` aren't
-deployed yet). Ten runs (a–j); the quotes below are from their logs, cut short with `…`.
+deployed yet). Eleven runs (a–k); the quotes below are from their logs, cut short with `…`.
 
 **S1. The display name: read it from `ListAgents`' first line.**
 - `$.session.info()` has no name or title: `{transcriptPath, scratchpadDir, promptId, platform,
@@ -1191,9 +1191,14 @@ deployed yet). Ten runs (a–j); the quotes below are from their logs, cut short
 - **Decision:** `isOwn(e, next)`: `next.origin?.plugin === <this plugin's name>` (per call, so a
   model call running beside the mod's own isn't taken for it). It needs `next`, so the plan's
   `isOwn(e)` gains a parameter. Fallback, if the test engine gives no `next.origin`: the module
-  counter around `ownCall`. `isSubagent(e)`: `e.agentId !== undefined`, needed on `tool.call` (and
-  `tool.offer`) only; subagents never reach `prompt.submit` or `session.end`, so those hooks need no
-  check.
+  counter around `ownCall`. `isSubagent(e)`: `e.agentId !== undefined`, needed on `tool.call` only;
+  subagents never reach `prompt.submit` or `session.end`, so those hooks need no check.
+- `tool.offer` for a subagent wasn't logged in this spike. An earlier 2.1.332 probe (12-10,
+  kubed-harness `hooks.md`, the "`tool.offer` can only take a tool away" bullet) logged a subagent's as
+  `{"tool":…,"provider":{…},"for":"list","agentId":"a2a21bb739243e199","subagentType":"reader-b"}`
+  and the main thread's without `agentId`. **Decision:** the join/leave hide answers `{ isOffered:
+  false }` on every `tool.offer` for those two tools, with no `agentId` check, so it needs no
+  subagent marker.
 
 **S6. `prompt.submit` can call MCP before `next`: the plan holds.**
 - The read of `a2a://agents/_index.json` took 69 ms (77 ms in auto mode); the whole hook with three
@@ -1207,6 +1212,8 @@ deployed yet). Ten runs (a–j); the quotes below are from their logs, cut short
   "mcp__hotline__send_message","provider":{"plugin":"mcp:hotline","tier":"user"},"for":"list"}` and
   answered `{ isOffered: false }`). **Decision:** the plan holds; the README names no
   `permissions.allow` rule.
+- Only `send_message` was called. That `join` and `leave` need no rule too holds by analogy (same
+  server, same `$.tool.call` path) until L4 confirms it.
 
 **S8. An MCP tool's answer through `$.tool.call`.**
 - `{"result":"Error: Unknown agent 'nobody/none-probe'. Available agents: bubbles. Read
@@ -1217,6 +1224,16 @@ deployed yet). Ten runs (a–j); the quotes below are from their logs, cut short
   a string> }`.
 - **Decision:** the engine mock answers an MCP tool's error as `{ result: 'Error: ' + msg, text: msg,
   isError: true }`.
+- **A tool the server doesn't list throws.** Run k: `$.tool.list()` held only
+  `["mcp__hotline__send_message"]`, and `$.tool.call({ tool: 'mcp__hotline__join', … })` threw
+  `hotline-probe: $.tool.call: no tool named "mcp__hotline__join" in this session` (as hooks.md
+  records for `ListMcpResourcesTool`). The plugin checks `$.tool.list()` for the name first, so it
+  never makes that call; the mock throws the same for an unlisted tool.
+- **`join` and `leave` were never exercised: their success answers are OPEN until #102 deploys.**
+  Hotline 0.3.1.dev0 lists neither. **Decision for Tasks 2–8:** a `join` succeeded when its answer
+  has no `deny` and no `isError`, and its text parses as JSON with `member_key` and `address` (#102's
+  provisional `{namespace, name, address, member_key, presence}`); anything else is a failure. A
+  `leave` answer is only logged. Task 10's L4–L8 confirm both shapes.
 
 **S9. A resource miss carries no `isError`.**
 - `{"result":{"contents":[],"error":"Resource not found: a2a://inbox/_next — it may have been deleted
