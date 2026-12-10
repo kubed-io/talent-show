@@ -7,8 +7,8 @@ export type AgentRow = { name: string; uri: string; description?: string; _meta?
 
 const ROW_URI = /^a2a:\/\/agents\/([^/\s]+)\/([^/\s]+)$/
 const META = 'io.kubed.hotline/'
-// A member's description says only what kind of session it is (`A live claude session.`).
-const MEMBER_BOILERPLATE = /^A live [\w.-]+ session\.$/
+// Hotline keeps a member's title to this many characters.
+export const MAX_TITLE = 200
 // A line's description is cut to this many characters.
 const MAX_DESCRIPTION = 120
 
@@ -38,21 +38,32 @@ function address(row: AgentRow): string {
   return m ? `${m[1]}/${m[2]}` : row.name
 }
 
+// The row's name without its namespace: rows outside `default` are named `<namespace>/<name>`.
+function bareName(row: AgentRow): string {
+  return ROW_URI.exec(row.uri)?.[2] ?? row.name
+}
+
+// A title as Hotline keeps it: its first MAX_TITLE characters (code points, as Python counts).
+export function hotlineTitle(title: string): string {
+  return [...title].slice(0, MAX_TITLE).join('')
+}
+
 // A string from the row's `_meta`, under Hotline's prefix.
 function meta(row: AgentRow, key: string): string | undefined {
   const v = row._meta?.[`${META}${key}`]
   return typeof v === 'string' ? v : undefined
 }
 
-// What a row's description adds: without its leading `<title> (<status>). ` echo (the title or
-// the name, any case), and nothing for a member's boilerplate.
+// What a row's description adds. A member's is never shown: its title is the member's own
+// text, and the rest is boilerplate. Another agent's (an operator's) loses its exact
+// `<title or name> (<status>[, wake <state>]). ` echo, built from `_meta`; otherwise it stays.
 function described(row: AgentRow, status: string | undefined): string {
-  let d = oneLine(row.description ?? '', 10_000)
-  const names = [meta(row, 'title'), row.name].filter((n): n is string => !!n).map(n => n.toLowerCase())
-  const echo = /^(.*?) \(([a-z-]+)\)\. ?/.exec(d)
-  if (echo && names.includes(echo[1].toLowerCase()) && (!status || echo[2] === status)) d = d.slice(echo[0].length)
-  if (meta(row, 'kind') === 'member' && MEMBER_BOILERPLATE.test(d)) d = ''
-  return oneLine(d, MAX_DESCRIPTION)
+  if (meta(row, 'kind') === 'member') return ''
+  const d = row.description ?? ''
+  const wake: any = row._meta?.[`${META}wake`]
+  const state = typeof wake?.state === 'string' ? `, wake ${wake.state}` : ''
+  const echo = status ? `${meta(row, 'title') || bareName(row)} (${status}${state}). ` : undefined
+  return oneLine(echo && d.startsWith(echo) ? d.slice(echo.length) : d, MAX_DESCRIPTION)
 }
 
 // The listing's first line names this session: `This session is <name> [<ref>] — …` (S1). The
@@ -84,10 +95,11 @@ export function agentsSection(rows: AgentRow[], shown: Set<string>, self?: strin
   const lines = rows
     // A bare name shown natively hides a Hotline agent of the same name, even an unrelated one:
     // ListAgents already lists that name, and listing it twice would name two agents alike.
-    .filter(r => !shown.has(r.name) && !shown.has(address(r)) && address(r) !== self)
+    .filter(r => !shown.has(bareName(r)) && !shown.has(address(r)) && address(r) !== self)
+    // Hotline keeps a title's first MAX_TITLE characters, so a longer native name is compared so.
     .filter(r => {
       const title = meta(r, 'title')
-      return !title || !shown.has(title)
+      return !title || ![...shown].some(n => hotlineTitle(n) === title)
     })
     .map(r => {
       const status = meta(r, 'status')

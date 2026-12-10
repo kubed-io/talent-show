@@ -9,7 +9,7 @@ labelled as another agent's, never as the user's. Mail a failed or dropped promp
 kept for the next one. The model's own reads of `a2a://inbox/_next` and of the one-use
 `a2a://inbox/nxt_<32 hex>` are refused, so only the mod acknowledges mail. `ListAgents`' own
 listing is kept as it is, and a "Hotline agents" block is appended in its style: each agent's address,
-status and description, minus those it already shows and this chat itself.
+status and (configured agents only) description, minus those it already shows and this chat itself.
 
 Every call goes through the session's own MCP connection to Hotline: its sign-in is Claude Code's,
 and there is no URL to set. `join` and `leave` are hidden from the model and from subagents.

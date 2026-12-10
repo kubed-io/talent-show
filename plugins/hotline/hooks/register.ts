@@ -11,7 +11,7 @@ import {
   type Member,
   type Options,
 } from './hotline.ts'
-import { AGENTS_INDEX, agentRows, agentsSection, nativeNames, ownName } from './agents.ts'
+import { AGENTS_INDEX, agentRows, agentsSection, hotlineTitle, nativeNames, ownName } from './agents.ts'
 import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, isGone, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5); an
@@ -89,7 +89,8 @@ async function chatTitle($: any): Promise<string | undefined> {
     const r = await ownCall($, { tool: 'ListAgents' })
     const listing = typeof r?.result?.listing === 'string' ? r.result.listing : await toolText($, r)
     const own = ownName(listing)
-    return own && !isRunName(own, launchCwd ?? '') ? own : undefined
+    // Hotline refuses a title over MAX_TITLE characters: send what it would keep.
+    return own && !isRunName(own, launchCwd ?? '') ? hotlineTitle(own) : undefined
   } catch {
     return undefined
   }
@@ -148,7 +149,7 @@ async function joinOnce($: any, o: Options): Promise<ReturnType<typeof joinedMem
   const sessionId = String(await $.session.id())
   const title = tools.has('ListAgents') ? await chatTitle($) : undefined
   let r = await joinCall($, join, joinArgs(sessionId, namespace, title))
-  // Any error with a title given (one Hotline refuses, over 200 characters): once more without it.
+  // Any error with a title given (one Hotline or the engine refuses): once more without it.
   if (title && !joinedMember(r, sessionId)) r = await joinCall($, join, joinArgs(sessionId, namespace))
   const joined = joinedMember(r, sessionId)
   if (!joined) return await fail($, `join failed: ${String(r?.deny ?? r?.text ?? r?.result ?? 'no answer')}`)
