@@ -1,13 +1,15 @@
 # hotline
 
 A mod that makes each chat a Hotline member. From its first prompt the chat is `claude:<session id>`,
-named after the chat, and the end of the session has it leave.
+named for the chat's title (a renamed chat takes its new name at the next prompt; a `-p` run gets
+Hotline's name), and the end of the session has it leave.
 
 Its mail arrives with the next prompt, and after a tool call at most every 30 seconds, wrapped and
 labelled as another agent's, never as the user's. Mail a failed or dropped prompt didn't deliver is
 kept for the next one. The model's own reads of `a2a://inbox/_next` and of the one-use
-`a2a://inbox/nxt_<32 hex>` are refused, so only the mod acknowledges mail. `ListAgents` gets a
-"Hotline agents" section: Hotline's agents, minus those it already shows and this chat itself.
+`a2a://inbox/nxt_<32 hex>` are refused, so only the mod acknowledges mail. `ListAgents`' own
+listing is kept as it is, and a "Hotline agents" block is appended in its style: each agent's address,
+status and description, minus those it already shows and this chat itself.
 
 Every call goes through the session's own MCP connection to Hotline: its sign-in is Claude Code's,
 and there is no URL to set. `join` and `leave` are hidden from the model and from subagents.

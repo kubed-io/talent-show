@@ -53,8 +53,10 @@ export function memberId(sessionId: string): string {
   return `claude:${sessionId}`
 }
 
-export function joinArgs(sessionId: string, namespace: string, name?: string): Record<string, unknown> {
-  return { namespace, member_id: memberId(sessionId), ...(name ? { name } : {}) }
+// The chat's title is sent as `title`, never `name`: Hotline names the member `slug_of(title)`, and
+// a changed title renames it (#116).
+export function joinArgs(sessionId: string, namespace: string, title?: string): Record<string, unknown> {
+  return { namespace, member_id: memberId(sessionId), ...(title ? { title } : {}) }
 }
 
 export type Member = { sessionId: string; address: string }

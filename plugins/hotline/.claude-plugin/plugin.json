@@ -2,7 +2,7 @@
   "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
   "name": "hotline",
   "displayName": "Hotline",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Joins this chat to Hotline as a member and delivers its mail, through Claude Code's own MCP connection to the Hotline server.",
   "author": {
     "name": "kubed-io",
