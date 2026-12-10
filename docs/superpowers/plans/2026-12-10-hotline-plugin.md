@@ -1101,3 +1101,134 @@ git commit -S -m "kubed-harness 0.4.2: what the hotline plugin learned about mod
 ---
 
 Goal 5, the `send_message` wrapper, gets its own plan once goals 1–4 work.
+
+---
+
+## Spike findings (Task 1)
+
+Claude Code 2.1.332, 2026-12-10. Every run: `claude -p --model haiku --strict-mcp-config
+--mcp-config mcp.json --plugin-dir probe --debug-file <run>.log` from an empty scratch folder
+(`cwd`), the probe a mod (`hotline-probe`, no `defaultEnabled`) whose hooks log `PROBE …` lines to
+debug, in-cluster Hotline 0.3.1.dev0 (tools: `send_message` only; `join` and `leave` aren't
+deployed yet). Ten runs (a–j); the quotes below are from their logs, cut short with `…`.
+
+**S1. The display name: read it from `ListAgents`' first line.**
+- `$.session.info()` has no name or title: `{transcriptPath, scratchpadDir, promptId, platform,
+  isHosted, isScreenReader, isWorkspaceRemote, dataRules}`.
+- `$.session.identity()` is refused: `{"deny":"$.session.identity answers only a mod that managed
+  settings enable and that is loaded in place from a source they name; hotline-probe is not one"}`.
+- `classic.UserPromptSubmit` never reaches the mod: `hotline-probe: its classic.UserPromptSubmit hook
+  was skipped. "cc-plugin-sec-default" runs first and sent the event on past it.` Its
+  `session_title` is out of reach, and so is the before/after question.
+- `$.session.id()` works in `prompt.submit` (`"a21c8b55-…"`).
+- `$.tool.call({ tool: 'ListAgents' })` from `prompt.submit` answers `result.listing`, whose first
+  line names this session: `This session is cwd-a6 [6fba83] — the name other sessions use to message
+  it (it is not listed below; a message to it would be a message to yourself).` Under `-p` the name
+  is the launch folder's name plus two hex digits (`cwd-a6`, `cwd-83`); the peers it listed were
+  `cluster-fc`, `cluster-30`, ….
+- **Decision:** `displayName($)` calls `ListAgents` through `ownCall` and takes
+  `/^This session is (\S+) \[/` from `result.listing` (`toolText` as the fallback); no match: join
+  without `name`. **Open (L9):** the same read in an interactive chat (typed prompt), not run here.
+
+**S2. Under `-p`, session end can't call MCP: no leave there.**
+- The event is `session.end`, `{ reason, sessionId, resume: { id } }`, `reason: "other"` for a
+  finished `-p` run, with `next.budget` `{"ms":1499,"remainingMs":1498}`. Its log lines do appear
+  before the process exits (`session.end after next {"ms":84}`). It fired even in a run that failed
+  before any session started. `classic.SessionEnd` is skipped by sec-default, like S1's.
+- `$.tool.call` of `ReadMcpResourceTool` in it threw in 2 ms: `$.tool.call is not available in this
+  mode: no session is bound in this process (the REPL has not mounted and no headless session is
+  built); catch it and carry on`. `$.mcp.call('hotline', …)` threw the same.
+- **Decision:** the session-end hook clears the member and tries `leave` inside a `catch` (it fails
+  at once under `-p`, logged to debug), so a `-p` member lingers offline until its presence lapses
+  (acceptable, Dr K). **Open (L9):** whether an interactive chat's `session.end` is bound and can
+  leave.
+
+**S3. A `tool.call` hook may change `ListAgents`' result: append to `result.listing`.**
+- `await next(e)` for the model's call: `{"ref":1,"result":{"listing":"This session is cwd-83
+  [3d9657] — …\n\nPeer sessions (5):\n  cluster-fc [75aaf3]  ·  interactive  ·  busy  ·  started 6h
+  ago\n  …","sections":[{"kind":"sessions","total":5,"rows":[{"name":"cluster-fc","ref":"75aaf3",
+  "type":"interactive","status":"busy"},…]}],"notes":[]},"text":"<the listing again>",
+  "isReadOnly":true}`.
+- Returning `{ ...r, result: { ...r.result, listing: r.result.listing + '\n\nHotline agents (1):\n
+  PROBE-WORD-1  ·  probe row' } }` (with `text` left as it was): the model answered `PROBE-WORD-1`. So
+  the model reads `result.listing`, not `text`.
+- Returning `{ ...r, context: ['PROBE-WORD-2'] }`: the model answered `PROBE-WORD-2`. Both routes
+  work.
+- **Decision:** append the "Hotline agents" section to `result.listing` (a string), keeping
+  `sections` and `notes`. `nativeNames(result)`: every `rows[].name` in `result.sections`, plus this
+  session's own name from the listing's first line (S1), which no row holds.
+
+**S4. `prompt.submit`'s origins: `MAIL_ORIGINS = ['composer', 'bridge', 'sdk']`, and no `e.command`.**
+- `-p` prompt: `{"keys":["text","wait","origin"],"origin":{"kind":"sdk"}}`.
+- `-p "/hotline-probe:hi"`: `"origin":{"kind":"sdk"}` too, with `"command":{"name":"hotline-probe:hi",
+  "args":""}`. Only `e.command` tells a slash command apart.
+- A background `Bash` (`sleep 3`) finishing, and a background subagent finishing (run g):
+  `"origin":{"kind":"task-notification"}`, text `<task-notification>\n<task-id>…`.
+- `isMeta` was absent in all of them.
+- The type declarations name the others: `composer` (typed at the terminal), `bridge` (Remote
+  Control), `peer`, `peer-send-message`, `scheduled-trigger`, `plugin`, `unclassified`, ….
+- **Decision:** mail for `composer`, `bridge` and `sdk`, and only when `e.command` is absent.
+  **Open (L9):** the typed prompt's `composer`, read from the types, not seen.
+
+**S5. Own calls: `next.origin.plugin`. Subagents: `e.agentId`, on `tool.call` only.**
+- A model's call: `"tool_use_id":"toolu_01Q9…","nextOrigin":{"plugin":"engine","tier":"core"}`.
+- The mod's own `$.tool.call`: `"tool_use_id":"toolu_plugin_dd6e…","nextOrigin":{"plugin":
+  "hotline-probe","tier":"user"}`. It passes through the mod's own `tool.call` hooks, except the hook
+  that made it: a read made inside the catch-all `tool.call` hook skipped that hook, and still
+  reached the mod's `{ tool: 'ReadMcpResourceTool' }` hook (`ownDepth":1,"nextOrigin":{"plugin":
+  "hotline-probe"…}`).
+- A subagent's call: `"keys":["server","uri","tool","tool_use_id","agentId"],"agentId":
+  "a1aa2399929a56cc6"`, `nextOrigin` `engine`.
+- `hotlineOwn: true` reaches the hook (`"keys":["server","uri","hotlineOwn","tool","tool_use_id"]`)
+  and `ReadMcpResourceTool` still answers (543 chars). **On an MCP tool it is sent to the server**:
+  `send_message` answered `1 validation error for call[send_message]\nhotlineOwn\n  Unexpected keyword
+  argument`. So no extra key on `join` or `leave`.
+- A subagent's task (foreground or background) and a `SendMessage` to it never raise
+  `prompt.submit`: they show only as `turn.start` with `agentId`, and the send as `session.send`
+  `{"to":"a086e563779b1cd72","origin":{"kind":"model"}}`. A subagent's end raises no `session.end`:
+  one per run, at the process's end, with no `agentId`. Its finish reaches the main thread's
+  `prompt.submit` as `task-notification` (S4).
+- **Decision:** `isOwn(e, next)`: `next.origin?.plugin === <this plugin's name>` (per call, so a
+  model call running beside the mod's own isn't taken for it). It needs `next`, so the plan's
+  `isOwn(e)` gains a parameter. Fallback, if the test engine gives no `next.origin`: the module
+  counter around `ownCall`. `isSubagent(e)`: `e.agentId !== undefined`, needed on `tool.call` (and
+  `tool.offer`) only; subagents never reach `prompt.submit` or `session.end`, so those hooks need no
+  check.
+
+**S6. `prompt.submit` can call MCP before `next`: the plan holds.**
+- The read of `a2a://agents/_index.json` took 69 ms (77 ms in auto mode); the whole hook with three
+  or four calls, 127–171 ms. With `next({ ...e, text: e.text + ' PROBE-WORD-3' })` the model listed
+  `PROBE-WORD-3` as a word of the prompt: it reads the appended text as the user's (the anti-goal the
+  wrapping guards against).
+
+**S7. A mod's `$.tool.call` of an MCP tool needs no permission rule.**
+- Default mode, no `--allowedTools`, and again in `--permission-mode auto`: Hotline's own error came
+  back, no `deny`. The same with the tool hidden (`tool.offer` saw `{"tool":
+  "mcp__hotline__send_message","provider":{"plugin":"mcp:hotline","tier":"user"},"for":"list"}` and
+  answered `{ isOffered: false }`). **Decision:** the plan holds; the README names no
+  `permissions.allow` rule.
+
+**S8. An MCP tool's answer through `$.tool.call`.**
+- `{"result":"Error: Unknown agent 'nobody/none-probe'. Available agents: bubbles. Read
+  a2a://agents/_index.md to inspect.","text":"Unknown agent 'nobody/none-probe'. …","isError":true}`:
+  `result` a string with `Error: `, `text` the server's words, no `deny`, no `ref` (a hook's `next(e)`
+  has `ref`; the caller's answer doesn't). A success wasn't seen (it would need a real delivery).
+- A resource read's success: `{ result: { contents: [{ uri, mimeType, text }] }, text: <that JSON as
+  a string> }`.
+- **Decision:** the engine mock answers an MCP tool's error as `{ result: 'Error: ' + msg, text: msg,
+  isError: true }`.
+
+**S9. A resource miss carries no `isError`.**
+- `{"result":{"contents":[],"error":"Resource not found: a2a://inbox/_next — it may have been deleted
+  or the URI is stale. Re-run ListMcpResourcesTool to refresh. If the URI is a directory resource, use
+  ReadMcpResourceDirTool instead."},"text":"Resource not found: a2a://inbox/_next — …"}`. Claude Code
+  rewords Hotline's own error (JSON-RPC `-32602`, `Resource not found: 'a2a://inbox/_next'`): the
+  quotes are gone.
+- **Decision:** `isMiss(r)` tests `/Resource not found/` on `text` (or `result.error`), never
+  `isError`; the mock answers the miss in this shape.
+
+**S10. Claude Code drops a leading `cd` to the current folder before any hook sees the command.**
+- Auto mode, a probe rewriting `PROBEURI` in Bash: the model sent `cd <cwd> && echo one; cat
+  PROBEURI` (the transcript keeps that), the `tool.call` hook got `echo one; cat PROBEURI`, and "no
+  verdict" quoted `{"command":"echo one; cat /etc/hostname",…}`. `cd /tmp && echo two; …` kept its
+  `cd`. Not kb-agents' rewrite, which swaps URI spans only; the `cd` was a no-op where it dropped.
