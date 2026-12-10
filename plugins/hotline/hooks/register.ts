@@ -17,6 +17,8 @@ const PLUGIN = 'hotline'
 // The first prompt of the process waits this long for the server, polling at POLL_MS.
 const SERVER_WAIT_MS = 5_000
 const POLL_MS = 250
+// Mid-turn, mail comes with a tool's result at most this often.
+export const MID_TURN_MS = 30_000
 
 // The chat's Hotline membership: set only while this prompt's join succeeded.
 let member: Member | undefined
@@ -225,11 +227,26 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // A `/clear` starts a new session: it joins afresh at its first prompt.
+  // A `/clear` starts a new session: it joins afresh at its first prompt, and mail kept for the
+  // old one never reaches it.
   on('session.start', async ($, e, next) => {
     launchCwd = e.cwd
     member = undefined
+    pending = []
     return next(e)
+  })
+
+  // Mail mid-turn: after the main thread's tool call, as hook context on its result, at most every
+  // MID_TURN_MS. Not on the mod's own calls (its joins and inbox reads come through here too, S5),
+  // a subagent's, or a denied call's (the guard's refusals included), whose result may never reach
+  // the model. A read in flight is skipped, not waited for: its mail goes out where it was asked.
+  on('tool.call', async ($, e, next) => {
+    const r: any = await next(e)
+    if (isOwn(e, next) || isSubagent(e) || !member || r?.deny !== undefined) return r
+    if ((await $.clock.now()) - lastRead < MID_TURN_MS || reading) return r
+    const blocks = await drain($, o)
+    if (!blocks.length) return r
+    return deliver(blocks, async () => ({ ...r, context: [...(r.context ?? []), ...blocks] }))
   })
 
   // Subagents never raise prompt.submit (S5), so every prompt here is the main thread's. Mail

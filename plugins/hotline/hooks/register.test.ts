@@ -31,9 +31,11 @@ function engine(
   const inbox: any[] = []
   // `given`: the mail the last `_next` read gave, acknowledged by the next read.
   // `readMs`: how long a `_next` read takes; `inFlight`/`maxInFlight` count reads at once.
-  const state = { sessionId, bound: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0 }
+  // `denyTools`: the model's own tools (Bash) are denied, as by the user or a hook.
+  const state = { sessionId, bound: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false }
   const listed = () => [
     { name: 'Read' },
+    { name: 'Bash' },
     { name: 'ListAgents' },
     { name: 'ListMcpResourcesTool' },
     { name: 'ReadMcpResourceTool' },
@@ -121,6 +123,7 @@ function engine(
       }
       return { result: { contents: [] } }
     }
+    if (e.tool === 'Bash') return state.denyTools ? { deny: 'denied' } : { result: 'ok' }
     if (e.tool === 'ListAgents') {
       const listing = `This session is ${display} [6fba83] — the name other sessions use to message it (it is not listed below; a message to it would be a message to yourself).\n\nPeer sessions (1):\n  cluster-fc [75aaf3]  ·  interactive  ·  busy`
       return {
@@ -612,4 +615,153 @@ test("the mod's drain read reaches the engine while a model call with the same U
   const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri: 'a2a://inbox/_next' } as any)
   expect(r.deny).toContain('Hotline mail arrives on its own')
   expect(reads.filter(x => x === 'a2a://inbox/_next').length).toBe(own)
+})
+
+test('mail that arrives mid-turn comes as context after the next tool call past the interval', {}, async ($, on) => {
+  const { clock, inbox } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO)
+  const early: any = await $.tool.call({ tool: 'Bash', command: 'true' } as any)
+  expect(early.context).toBe(undefined) // within 30 s of the prompt's read
+  await clock.advance(31_000)
+  const late: any = await $.tool.call({ tool: 'Bash', command: 'true' } as any)
+  expect(late.result).toBe('ok')
+  expect(late.context.join('\n')).toContain('<hotline-message from="default/bubbles"')
+})
+
+test("a subagent's tool calls read no mail", {}, async ($, on) => {
+  const { clock, inbox } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO)
+  await clock.advance(31_000)
+  const r: any = await $.tool.call(subagentCall({ tool: 'Bash', command: 'true' }))
+  expect(r.context).toBe(undefined)
+  expect(inbox.length).toBe(1)
+})
+
+// Review Focus 5
+test('a denied tool call reads no mail', {}, async ($, on) => {
+  const { clock, inbox, state } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO)
+  await clock.advance(31_000)
+  state.denyTools = true
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'rm x' } as any)
+  expect(r.deny).toBe('denied')
+  expect(inbox.length).toBe(1)
+})
+
+// Review Focus 5: the inbox guard's own refusal is a deny too.
+test("the model's refused inbox read gets no mail on its refusal", {}, async ($, on) => {
+  const { clock, inbox, reads } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO)
+  await clock.advance(31_000)
+  const before = reads.length
+  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri: 'a2a://inbox/_next' } as any)
+  expect(r.deny).toContain('Hotline mail arrives on its own')
+  expect(r.context).toBe(undefined)
+  expect(reads.length).toBe(before)
+  expect(inbox.length).toBe(1)
+})
+
+// Review Focus 1
+test('parallel tool calls make one read, and a queued prompt waits for it', {}, async ($, on) => {
+  const { clock, inbox, state, prompts } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO, { ...HELLO, id: '2-0', text: 'second' })
+  await clock.advance(31_000)
+  state.readMs = 500
+  const calls = [1, 2, 3].map(() => $.tool.call({ tool: 'Bash', command: 'true' } as any))
+  const queued = $.prompt.submit(typed('queued'))
+  await clock.advance(5_000)
+  const results: any[] = await Promise.all(calls)
+  await queued
+  expect(state.maxInFlight).toBe(1)
+  const delivered = [...results.flatMap(r => r.context ?? []), prompts.at(-1)].join('\n')
+  expect(delivered.match(/Bubbles says hello\./g)?.length).toBe(1)
+  expect(delivered.match(/second/g)?.length).toBe(1)
+})
+
+test('before a join, tool calls read nothing', {}, async ($, on) => {
+  const { clock, reads } = engine(on, { joinListed: false })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  await clock.advance(31_000)
+  await $.tool.call({ tool: 'Bash', command: 'true' } as any)
+  expect(reads).toEqual([])
+})
+
+// The mod's own calls (its join, its inbox reads) pass through the catch-all too (S5). A drain
+// there would take the prompt's mail into a result the mod throws away, or wait on its own read.
+test("the mod's own calls never drain: mail past the interval waits for the prompt", {}, async ($, on) => {
+  const { clock, inbox, prompts, state } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO, { ...HELLO, id: '2-0', text: 'second' })
+  await clock.advance(31_000)
+  state.readMs = 10
+  const p = $.prompt.submit(typed('two'))
+  for (let i = 0; i < 10; i++) await clock.advance(10)
+  await p
+  expect(state.maxInFlight).toBe(1)
+  expect(prompts[1]).toContain('Bubbles says hello.')
+  expect(prompts[1]).toContain('second')
+  expect(inbox).toEqual([])
+})
+
+// The prompt's drain reads through the catch-all with `reading` set and the interval past: a
+// nested drain there would wait on the read that made it, forever.
+test("a prompt's own inbox reads never start a drain inside the drain", {}, async ($, on) => {
+  const { clock, inbox, prompts, state } = engine(on)
+  await start($)
+  await clock.advance(31_000) // past the interval before the first read
+  inbox.push(HELLO, { ...HELLO, id: '2-0', text: 'second' })
+  const p = $.prompt.submit(typed('hi'))
+  await clock.advance(1_000)
+  await p
+  expect(state.maxInFlight).toBe(1)
+  expect(prompts[0].match(/Bubbles says hello\./g)?.length).toBe(1)
+  expect(prompts[0].match(/second/g)?.length).toBe(1)
+  expect(inbox).toEqual([])
+})
+
+test('after /clear, tool calls read nothing until the new session joins', {}, async ($, on) => {
+  const { clock, inbox, reads, state } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO)
+  state.sessionId = 's2'
+  await start($)
+  await clock.advance(31_000)
+  const before = reads.length
+  const r: any = await $.tool.call({ tool: 'Bash', command: 'true' } as any)
+  expect(r.context).toBe(undefined)
+  expect(reads.length).toBe(before)
+  expect(inbox.length).toBe(1)
+})
+
+// Review Focus 1: a tool call never waits on a read in flight; that read's mail goes out where it
+// was asked.
+test('a tool call during a read in flight returns at once, with no mail', {}, async ($, on) => {
+  const { clock, inbox, state } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO)
+  await clock.advance(31_000)
+  state.readMs = 500
+  const first = $.tool.call({ tool: 'Bash', command: 'true' } as any)
+  let second: any
+  const p = $.tool.call({ tool: 'Bash', command: 'true' } as any).then(r => (second = r))
+  await clock.advance(100) // the first call's read is still in flight
+  expect(second?.result).toBe('ok')
+  expect(second.context).toBe(undefined)
+  await clock.advance(2_000)
+  await p
+  expect(((await first) as any).context.join('\n')).toContain('Bubbles says hello.')
 })
