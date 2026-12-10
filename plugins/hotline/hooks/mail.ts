@@ -3,10 +3,12 @@
 
 export type Mail = { id: string; from: string; task_id?: string | null; context_id?: string | null; text: string }
 
-// Each read gives the next message and acknowledges the one the read before it gave.
+// Each read gives the next message and acknowledges the one the read before it gave. The plugin
+// reads one-use addresses, `a2a://inbox/_next/<grant>` (#102); this is the name logs use for them.
 export const INBOX_NEXT = 'a2a://inbox/_next'
-// `_next` read by anyone, with or without a gateway prefix (`<target>+a2a://…`) or a query or
-// fragment. Only a URI that is this resource: `a2a://inbox/_next2` and `a2a://inbox/1-0` are not.
+// `_next` or a one-use `_next/<grant>`, read by anyone, with or without a gateway prefix
+// (`<target>+a2a://…`) or a query or fragment. Only a URI that is one of these:
+// `a2a://inbox/_next2` and `a2a://inbox/1-0` are not.
 export function isInboxNext(uri: unknown): boolean {
   if (typeof uri !== 'string') return false
   let u = uri.trim()
@@ -15,7 +17,7 @@ export function isInboxNext(uri: unknown): boolean {
   } catch {}
   // Case, a trailing slash and percent-encoding don't make another resource: over-refuse.
   u = u.toLowerCase().replace(/\/+(?=[?#]|$)/, '')
-  return /^(?:[^?#]*\+)?a2a:\/\/inbox\/_next(?:[?#][\s\S]*)?$/.test(u)
+  return /^(?:[^?#]*\+)?a2a:\/\/inbox\/_next(?:\/[^?#]*)?(?:[?#][\s\S]*)?$/.test(u)
 }
 
 // What the model hears when it reads the inbox itself.
@@ -33,8 +35,9 @@ export function mailOrigin(origin: unknown): boolean {
   return MAIL_ORIGINS.includes((origin as any)?.kind)
 }
 
-// `_next`'s JSON text: `{message, uri, remaining, inbox}`, `message` null when the inbox is empty.
-export function nextAnswer(text: string): { message: Mail | null; uri: string | null; remaining: number } {
+// `_next`'s JSON text: `{message, uri, remaining, inbox, next}`, `message` null when the inbox is
+// empty, `next` the one-use address of the read after this one.
+export function nextAnswer(text: string): { message: Mail | null; uri: string | null; remaining: number; next: string | null } {
   const body = JSON.parse(text)
   const m = body?.message
   const message = m && typeof m === 'object' ? { ...m, id: String(m.id), from: String(m.from), text: String(m.text ?? '') } : null
@@ -42,6 +45,7 @@ export function nextAnswer(text: string): { message: Mail | null; uri: string | 
     message,
     uri: typeof body?.uri === 'string' ? body.uri : null,
     remaining: Number(body?.remaining) || 0,
+    next: typeof body?.next === 'string' ? body.next : null,
   }
 }
 
@@ -91,16 +95,32 @@ export function moreLine(n: number): string {
     : `${n} more Hotline messages are waiting; they come with your next tool result or prompt.`
 }
 
-// Claude Code's rewording of Hotline's miss on `_next` (S9), as the whole answer's text.
-const MISS_TEXT = /^Resource not found: a2a:\/\/inbox\/_next(\s|$)/
+// Claude Code's rewording of Hotline's miss on a `_next` address (S9), as the whole answer's
+// text: the fixed one or a one-use one, with or without a gateway prefix.
+const MISS_TEXT = /^Resource not found: \S*a2a:\/\/inbox\/_next(?:\/\S*)?(?:\s|$)/
 
-// The binding is gone: Claude Code's rewording of Hotline's miss, with no `isError` (S9). A read
-// that answered carries its contents in `text`, and a message may say anything: `text` counts
-// only when there are no contents.
+// A read that answered carries its contents in `text`, and a message may say anything: nothing
+// counts as a miss or an error while there are contents.
+function answered(r: any): boolean {
+  return Array.isArray(r?.result?.contents) && r.result.contents.length > 0
+}
+
+// The address is spent, stale or malformed, or the read had no proof: Claude Code's rewording of
+// Hotline's plain miss, with no `isError` (S9).
 export function isMiss(r: any): boolean {
+  if (answered(r)) return false
   if (typeof r?.deny === 'string' && /Resource not found/.test(r.deny)) return true
   if (typeof r?.result?.error === 'string' && /Resource not found/.test(r.result.error)) return true
-  if (Array.isArray(r?.result?.contents) && r.result.contents.length > 0) return false
   const said = typeof r?.text === 'string' ? r.text : typeof r?.result === 'string' ? r.result : ''
   return MISS_TEXT.test(said)
+}
+
+// Hotline's errors for a member unknown or left (#102), as an error's whole text or its end.
+const GONE = /(?:^|:\s*)(?:no such member|the member has left)\.?$/
+
+// The member is unknown or has left: join again. Only an error's text counts, never contents.
+export function isGone(r: any): boolean {
+  if (answered(r)) return false
+  const errors = [r?.deny, r?.result?.error, ...(r?.isError ? [r?.text, r?.result] : [])]
+  return errors.some(t => typeof t === 'string' && GONE.test(t.trim()))
 }

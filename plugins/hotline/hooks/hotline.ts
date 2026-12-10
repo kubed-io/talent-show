@@ -47,24 +47,26 @@ export function namespaceFor(o: Options, cwd: string): string {
   return o.namespace || (cwd.split('/').filter(Boolean).pop() ?? '')
 }
 
-export function joinArgs(sessionId: string, namespace: string, name?: string): Record<string, unknown> {
-  return {
-    namespace,
-    member_id: `claude:${sessionId}`,
-    labels: { session: sessionId },
-    ...(name ? { name } : {}),
-  }
+// The member is proven on every call by `member_id` (#102: MCP 2026-07-28 has no session to
+// bind). No labels: they are public, and `member_id` is a credential.
+export function memberId(sessionId: string): string {
+  return `claude:${sessionId}`
 }
 
-export type Member = { sessionId: string; namespace: string; name: string; address: string }
+export function joinArgs(sessionId: string, namespace: string, name?: string): Record<string, unknown> {
+  return { namespace, member_id: memberId(sessionId), ...(name ? { name } : {}) }
+}
 
-// What a `join` answered, if it joined: no deny, no error, and JSON carrying `member_key` and
-// `address`. The JSON may come as an object, as its text, or as an MCP `content[0].text`.
-export function joinedMember(r: any, sessionId: string): Member | undefined {
+export type Member = { sessionId: string; address: string }
+
+// What a `join` answered, if it joined: no deny, no error, and JSON carrying `member_key`,
+// `address` and `next`, the first one-use read address. The JSON may come as an object, as its
+// text, or as an MCP `content[0].text`.
+export function joinedMember(r: any, sessionId: string): { member: Member; next: string } | undefined {
   if (!r || r.deny !== undefined || r.isError) return undefined
   const body = parsed(r.result) ?? parsed(r.text)
-  if (typeof body?.member_key !== 'string' || typeof body?.address !== 'string') return undefined
-  return { sessionId, namespace: String(body.namespace ?? ''), name: String(body.name ?? ''), address: body.address }
+  if (typeof body?.member_key !== 'string' || typeof body?.address !== 'string' || typeof body?.next !== 'string') return undefined
+  return { member: { sessionId, address: body.address }, next: body.next }
 }
 
 function parsed(v: unknown): any {

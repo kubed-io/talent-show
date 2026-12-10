@@ -2,6 +2,7 @@ import type { Register } from 'claude-code'
 import {
   joinArgs,
   joinedMember,
+  memberId,
   namespaceFor,
   persistedPath,
   readOptions,
@@ -11,7 +12,7 @@ import {
   type Options,
 } from './hotline.ts'
 import { AGENTS_INDEX, agentRows, agentsSection, nativeNames } from './agents.ts'
-import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
+import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, isGone, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5); an
 // installed plugin may carry its marketplace too (`hotline@<marketplace>`).
@@ -26,6 +27,9 @@ export const AGENTS_WAIT_MS = 2_000
 
 // The chat's Hotline membership: set only while this prompt's join succeeded.
 let member: Member | undefined
+// The one-use address of the next inbox read (#102), from the join or the last read's answer.
+// Set and cleared with `member`; a read spends it.
+let grant: string | undefined
 // The folder the session started in: the namespace when the option leaves it empty.
 let launchCwd: string | undefined
 // Whether a prompt of this process has already waited for the server.
@@ -123,7 +127,7 @@ async function joinCall($: any, join: string, args: Record<string, unknown>): Pr
 }
 
 // Joins the chat to Hotline. A Hotline without `join` (before #102) is expected, not a failure.
-async function joinOnce($: any, o: Options): Promise<Member | undefined> {
+async function joinOnce($: any, o: Options): Promise<ReturnType<typeof joinedMember>> {
   const tools = await serverTools($, o)
   if (!tools) return await fail($, `the ${o.server} MCP server isn't connected`)
   const join = toolName(o.server, 'join')
@@ -140,33 +144,37 @@ async function joinOnce($: any, o: Options): Promise<Member | undefined> {
   if (name && !joinedMember(r, sessionId)) r = await joinCall($, join, joinArgs(sessionId, namespace))
   const joined = joinedMember(r, sessionId)
   if (!joined) return await fail($, `join failed: ${String(r?.deny ?? r?.text ?? r?.result ?? 'no answer')}`)
-  await $.ui.log(`hotline: joined ${joined.address}`, { to: 'debug' })
+  await $.ui.log(`hotline: joined ${joined.member.address}`, { to: 'debug' })
   return joined
 }
 
-// Joins at every prompt, so a lost binding comes back; a prompt that doesn't join drops the
-// membership, and mail with it. Never throws: the prompt goes on whatever happens here.
+// Joins at every prompt (idempotent by `member_id`), which gives a fresh read address; a prompt
+// that doesn't join drops the membership and its address, and mail with them. Never throws: the prompt goes on whatever happens here.
 async function ensureJoined($: any, o: Options): Promise<Member | undefined> {
   const was = member
+  let joined: Awaited<ReturnType<typeof joinOnce>>
   try {
-    member = await joinOnce($, o)
+    joined = await joinOnce($, o)
   } catch (err) {
-    member = await fail($, `join failed: ${(err as Error).message}`)
+    joined = await fail($, `join failed: ${(err as Error).message}`)
   }
+  member = joined?.member
+  grant = joined?.next
   if (was && !member) await $.ui.log(`hotline: no longer joined as ${was.address}`, { to: 'debug' })
   return member
 }
 
-// One `_next` read: its answer, 'miss' when the binding is gone, or undefined when it answered
-// anything else (logged to debug: mail is never worth breaking the prompt for).
-async function readNext($: any, o: Options): Promise<ReturnType<typeof nextAnswer> | 'miss' | undefined> {
+// One read of a one-use address: its answer, 'miss' when the address or the member is gone
+// (join again), or undefined when it answered anything else (logged to debug, the address never
+// named: mail is never worth breaking the prompt for).
+async function readNext($: any, o: Options, at: string): Promise<ReturnType<typeof nextAnswer> | 'miss' | undefined> {
   try {
-    const r = await ownCall($, { tool: 'ReadMcpResourceTool', server: o.server, uri: INBOX_NEXT })
-    if (isMiss(r)) return 'miss'
+    const r = await ownCall($, { tool: 'ReadMcpResourceTool', server: o.server, uri: at })
+    if (isMiss(r) || isGone(r)) return 'miss'
     if (r?.deny !== undefined || r?.isError) throw new Error(String(r.deny ?? r.text ?? r.result))
     return nextAnswer(resourceText(await toolText($, r), INBOX_NEXT))
   } catch (err) {
-    await $.ui.log(`hotline: inbox read failed: ${(err as Error).message}`, { to: 'debug' })
+    await $.ui.log(`hotline: inbox read failed: ${(err as Error).message.split(at).join(INBOX_NEXT)}`, { to: 'debug' })
     return undefined
   }
 }
@@ -179,22 +187,27 @@ function firstSight(id: string): boolean {
   return true
 }
 
-// Reads the inbox until it is empty or MAX_MAIL messages came, each wrapped. A miss joins again
-// and reads once more; a second miss ends it. A message given again is read past; the reads stop
+// Reads the inbox until it is empty or MAX_MAIL messages came, each wrapped, each read at the
+// address the one before it gave. A miss, or no address left, joins again and reads once more at
+// the join's address; a second miss ends it. A message given again is read past; the reads stop
 // at twice MAX_MAIL whatever comes.
 async function drainNow($: any, o: Options): Promise<string[]> {
   const blocks = pending.splice(0, MAX_MAIL)
   let rejoined = false
   try {
     for (let reads = 0; blocks.length < MAX_MAIL && reads < 2 * MAX_MAIL; reads++) {
-      const n = await readNext($, o)
+      const at = grant
+      grant = undefined
+      const n = at ? await readNext($, o, at) : 'miss'
       if (n === 'miss') {
         if (rejoined) break
         rejoined = true
         if (!(await ensureJoined($, o))) break
         continue
       }
-      if (!n?.message) break
+      if (!n) break
+      grant = n.next ?? undefined
+      if (!n.message) break
       if (!firstSight(n.message.id)) continue
       blocks.push(wrapMail(n.message, n.uri))
       if (blocks.length === MAX_MAIL && n.remaining > 0) blocks.push(moreLine(n.remaining))
@@ -208,6 +221,7 @@ async function drainNow($: any, o: Options): Promise<string[]> {
 // The mail waiting for this chat, as wrapped blocks. Only for a chat whose join succeeded; waits
 // for any read in flight, then reads.
 async function drain($: any, o: Options): Promise<string[]> {
+  // A loop, not a helper: with nothing in flight it must not yield before `reading` is set.
   while (reading) await reading.catch(() => undefined)
   if (!member) return []
   const mine = drainNow($, o)
@@ -243,9 +257,10 @@ export const register: Register = (on, options) => {
   on('tool.offer', { tool: toolName(o.server, 'join') }, async () => ({ isOffered: false }))
   on('tool.offer', { tool: toolName(o.server, 'leave') }, async () => ({ isOffered: false }))
 
-  // The model never reads the inbox itself: `_next` acknowledges what the read before it gave, so
-  // a read here would take mail the plugin never delivers. Main thread and subagents alike; the
-  // mod's own reads (S5) pass. kb-agents' read_resource and Bash URIs arrive here as kb-agents' calls.
+  // The model never reads the inbox itself, at `_next` or at a one-use `_next/<grant>`: a read
+  // acknowledges what the read before it gave, and spends the plugin's address, so a read here
+  // would take mail the plugin never delivers. Main thread and subagents alike; the mod's own
+  // reads (S5) pass. kb-agents' read_resource and Bash URIs arrive here as kb-agents' calls.
   on('tool.call', { tool: 'ReadMcpResourceTool' }, async ($, e, next) => {
     if (isInboxNext((e as any).uri) && !isOwn(e, next)) return { deny: INBOX_DENY }
     return next(e)
@@ -287,6 +302,7 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     launchCwd = e.cwd
     member = undefined
+    grant = undefined
     pending = []
     return next(e)
   })
@@ -309,7 +325,9 @@ export const register: Register = (on, options) => {
   // comes with a prompt the user typed or sent (S4), never a slash command's or one the user
   // doesn't see as typed (`isMeta`); anything else goes on unchanged, joined or not. It is passed
   // down as the prompt's context, each block on its own, so the user's words stay theirs.
+  // A join ends every older read address, so it waits for the read in flight.
   on('prompt.submit', async ($, e, next) => {
+    while (reading) await reading.catch(() => undefined)
     await ensureJoined($, o)
     if (!member || !mailOrigin(e.origin) || e.command || e.isMeta) return next(e)
     const blocks = await drain($, o)
@@ -322,9 +340,10 @@ export const register: Register = (on, options) => {
   on('session.end', async ($, e, next) => {
     const was = member
     member = undefined
+    grant = undefined
     if (was) {
       try {
-        const r = await ownCall($, { tool: toolName(o.server, 'leave') })
+        const r = await ownCall($, { tool: toolName(o.server, 'leave'), member_id: memberId(was.sessionId) })
         if (r?.isError || r?.deny) await $.ui.log(`hotline: leave failed: ${String(r.deny ?? r.text ?? r.result)}`, { to: 'debug' })
         else await $.ui.log(`hotline: left ${was.address}`, { to: 'debug' })
       } catch (err) {

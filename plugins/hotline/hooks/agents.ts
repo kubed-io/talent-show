@@ -3,7 +3,7 @@
 
 export const AGENTS_INDEX = 'a2a://agents/_index.json'
 
-export type AgentRow = { name: string; uri: string; description?: string; _meta?: Record<string, any> }
+export type AgentRow = { name: string; uri: string; description?: string }
 
 const ROW_URI = /^a2a:\/\/agents\/([^/\s]+)\/([^/\s]+)$/
 
