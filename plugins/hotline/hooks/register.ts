@@ -31,6 +31,9 @@ let lastRead = 0
 // The inbox read in flight: `_next` acknowledges what the read before it gave, so two at once
 // would lose a message. One at a time, and one in flight is never abandoned.
 let reading: Promise<string[]> | undefined
+// Mail read from the inbox that never reached the model (a `next` that threw): `_next` has
+// acknowledged it or will, so it goes first in the next delivery, at a prompt or mid-turn.
+let pending: string[] = []
 
 // A tool's answer as text, read from its file when it was too long to come back whole. Core
 // sets `text`; a hook that answers gives only its `result`.
@@ -159,7 +162,7 @@ async function readNext($: any, o: Options): Promise<ReturnType<typeof nextAnswe
 // Reads the inbox until it is empty or MAX_MAIL messages came, each wrapped. A miss joins again
 // and reads once more; a second miss ends it.
 async function drainNow($: any, o: Options): Promise<string[]> {
-  const blocks: string[] = []
+  const blocks = pending.splice(0, MAX_MAIL)
   let rejoined = false
   try {
     while (blocks.length < MAX_MAIL) {
@@ -194,6 +197,17 @@ async function drain($: any, o: Options): Promise<string[]> {
   }
 }
 
+// Hands a delivery on; if what lies beneath throws, its mail is kept for the next delivery (the
+// "N more" line is not: the next read counts again).
+async function deliver<T>(blocks: string[], send: () => Promise<T>): Promise<T> {
+  try {
+    return await send()
+  } catch (err) {
+    pending.unshift(...blocks.filter(b => b.startsWith('<hotline-message')))
+    throw err
+  }
+}
+
 // Hotline is reached only through the session's own MCP connection: no URL is configured here.
 export const register: Register = (on, options) => {
   const o = readOptions(options)
@@ -217,7 +231,8 @@ export const register: Register = (on, options) => {
     await ensureJoined($, o)
     if (!member || !mailOrigin(e.origin) || (e as any).command) return next(e)
     const blocks = await drain($, o)
-    return next(blocks.length ? { ...e, text: `${e.text}\n\n${blocks.join('\n\n')}` } : e)
+    if (!blocks.length) return next(e)
+    return deliver(blocks, () => next({ ...e, text: `${e.text}\n\n${blocks.join('\n\n')}` }))
   })
   // Leaves Hotline when the chat ends (S5: subagents never raise session.end). Under `-p` the
   // event can't call MCP (S2), so the leave is tried and its failure kept to debug; the member

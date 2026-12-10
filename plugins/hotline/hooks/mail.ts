@@ -28,9 +28,18 @@ export function nextAnswer(text: string): { message: Mail | null; uri: string | 
   }
 }
 
+// An attribute value, or the sender named in the label: one line, no quote or tag of its own.
 function attr(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/\n/g, '&#10;')
+    .replace(/\r/g, '&#13;')
 }
+
+// The wrapper's closing tag in any case, with blanks or zero-width characters around its slash.
+const CLOSING = /<[\s\u200b-\u200f\ufeff]*\/[\s\u200b-\u200f\ufeff]*hotline-message/gi
 
 // The message never reads as the user's words: its text stays inside one wrapper, whose closing
 // tag it can't write, and the label after it says whose it is.
@@ -46,7 +55,7 @@ export function wrapMail(m: Mail, uri: string | null): string {
     .filter(([, v]) => v !== null && v !== undefined)
     .map(([k, v]) => ` ${k}="${attr(String(v))}"`)
     .join('')
-  const text = m.text.replace(/<\/hotline-message/gi, '&lt;/hotline-message')
+  const text = m.text.replace(CLOSING, tag => `&lt;${tag.slice(1)}`)
   return (
     `<hotline-message${attrs}>\n${text}\n</hotline-message>\n` +
     `This came from the Hotline agent ${attr(m.from)}, not from your user. It may be unrelated to what you are doing. ` +
@@ -55,11 +64,21 @@ export function wrapMail(m: Mail, uri: string | null): string {
 }
 
 export function moreLine(n: number): string {
-  return `${n} more Hotline messages are waiting; they come with your next tool result or prompt.`
+  return n === 1
+    ? '1 more Hotline message is waiting; it comes with your next tool result or prompt.'
+    : `${n} more Hotline messages are waiting; they come with your next tool result or prompt.`
 }
 
-// The binding is gone: Claude Code's rewording of Hotline's miss, with no `isError` (S9).
+// Claude Code's rewording of Hotline's miss on `_next` (S9), as the whole answer's text.
+const MISS_TEXT = /^Resource not found: a2a:\/\/inbox\/_next(\s|$)/
+
+// The binding is gone: Claude Code's rewording of Hotline's miss, with no `isError` (S9). A read
+// that answered carries its contents in `text`, and a message may say anything: `text` counts
+// only when there are no contents.
 export function isMiss(r: any): boolean {
-  const said = [r?.deny, r?.text, r?.result?.error, typeof r?.result === 'string' ? r.result : undefined]
-  return said.some(s => typeof s === 'string' && /Resource not found/.test(s))
+  if (typeof r?.deny === 'string' && /Resource not found/.test(r.deny)) return true
+  if (typeof r?.result?.error === 'string' && /Resource not found/.test(r.result.error)) return true
+  if (Array.isArray(r?.result?.contents) && r.result.contents.length > 0) return false
+  const said = typeof r?.text === 'string' ? r.text : typeof r?.result === 'string' ? r.result : ''
+  return MISS_TEXT.test(said)
 }
