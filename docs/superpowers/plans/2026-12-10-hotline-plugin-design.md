@@ -34,7 +34,9 @@ kb-agents reads its resources.
   inputs (#19's update).
 - **Any HTTP client or URL.** Every call is `$.tool.call` on the chat's own Hotline connection,
   as kb-agents does.
-- **Members for subagents.** A chat's subagents are not members, and mail is for the chat.
+- **Subagents, entirely.** Claude Code handles its subagents its own way. Hotline is for a chat's
+  main thread to talk to members. Subagents aren't members, never get mail, and no hook does anything
+  for them (Dr K).
 
 ## Anti-goals
 
@@ -75,9 +77,9 @@ kb-agents reads its resources.
 - **Shape:** a hook module like kb-agents, `plugins/hotline/` in talent-show, its own plugin (not
   part of kb-agents). One option names the Hotline server (default `hotline`, the `.mcp.json` name).
   One names the namespace (default: the launch folder's name, `cluster` here).
-- **Hiding:** `tool.offer` answers `{isOffered: false}` for `mcp__<server>__join` and `__leave`, in
-  the main conversation and every subagent. The mod still `$.tool.call`s them. (Tested on
-  2.1.332.)
+- **Hiding:** `tool.offer` answers `{isOffered: false}` for `mcp__<server>__join` and `__leave`
+  everywhere it fires, so no subagent can call them either. The mod still `$.tool.call`s them.
+  (Tested on 2.1.332.)
 - **Joining:** at every prompt (`prompt.submit`), since `join` is idempotent; that also restores a
   binding lost to a reconnect. Not at session start. The plugin waits for `join` to appear in
   `$.tool.list()` first, because the server may not be connected yet.
@@ -121,7 +123,9 @@ kb-agents reads its resources.
   ```
 
 - **`ListAgents`:** a `tool.call` hook on `ListAgents` appends a "Hotline agents" section to its
-  result, read from `a2a://agents`.
+  result, read from `a2a://agents`. **No duplicates:** Claude Code peers that joined Hotline are
+  already in `ListAgents` as sessions. A Hotline row whose name `ListAgents` already shows is left
+  out, and so is this chat's own member (Dr K).
 - **`send_message` (last):** registered with `$.tool.register`, hiding Hotline's own from the model.
   **Name clash to settle then:** a plugin named `hotline` registering `send_message` gets
   `mcp__hotline__send_message`, exactly the Hotline server's own tool under the default server
