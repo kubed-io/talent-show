@@ -3,9 +3,14 @@
 
 export const AGENTS_INDEX = 'a2a://agents/_index.json'
 
-export type AgentRow = { name: string; uri: string; description?: string }
+export type AgentRow = { name: string; uri: string; description?: string; _meta?: Record<string, unknown> }
 
 const ROW_URI = /^a2a:\/\/agents\/([^/\s]+)\/([^/\s]+)$/
+const META = 'io.kubed.hotline/'
+// Hotline keeps a member's title to this many characters.
+export const MAX_TITLE = 200
+// A line's description is cut to this many characters.
+const MAX_DESCRIPTION = 120
 
 // The index's rows that name an agent as `a2a://agents/<namespace>/<name>`; anything else is
 // dropped, and text that isn't JSON gives none.
@@ -20,17 +25,52 @@ export function agentRows(text: string): AgentRow[] {
   return rows.filter(r => typeof r?.name === 'string' && typeof r?.uri === 'string' && ROW_URI.test(r.uri))
 }
 
-// A description as one line of at most 200 characters: Hotline's text must never pass for the
-// native listing's lines.
-function oneLine(text: string): string {
+// A text as one line of at most `max` characters: Hotline's text must never pass for the native
+// listing's lines.
+function oneLine(text: string, max: number): string {
   const t = text.replace(/[\p{Cc}\s]+/gu, ' ').trim()
-  return t.length > 200 ? `${t.slice(0, 199)}…` : t
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t
 }
 
 // The address a row stands for: `<namespace>/<name>`, from its uri.
 function address(row: AgentRow): string {
   const m = ROW_URI.exec(row.uri)
   return m ? `${m[1]}/${m[2]}` : row.name
+}
+
+// The row's name without its namespace: rows outside `default` are named `<namespace>/<name>`.
+function bareName(row: AgentRow): string {
+  return ROW_URI.exec(row.uri)?.[2] ?? row.name
+}
+
+// A title as Hotline keeps it: its first MAX_TITLE characters (code points, as Python counts).
+export function hotlineTitle(title: string): string {
+  return [...title].slice(0, MAX_TITLE).join('')
+}
+
+// A string from the row's `_meta`, under Hotline's prefix.
+function meta(row: AgentRow, key: string): string | undefined {
+  const v = row._meta?.[`${META}${key}`]
+  return typeof v === 'string' ? v : undefined
+}
+
+// What a row's description adds. A member's is never shown: its title is the member's own
+// text, and the rest is boilerplate. Another agent's (an operator's) loses its exact
+// `<title or name> (<status>[, wake <state>]). ` echo, built from `_meta`; otherwise it stays.
+function described(row: AgentRow, status: string | undefined): string {
+  if (meta(row, 'kind') === 'member') return ''
+  const d = row.description ?? ''
+  const wake: any = row._meta?.[`${META}wake`]
+  const state = typeof wake?.state === 'string' ? `, wake ${wake.state}` : ''
+  const echo = status ? `${meta(row, 'title') || bareName(row)} (${status}${state}). ` : undefined
+  return oneLine(echo && d.startsWith(echo) ? d.slice(echo.length) : d, MAX_DESCRIPTION)
+}
+
+// The listing's first line names this session: `This session is <name> [<ref>] — …` (S1). The
+// name is a chat's title from 2.1.341 on, and may hold spaces, brackets and dashes: the ref is
+// the last bracket before ` —` or the line's end.
+export function ownName(listing: string): string | undefined {
+  return /^This session is (.+) \[[0-9a-f]+\](?= —|\n|$)/.exec(listing)?.[1]
 }
 
 // The session and agent names the native result shows (S3): every `rows[].name` of its sections,
@@ -42,20 +82,29 @@ export function nativeNames(result: unknown): Set<string> {
   const sections: any[] = Array.isArray(r?.sections) ? r.sections : []
   for (const s of sections) for (const row of Array.isArray(s?.rows) ? s.rows : []) if (typeof row?.name === 'string') names.add(row.name)
   const listing = typeof r === 'string' ? r : typeof r?.listing === 'string' ? r.listing : ''
-  const own = /^This session is (\S+) \[/.exec(listing)?.[1]
+  const own = ownName(listing)
   if (own) names.add(own)
-  if (!sections.length) for (const m of listing.matchAll(/^\s+(\S+) \[[0-9a-f]+\]/gm)) names.add(m[1])
+  if (!sections.length) for (const m of listing.matchAll(/^ +(.+) \[[0-9a-f]+\](?= {2}· {2}|$)/gm)) names.add(m[1])
   return names
 }
 
-// The "Hotline agents" section, or '' when no row is left. A row is left out when its name or
-// address is in `shown`, or when its address is `self` (this chat's own member).
+// The "Hotline agents" block, in the look of the native peer lines, or '' when no row is left. A
+// row is left out when its name, address or title is in `shown`, or when its address is `self`
+// (this chat's own member).
 export function agentsSection(rows: AgentRow[], shown: Set<string>, self?: string): string {
   const lines = rows
     // A bare name shown natively hides a Hotline agent of the same name, even an unrelated one:
     // ListAgents already lists that name, and listing it twice would name two agents alike.
-    .filter(r => !shown.has(r.name) && !shown.has(address(r)) && address(r) !== self)
-    .map(r => `- ${address(r)}: ${oneLine(r.description ?? '')}`.trimEnd())
+    .filter(r => !shown.has(bareName(r)) && !shown.has(address(r)) && address(r) !== self)
+    // Hotline keeps a title's first MAX_TITLE characters, so a longer native name is compared so.
+    .filter(r => {
+      const title = meta(r, 'title')
+      return !title || ![...shown].some(n => hotlineTitle(n) === title)
+    })
+    .map(r => {
+      const status = meta(r, 'status')
+      return `  ${[address(r), status && oneLine(status, 20), described(r, status)].filter(Boolean).join('  ·  ')}`
+    })
   if (!lines.length) return ''
-  return [`Hotline agents (message them with Hotline's send_message, to: <namespace>/<name>):`, ...lines].join('\n')
+  return [`Hotline agents (${lines.length}), send_message to <namespace>/<name>:`, ...lines].join('\n')
 }

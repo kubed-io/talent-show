@@ -11,7 +11,7 @@ import {
   type Member,
   type Options,
 } from './hotline.ts'
-import { AGENTS_INDEX, agentRows, agentsSection, nativeNames } from './agents.ts'
+import { AGENTS_INDEX, agentRows, agentsSection, hotlineTitle, nativeNames, ownName } from './agents.ts'
 import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, isGone, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5); an
@@ -24,6 +24,12 @@ const POLL_MS = 250
 export const MID_TURN_MS = 30_000
 // `ListAgents` waits this long for Hotline's index, then answers as it would without the plugin.
 export const AGENTS_WAIT_MS = 2_000
+// The name ListAgents gives a `-p` run, and gave every chat before 2.1.341: the launch folder's
+// name and 2 hex (S1: `cluster-30` for /projects/cluster).
+function isRunName(name: string, cwd: string): boolean {
+  const folder = cwd.split('/').filter(Boolean).pop() ?? ''
+  return new RegExp(`^${folder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-[0-9a-f]{2}$`).test(name)
+}
 
 // The chat's Hotline membership: set only while this prompt's join succeeded.
 let member: Member | undefined
@@ -76,12 +82,15 @@ export function isSubagent(e: any): boolean {
   return e?.agentId !== undefined
 }
 
-// The chat's display name: the first line of `ListAgents`' listing names this session (S1).
-async function displayName($: any): Promise<string | undefined> {
+// The chat's title: the first line of `ListAgents`' listing names this session (S1). A `-p` run's
+// `<folder>-<2 hex>`, new every run, is no title.
+async function chatTitle($: any): Promise<string | undefined> {
   try {
     const r = await ownCall($, { tool: 'ListAgents' })
     const listing = typeof r?.result?.listing === 'string' ? r.result.listing : await toolText($, r)
-    return /^This session is (\S+) \[/.exec(listing)?.[1]
+    const own = ownName(listing)
+    // Hotline refuses a title over MAX_TITLE characters: send what it would keep.
+    return own && !isRunName(own, launchCwd ?? '') ? hotlineTitle(own) : undefined
   } catch {
     return undefined
   }
@@ -138,10 +147,10 @@ async function joinOnce($: any, o: Options): Promise<ReturnType<typeof joinedMem
   const namespace = namespaceFor(o, launchCwd ?? '')
   if (!namespace) return await fail($, 'no namespace to join: set the namespace option')
   const sessionId = String(await $.session.id())
-  const name = tools.has('ListAgents') ? await displayName($) : undefined
-  let r = await joinCall($, join, joinArgs(sessionId, namespace, name))
-  // Any error with a name given (a 409 among them): once more, and take Hotline's name.
-  if (name && !joinedMember(r, sessionId)) r = await joinCall($, join, joinArgs(sessionId, namespace))
+  const title = tools.has('ListAgents') ? await chatTitle($) : undefined
+  let r = await joinCall($, join, joinArgs(sessionId, namespace, title))
+  // Any error with a title given (one Hotline or the engine refuses): once more without it.
+  if (title && !joinedMember(r, sessionId)) r = await joinCall($, join, joinArgs(sessionId, namespace))
   const joined = joinedMember(r, sessionId)
   if (!joined) return await fail($, `join failed: ${String(r?.deny ?? r?.text ?? r?.result ?? 'no answer')}`)
   await $.ui.log(`hotline: joined ${joined.member.address}`, { to: 'debug' })
@@ -268,7 +277,7 @@ export const register: Register = (on, options) => {
 
   // `ListAgents` ends with Hotline's agents, less what its own answer already shows and this
   // chat's own member. The model reads `result.listing` (S3). No join is needed. Not for the
-  // mod's own call (`displayName`, S5), a subagent's, or a denied or errored one; a failed read
+  // mod's own call (`chatTitle`, S5), a subagent's, or a denied or errored one; a failed read
   // leaves the answer as it was.
   on('tool.call', { tool: 'ListAgents' }, async ($, e, next) => {
     const r: any = await next(e)
