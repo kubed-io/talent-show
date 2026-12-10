@@ -53,7 +53,7 @@ export function nativeNames(result: unknown): Set<string> {
 export function agentsSection(rows: AgentRow[], shown: Set<string>, self?: string): string {
   const lines = rows
     // A bare name shown natively hides a Hotline agent of the same name, even an unrelated one:
-    // the controller's choice, over showing a peer twice.
+    // ListAgents already lists that name, and listing it twice would name two agents alike.
     .filter(r => !shown.has(r.name) && !shown.has(address(r)) && address(r) !== self)
     .map(r => `- ${address(r)}: ${oneLine(r.description ?? '')}`.trimEnd())
   if (!lines.length) return ''

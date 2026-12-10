@@ -13,7 +13,8 @@ import {
 import { AGENTS_INDEX, agentRows, agentsSection, nativeNames } from './agents.ts'
 import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
 
-// This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5).
+// This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5); an
+// installed plugin may carry its marketplace too (`hotline@<marketplace>`).
 const PLUGIN = 'hotline'
 // The first prompt of the process waits this long for the server, polling at POLL_MS.
 const SERVER_WAIT_MS = 5_000
@@ -36,9 +37,14 @@ let lastRead = 0
 // The inbox read in flight: `_next` acknowledges what the read before it gave, so two at once
 // would lose a message. One at a time, and one in flight is never abandoned.
 let reading: Promise<string[]> | undefined
-// Mail read from the inbox that never reached the model (a `next` that threw): `_next` has
-// acknowledged it or will, so it goes first in the next delivery, at a prompt or mid-turn.
+// Mail read from the inbox that never reached the model (a `next` that threw, or a prompt
+// dropped beneath): `_next` has acknowledged it or will, so it goes first in the next delivery,
+// at a prompt or mid-turn.
 let pending: string[] = []
+// The ids of the last SEEN_MAX messages delivered: a rejoin may give again the message the read
+// before it gave, and it is read past (so acknowledged) but not delivered twice.
+const SEEN_MAX = 100
+const seen = new Set<string>()
 
 // A tool's answer as text, read from its file when it was too long to come back whole. Core
 // sets `text`; a hook that answers gives only its `result`.
@@ -56,7 +62,8 @@ export async function ownCall($: any, input: Record<string, unknown>): Promise<a
 
 // A call the mod made itself: the engine names the plugin that made each call (S5).
 export function isOwn(_e: any, next: any): boolean {
-  return next?.origin?.plugin === PLUGIN
+  const plugin = next?.origin?.plugin
+  return typeof plugin === 'string' && (plugin === PLUGIN || plugin.startsWith(`${PLUGIN}@`))
 }
 
 // A subagent's call carries its `agentId`. Subagents never raise `prompt.submit` or
@@ -164,13 +171,22 @@ async function readNext($: any, o: Options): Promise<ReturnType<typeof nextAnswe
   }
 }
 
+// A message delivered now: false if it was delivered already.
+function firstSight(id: string): boolean {
+  if (seen.has(id)) return false
+  seen.add(id)
+  if (seen.size > SEEN_MAX) seen.delete(seen.values().next().value as string)
+  return true
+}
+
 // Reads the inbox until it is empty or MAX_MAIL messages came, each wrapped. A miss joins again
-// and reads once more; a second miss ends it.
+// and reads once more; a second miss ends it. A message given again is read past; the reads stop
+// at twice MAX_MAIL whatever comes.
 async function drainNow($: any, o: Options): Promise<string[]> {
   const blocks = pending.splice(0, MAX_MAIL)
   let rejoined = false
   try {
-    while (blocks.length < MAX_MAIL) {
+    for (let reads = 0; blocks.length < MAX_MAIL && reads < 2 * MAX_MAIL; reads++) {
       const n = await readNext($, o)
       if (n === 'miss') {
         if (rejoined) break
@@ -179,6 +195,7 @@ async function drainNow($: any, o: Options): Promise<string[]> {
         continue
       }
       if (!n?.message) break
+      if (!firstSight(n.message.id)) continue
       blocks.push(wrapMail(n.message, n.uri))
       if (blocks.length === MAX_MAIL && n.remaining > 0) blocks.push(moreLine(n.remaining))
     }
@@ -202,15 +219,19 @@ async function drain($: any, o: Options): Promise<string[]> {
   }
 }
 
-// Hands a delivery on; if what lies beneath throws, its mail is kept for the next delivery (the
-// "N more" line is not: the next read counts again).
+// Hands a delivery on; if what lies beneath throws or drops the prompt, its mail is kept for the
+// next delivery (the "N more" line is not: the next read counts again).
 async function deliver<T>(blocks: string[], send: () => Promise<T>): Promise<T> {
+  const keep = () => pending.unshift(...blocks.filter(b => b.startsWith('<hotline-message')))
+  let r: T
   try {
-    return await send()
+    r = await send()
   } catch (err) {
-    pending.unshift(...blocks.filter(b => b.startsWith('<hotline-message')))
+    keep()
     throw err
   }
+  if ((r as any)?.drop !== undefined) keep()
+  return r
 }
 
 // Hotline is reached only through the session's own MCP connection: no URL is configured here.
@@ -285,14 +306,15 @@ export const register: Register = (on, options) => {
   })
 
   // Subagents never raise prompt.submit (S5), so every prompt here is the main thread's. Mail
-  // comes after a prompt the user typed or sent (S4), never a slash command's; anything else goes
-  // on unchanged, joined or not.
+  // comes with a prompt the user typed or sent (S4), never a slash command's or one the user
+  // doesn't see as typed (`isMeta`); anything else goes on unchanged, joined or not. It is passed
+  // down as the prompt's context, each block on its own, so the user's words stay theirs.
   on('prompt.submit', async ($, e, next) => {
     await ensureJoined($, o)
-    if (!member || !mailOrigin(e.origin) || (e as any).command) return next(e)
+    if (!member || !mailOrigin(e.origin) || e.command || e.isMeta) return next(e)
     const blocks = await drain($, o)
     if (!blocks.length) return next(e)
-    return deliver(blocks, () => next({ ...e, text: `${e.text}\n\n${blocks.join('\n\n')}` }))
+    return deliver(blocks, () => next({ ...e, context: [...(e.context ?? []), ...blocks] }))
   })
   // Leaves Hotline when the chat ends (S5: subagents never raise session.end). Under `-p` the
   // event can't call MCP (S2), so the leave is tried and its failure kept to debug; the member
