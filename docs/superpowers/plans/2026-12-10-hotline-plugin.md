@@ -1249,3 +1249,39 @@ deployed yet). Eleven runs (a–k); the quotes below are from their logs, cut sh
   PROBEURI` (the transcript keeps that), the `tool.call` hook got `echo one; cat PROBEURI`, and "no
   verdict" quoted `{"command":"echo one; cat /etc/hostname",…}`. `cd /tmp && echo two; …` kept its
   `cd`. Not kb-agents' rewrite, which swaps URI spans only; the `cd` was a no-op where it dropped.
+
+## Live check (Task 10)
+
+Run 2026-12-10 against in-cluster Hotline (`http://hotline.flow:8000/mcp`, 0.3.1.dev0), Claude Code
+2.1.332, `claude -p --model haiku --strict-mcp-config --plugin-dir <copy without defaultEnabled>`.
+L4-L8 wait on Hotline #102 (join/leave not deployed); L9 is interactive. No message was sent to any
+Hotline agent.
+
+- [x] **L1 ListAgents: pass.** The answer carried one section, once:
+  `Hotline agents (message them with Hotline's send_message, to: <namespace>/<name>):` then
+  `- default/bubbles: Bubbles (online). The homelab's general assistant in n8n, ...`. Native
+  "Peer sessions (3)" came first and were not repeated. Shape of `a2a://agents/_index.json`, read by
+  a JSON-RPC probe: a top-level JSON array of rows (`name`, `uri` = `a2a://agents/default/bubbles`,
+  `description`, `mimeType`, `_meta` with `io.kubed.hotline/status` = `online`), so the code's array
+  assumption holds. No code change.
+- [x] **L2 Nothing joins: pass.** The debug log has no `join` call and no `a2a://inbox/_next` read,
+  the prompt ran as typed, and there is no `hotline:` plugin line (the only matches are Claude Code's
+  own `plugin hotline:` lines). The hooks module loaded: `events: tool.offer,tool.call,session.start,prompt.submit,session.end`.
+- [x] **L3 The guard: pass.** The model's own ReadMcpResourceTool of `a2a://inbox/_next` came back
+  with the guard's text: "Hotline mail arrives on its own: the hotline plugin reads
+  a2a://inbox/_next and hands each message over with your next prompt or tool result. Reading it
+  here would acknowledge mail you would never see."
+  - **Side door, Bash `cat a2a://inbox/_next`, kb-agents ON:** closed, two ways. (a) When Hotline's
+    listing doesn't serve an `a2a` scheme (`"listed":["skills"]`), kb-agents doesn't rewrite the
+    command at all: `cat: 'a2a://inbox/_next': No such file or directory`, nothing read. (b) After
+    the model had read `a2a://agents/_index.json` (the scheme is learned), kb-agents did try the
+    fetch, as a nested `ReadMcpResourceTool` call, and the hotline guard saw and denied it:
+    `hotline@inline, kb-agents@talent-show: tool.call nested in kb-agents#11` then
+    `hotline (user) answered tool.call without next() ... denied`. The command then ran as written
+    and failed the same way as (a). So one plugin's `tool.call` hook does see another plugin's
+    nested `$.tool.call`.
+  - **Side door, `mcp__kb-agents__read_resource`:** not exercised. The tool registers
+    (`mcp__kb-agents__read_resource visible`) but a `-p` model never gets it (ToolSearch `select
+    failed — none of 1 found`, in three runs). By the code it makes the same nested
+    `ReadMcpResourceTool` call as the Bash path, so it should hit the same guard; verify in the
+    interactive check (L9) or a background-agent run.
