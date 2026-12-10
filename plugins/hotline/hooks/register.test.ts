@@ -4,11 +4,12 @@ import { isOwn } from './register.ts'
 // The engine beneath the plugin, grown by each task. Every mock is registered before it returns.
 function engine(
   on: any,
-  { joinListed = true, serverAt = 0, sessionId = 's1', refuseName = false, refuseJoin = false, throwName = false, display = 'cluster-30' } = {},
+  { joinListed = true, serverAt = 0, sessionId = 's1', refuseName = false, refuseJoin = false, throwName = false, throwLeave = false, refuseLeave = false, display = 'cluster-30' } = {},
 ) {
   const clock = mock.clock(on)
   const logs: { text: string; to?: string }[] = []
   const joins: any[] = []
+  const leaves: any[] = []
   const reads: string[] = []
   const prompts: string[] = []
   const state = { sessionId, bound: false, refuseJoin }
@@ -36,6 +37,7 @@ function engine(
     logs.push({ text: e.text, to: e.to })
     return { value: undefined }
   })
+  on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
   on('tool.offer', () => ({ isOffered: true }))
   on('tool.list', () => ({ value: listed() }))
   on('tool.call', (_: any, e: any) => {
@@ -59,6 +61,13 @@ function engine(
         }),
       }
     }
+    if (e.tool === 'mcp__hotline__leave') {
+      const { tool, tool_use_id, ...args } = e
+      leaves.push(args)
+      if (throwLeave) throw new Error('no session is bound in this process')
+      if (refuseLeave) return mcpError('not a member')
+      return { result: JSON.stringify({ presence: 'offline' }) }
+    }
     if (e.tool === 'ReadMcpResourceTool') {
       reads.push(e.uri)
       return { result: { contents: [] } }
@@ -75,7 +84,7 @@ function engine(
     }
     return { deny: `no ${e.tool} here` }
   })
-  return { clock, state, logs, joins, reads, prompts }
+  return { clock, state, logs, joins, leaves, reads, prompts }
 }
 
 // A prompt typed at the terminal (S4).
@@ -85,6 +94,11 @@ function typed(text: string) {
 
 function start($: any) {
   return $.session.start({ cwd: '/projects/cluster', surface: 'terminal', isInteractive: true } as any)
+}
+
+// S2's event: `session.end`, reason 'other' for a finished run.
+function endSession($: any) {
+  return $.session.end({ reason: 'other', sessionId: 's1' } as any)
 }
 
 test('join and leave are hidden everywhere, and the mod is offered nothing else to hide', {}, async ($, on) => {
@@ -198,6 +212,84 @@ test('a named join that throws is tried once more without the name', {}, async (
   await $.prompt.submit(typed('hi'))
   expect(joins.map(j => j.name)).toEqual(['cluster-30', undefined])
   expect(logs.some(l => l.text === 'hotline: joined cluster/hl-1a2b')).toBe(true)
+})
+
+test('a joined chat leaves when its session ends; an unjoined one calls nothing', {}, async ($, on) => {
+  const { leaves } = engine(on)
+  await start($)
+  await endSession($)
+  expect(leaves).toEqual([])
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  await endSession($)
+  expect(leaves.length).toBe(1)
+  expect(leaves[0]).toEqual({})
+})
+
+test('the chat leaves once: the session end clears the membership', {}, async ($, on) => {
+  const { leaves } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  await endSession($)
+  await endSession($)
+  expect(leaves.length).toBe(1)
+})
+
+test('a leave that throws is debug only, and the membership is cleared', {}, async ($, on) => {
+  const { leaves, logs } = engine(on, { throwLeave: true })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  await endSession($)
+  await endSession($)
+  expect(leaves.length).toBe(1)
+  expect(logs.filter(l => l.to !== 'debug')).toEqual([])
+})
+
+test('a leave Hotline refuses is debug only, and the membership is cleared', {}, async ($, on) => {
+  const { leaves, logs } = engine(on, { refuseLeave: true })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  await endSession($)
+  await endSession($)
+  expect(leaves.length).toBe(1)
+  expect(logs.filter(l => l.to !== 'debug')).toEqual([])
+})
+
+test('a chat whose join failed has nothing to leave', {}, async ($, on) => {
+  const { leaves } = engine(on, { refuseJoin: true })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  await endSession($)
+  expect(leaves).toEqual([])
+})
+
+test('a resumed chat joins again as the same member', {}, async ($, on) => {
+  const { joins } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  await endSession($)
+  await $.session.start({ cwd: '/projects/cluster', surface: 'terminal', isInteractive: true, source: 'resume' } as any)
+  await $.prompt.submit(typed('again'))
+  expect(joins.map(j => j.member_id)).toEqual(['claude:s1', 'claude:s1'])
+})
+
+test('a chat opened and closed without a prompt never joins or leaves', {}, async ($, on) => {
+  const { joins, leaves } = engine(on)
+  await start($)
+  await endSession($)
+  expect(joins).toEqual([])
+  expect(leaves).toEqual([])
+})
+
+test('/clear starts a new member', {}, async ($, on) => {
+  const { joins, state } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  await endSession($)
+  state.sessionId = 's2'
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  expect(joins.map(j => j.member_id)).toEqual(['claude:s1', 'claude:s2'])
 })
 
 // S5: the mod's own calls carry its plugin name in next.origin; a model's carry the engine's.

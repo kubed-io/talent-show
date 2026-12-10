@@ -157,4 +157,21 @@ export const register: Register = (on, options) => {
     await ensureJoined($, o)
     return next(e)
   })
+  // Leaves Hotline when the chat ends (S5: subagents never raise session.end). Under `-p` the
+  // event can't call MCP (S2), so the leave is tried and its failure kept to debug; the member
+  // lapses offline on Hotline's side. The membership is cleared either way.
+  on('session.end', async ($, e, next) => {
+    const was = member
+    member = undefined
+    if (was) {
+      try {
+        const r = await ownCall($, { tool: toolName(o.server, 'leave') })
+        if (r?.isError || r?.deny) await $.ui.log(`hotline: leave failed: ${String(r.deny ?? r.text ?? r.result)}`, { to: 'debug' })
+        else await $.ui.log(`hotline: left ${was.address}`, { to: 'debug' })
+      } catch (err) {
+        await $.ui.log(`hotline: leave failed: ${(err as Error).message}`, { to: 'debug' })
+      }
+    }
+    return next(e)
+  })
 }
