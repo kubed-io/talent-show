@@ -23,13 +23,13 @@ or like the other harness.
 ## Why are you here?
 
 Pick the harness first, then open only the page you need. Each harness folder has a
-`README.md` with its own "find out, don't guess" table and common mistakes.
+`SKILL.md` with its own "find out, don't guess" table and common mistakes.
 
 | You are working on | Start at |
 |---|---|
-| Claude Code, anything | [claude/README.md](claude/README.md) |
-| Codex CLI, anything | [codex/README.md](codex/README.md) |
-| Antigravity (`agy`), anything | [antigravity/README.md](antigravity/README.md) |
+| Claude Code, anything | [claude/SKILL.md](claude/SKILL.md) |
+| Codex CLI, anything | [codex/SKILL.md](codex/SKILL.md) |
+| Antigravity (`agy`), anything | [antigravity/SKILL.md](antigravity/SKILL.md) |
 | A Claude Code subagent or agent file, its tools and MCP servers | [claude/references/agents.md](claude/references/agents.md) |
 | Claude Code MCP servers, `--strict-mcp-config`, skills served over MCP | [claude/references/mcp.md](claude/references/mcp.md) |
 | Claude Code hooks and mods | [claude/references/hooks.md](claude/references/hooks.md) |

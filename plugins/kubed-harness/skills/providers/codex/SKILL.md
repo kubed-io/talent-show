@@ -1,6 +1,9 @@
-# Codex
+---
+name: codex
+description: "Use when building on OpenAI Codex CLI itself: writing lifecycle hooks, configuring MCP servers (`config.toml`), working with skills or subagents, running `codex exec` headless, managing session IDs or `/rename`, or when Codex behaves differently from its docs or from Claude Code and Antigravity."
+---
 
-Read this when building on OpenAI Codex CLI itself: writing lifecycle hooks, configuring MCP servers (`config.toml`), working with skills or subagents, running `codex exec` headless, managing session IDs or `/rename`, or when Codex behaves differently from its docs or from Claude Code and Antigravity.
+# Codex
 
 Part of the [providers](../SKILL.md) skill.
 

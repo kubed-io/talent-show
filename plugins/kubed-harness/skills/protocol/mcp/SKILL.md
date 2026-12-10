@@ -1,3 +1,8 @@
+---
+name: mcp
+description: "Use when building or debugging an MCP server, client or gateway: spec versions 2026-07-28 and 2025-11-25, transports and sessions, tools, resources and prompts, client features such as elicitation and sampling, authorization, extensions, and what real clients actually send."
+---
+
 # MCP, Model Context Protocol
 
 Read this when you build or debug an MCP server, client or gateway. The spec is at

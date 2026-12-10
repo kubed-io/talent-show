@@ -1,3 +1,8 @@
+---
+name: acp
+description: "Use when an editor or other client drives a coding agent over the Agent Client Protocol: wiring an agent into Zed, JetBrains, Neovim or a custom UI, or making your own agent speak ACP (sessions, prompt turns, tool calls and permission requests)."
+---
+
 # ACP, Agent Client Protocol
 
 Read this when an editor or other client drives a coding agent: you wire an agent

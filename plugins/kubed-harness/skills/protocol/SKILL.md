@@ -23,7 +23,7 @@ gateway in front of one, or a client does something the server didn't expect. Th
 current revision is **2026-07-28**, which made MCP stateless: no `initialize`, no
 session id, every request carries its version and capabilities in `_meta`. Most
 clients in the field still speak 2025-11-25 or earlier, so a server usually has
-to serve both eras. Start at [mcp/README.md](mcp/README.md).
+to serve both eras. Start at [mcp/SKILL.md](mcp/SKILL.md).
 
 **A2A, Agent2Agent** ([a2a-protocol.org](https://a2a-protocol.org),
 [a2aproject](https://github.com/a2aproject)). One agent hands a task to another
@@ -31,7 +31,7 @@ agent it doesn't control, and that agent works on it on its own. You are here wh
 you publish an Agent Card, call a remote agent, or track a task through
 `TASK_STATE_*` states. The current release is **v1.0.1** (protocol version `1.0`),
 which renamed every method, enum and part type from 0.3. Start at
-[a2a/README.md](a2a/README.md).
+[a2a/SKILL.md](a2a/SKILL.md).
 
 **ACP, Agent Client Protocol** ([agentclientprotocol.com](https://agentclientprotocol.com)).
 An editor or other client drives a coding agent over JSON-RPC on stdio, much as an
@@ -40,7 +40,7 @@ Zed, JetBrains, Neovim or a custom client, or make your agent speak it (`gemini
 --acp`, `agy acp`, the Claude and Codex adapters). Protocol version `1` is what's
 deployed; v2 is in preview. "ACP" once also meant IBM's Agent Communication
 Protocol, which merged into A2A in 2025; an article about "ACP" for agent-to-agent
-messaging, BeeAI or IBM means that one. Start at [acp/README.md](acp/README.md).
+messaging, BeeAI or IBM means that one. Start at [acp/SKILL.md](acp/SKILL.md).
 
 ## Why are you here?
 
@@ -98,7 +98,7 @@ coordination.
 
 When a protocol or an implementation surprises you, write it where the next agent
 will look: a row in Common mistakes, a line on the matching page, or a new page in
-the protocol's `references/` folder (under 300 lines, linked from its README and
+the protocol's `references/` folder (under 300 lines, linked from its SKILL.md and
 from the table above). One or two lines each, and always how you know: **spec**
 (section and version), **docs** (the page), or **tested** (what, which version, and
 how). If sources disagree, say so on the page and name both. If you can't edit this
