@@ -1,6 +1,8 @@
 // Hotline mail: `_next` answers, the wrapping the model sees, and which prompts get mail. No `$`
 // here, so it can be tested alone.
 
+import { isEventId } from './events.ts'
+
 export type Mail = { id: string; from: string; task_id?: string | null; context_id?: string | null; text: string }
 
 // Each read gives the next message and acknowledges the one the read before it gave. The plugin
@@ -70,7 +72,10 @@ function capText(m: Mail, cap?: number): string {
   if (cap === undefined || m.text.length <= cap) return m.text
   const chars = Array.from(m.text)
   if (chars.length <= cap) return m.text
-  return `${chars.slice(0, cap).join('')}… (cut: ${chars.length - cap} more characters; read hotline-event://m/${m.id} for all of it)`
+  const rest = `${chars.length - cap} more characters`
+  // An id an event URI can't carry is not named: the line says only how much was cut.
+  const more = isEventId(m.id) ? `${rest}; read hotline-event://m/${m.id} for all of it` : rest
+  return `${chars.slice(0, cap).join('')}… (cut: ${more})`
 }
 
 // The message never reads as the user's words: its text stays inside one wrapper, whose closing

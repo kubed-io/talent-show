@@ -20,10 +20,16 @@ export const RECENT_MAX = 1000
 export const POLL_MIN_MS = 15_000
 export const POLL_MAX_MS = 240_000
 
-// A key's parts: a message id, a task id, a reply hash. No `:` or `/`, so a URI maps back whole.
-const ID = '[A-Za-z0-9_-]+'
+// A key's parts: a message id, a task id, a reply hash. No `:` or `/`, so a URI maps back whole;
+// at most 40 characters (a task id is `tsk_<32 hex>`), so a URI always fits a line.
+const ID = '[A-Za-z0-9_-]{1,40}'
 const KEY = new RegExp(`^(?:m:${ID}|r:${ID}:(?:[0-9a-f]{8}|none|failed))$`)
 const URI = new RegExp(`^${EVENT_SCHEME}://(m/${ID}|r/${ID}/(?:[0-9a-f]{8}|none|failed))$`)
+
+// A message or task id an event URI may carry.
+export function isEventId(id: string): boolean {
+  return new RegExp(`^${ID}$`).test(id)
+}
 
 // `m:1-0` is `hotline-event://m/1-0`; `r:t1:ab12cd34` is `hotline-event://r/t1/ab12cd34`.
 export function eventUri(key: string): string {
@@ -61,7 +67,9 @@ function escapeChar(c: string): string {
     case '\r':
       return '&#13;'
   }
-  return /[\u0000-\u001f\u007f]/.test(c) ? ' ' : c
+  // C0 and C1 controls and the Unicode line and paragraph separators would start a line the model
+  // sees, where a forged event line could stand.
+  return /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(c) ? ' ' : c
 }
 
 // Escaped, then cut to `max` characters with `…`, never inside an escape.
@@ -77,20 +85,28 @@ function escapedCut(s: string, max: number): string {
 }
 
 const FROM_MAX = 40
+// The preview's share of a line before the sender is cut further.
+const PREVIEW_MIN = 16
+
+const LABELS = {
+  mail: (who: string) => `Hotline mail from ${who} (not from your user)`,
+  reply: (who: string) => `Hotline reply from ${who} (not from your user)`,
+  none: (who: string) => `No Hotline reply yet from ${who} (not from your user)`,
+  failed: (who: string) => `Hotline send to ${who} failed (not from your user)`,
+}
 
 // The line a Monitor carries: the event's URI, then a preview of its first line, quoted and
-// labelled. The only third-party text that can reach the model unexpanded, so it is kept short.
+// labelled. The only third-party text that can reach the model unexpanded, so it is kept short:
+// at most `LINE_MAX`, the URI whole, the sender and the preview cut to fit, never inside an escape.
 export function previewLine(key: string, kind: 'mail' | 'reply' | 'none' | 'failed', from: string, text: string): string {
-  const who = escapedCut(from, FROM_MAX)
-  const label = {
-    mail: `Hotline mail from ${who} (not from your user)`,
-    reply: `Hotline reply from ${who} to your SendMessage (not from your user)`,
-    none: `No Hotline reply yet from ${who} to your SendMessage (not from your user)`,
-    failed: `Hotline SendMessage to ${who} failed (not from your user)`,
-  }[kind]
-  const head = `${eventUri(key)} ${label}: "`
+  const uri = eventUri(key)
+  if (eventKey(uri) !== key) throw new Error(`not an event key: ${key}`)
+  const line = (who: string, preview: string) => `${uri} ${LABELS[kind](who)}: "${preview}"`
+  const room = LINE_MAX - line('', '').length
+  const who = escapedCut(from, Math.min(FROM_MAX, Math.max(8, room - PREVIEW_MIN), room))
   const first = text.trim().split(/\r\n|\r|\n/)[0] ?? ''
-  return `${head}${escapedCut(first, LINE_MAX - head.length - 1)}"`
+  const out = line(who, escapedCut(first, room - who.length))
+  return out.length <= LINE_MAX ? out : line(escapedCut(from, Math.max(0, room)), '')
 }
 
 // The events file's name: the first 16 hex of the session id's SHA-256, so neither the file nor
