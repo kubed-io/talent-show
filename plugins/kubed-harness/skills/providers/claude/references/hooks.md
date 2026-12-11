@@ -341,3 +341,34 @@ lists the events it hooks and every `$` call it makes; read that first.
   contents in `text`, and their words may say anything. **tested** 2.1.332
 - **In auto mode Claude Code drops a leading `cd <current dir> &&`** before the Bash hook sees the
   command, so "no verdict" quotes it without. `cd /tmp && …` stays. **tested** 2.1.332
+- **A hook can start a `Monitor`, and its events wake the model.** `$.tool.call({ tool: 'Monitor',
+  description, command, timeout_ms })` from a `tool.run` handler returns `result.taskId`. The task
+  is a `local_bash` background task (`background_tasks_changed`, `task_started`), each stdout line
+  reaches the main model as a user turn `<task-notification> … <summary>Monitor event: "<description>"
+  </summary><event><line></event> …`, and it **starts a turn on an idle session** (stream-json
+  input kept open). The model is told to send a PushNotification for anything the user would act
+  on, so write the line as a sentence it can act on. It survives `/clear` (new session id, same
+  task, the next event was delivered), and `$.tool.call({ tool: 'TaskStop', task_id })` from the
+  plugin ends it. **tested** 2.1.345 (`-p`, stream-json, haiku)
+- **`$.fs` writes the plugin's data folder** (`$.process.hookEnv()`'s `CLAUDE_PLUGIN_DATA`, here
+  `/claude/plugins/data/<plugin>-inline`; there is no `$.plugin.data`). `$.fs` has no append: read,
+  then write. `tail -n 0 -F <file>` in a Monitor delivered both the plugin's writes and an outside
+  `echo >>`. **tested** 2.1.345
+- **A promise left running after `tool.run` returns keeps running:** it slept 15 s, wrote a file
+  and called `$.ui.log` with the session still open. Hold the `$` of the hook that started it.
+  **tested** 2.1.345
+- **`$.session.send` to the chat's own `{ sessionId: await $.session.id() }` is not delivered
+  under `-p`:** `{ isDelivered: false, reason: "no live session on this machine has id …" }`. It
+  doesn't throw. Not tried interactively. **tested** 2.1.345 (`-p`)
+- **A Unix socket works as the Monitor's source.** Monitor ran `python3 -u listener.py <sock>` (a
+  listener in the data folder printing one line per request body), the plugin posted with
+  `$.http.fetch('http://x/event', { method: 'POST', socketPath, body })` (status 200), and the
+  line reached the model as a Monitor event. Posting before the listener is up **rejects**
+  (`$.http.fetch(…) over <sock> failed: ENOENT`): nothing is queued, so retry or arm first. No
+  refusal. File plus `tail -F` needs no listener and loses nothing before it starts, but a socket
+  gives the plugin an acknowledgement. **tested** 2.1.345
+- **A `$.tool.register` handler's `result` must be a string.** An object came back to the model as
+  an error, "output didn't match its expected shape". **tested** 2.1.345
+- **The hooks loader reads the source.** `const run = (n) => on('tool.run', …)` (the value of
+  `on(...)` kept, or the event name computed) fails to load, with the reason in the debug log. Call
+  `on('<event>', …)` where it's literal, and dispatch on `e.tool` inside. **tested** 2.1.345

@@ -108,6 +108,24 @@ it doesn't use the MCP skills extension (`skills/list`, `skills/get`). So:
 - **Watching data.** Claude Code acts on `list_changed`. Its docs never mention
   `resources/subscribe` / `notifications/resources/updated`, so assume they're not
   used until tested.
+- **A hook can start a `Monitor` under `-p`** (the "never starts under `-p`" above is about
+  plugin `monitors/monitors.json`, not tested): see [hooks.md](hooks.md). **tested** 2.1.345
+- **No-plugin Hotline `send_message`, a reply that comes late.** The send comes back at once as
+  `state: working` with a resource link `a2a://tasks/<id>`; when the receiver replies later, nothing
+  reaches the model. Reading `a2a://tasks/<id>?wait=30` (and the bare URI) with
+  `ReadMcpResourceTool` gives `completed` and the reply, so a session can read its own send's task.
+  Without `CLAUDE_AUTO_BACKGROUND_TASKS=1` the send is a plain call. With it (stream-json) Claude
+  Code ran it as an `mcp_task` (`task_started`, `task_type: mcp_task`) that ended as soon as the
+  server answered, its notification carrying the same `still working` link, not the reply. A
+  session with no member has no inbox of its own: nothing delivers mail sent to it. **tested**
+  2.1.345 (`-p`, stream-json, haiku, `--mcp-config` with `Hotline-Agent`)
+- **Why a plugin's registered tool can't be an MCP task.** `ToolSpec` (what `$.tool.register`
+  takes) has `name`, `description`, `inputSchema`, `isDeferred`, `isReadOnly`,
+  `isConcurrencySafe`, `isDestructive`, `runsCode`, `searchHint`, `whenToUse`, `title`, and no task
+  field; the answer is the `tool.run` hook's `{ result }` (a string). `$.tool.call` is "the event
+  `tool.call`, the same call the engine makes for the model's tool calls", and its input type carries no task
+  augmentation (no `task`/`taskSupport` anywhere in the 2.1.345 `claude-code.d.ts`). The tool is
+  served over loopback HTTP (`127.0.0.1:<port>/<plugin>`). Read from the types, not a wire capture.
 
 ## Probe a server by hand
 
