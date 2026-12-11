@@ -14,7 +14,23 @@ import {
   type Options,
 } from './hotline.ts'
 import { AGENTS_INDEX, agentRows, agentsSection, hotlineTitle, nativeNames, ownName } from './agents.ts'
-import { INPUT_SCHEMA, NATIVE, WRAPPER, WRAPPER_NAME, hotlineArgs, isBareSlug, isHotlineAddress, isUnreachable, misfit, nativeArgs, wrapperDescription } from './send.ts'
+import {
+  INPUT_SCHEMA,
+  NATIVE,
+  SUBAGENT_LOCAL,
+  WRAPPER,
+  WRAPPER_NAME,
+  bundledMatches,
+  fallbackTarget,
+  hotlineArgs,
+  isHotlineAddress,
+  isUnreachable,
+  misfit,
+  nativeArgs,
+  stricter,
+  wrapperDescription,
+} from './send.ts'
+import { NATIVE_DESCRIPTION } from './native-description.ts'
 import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, isGone, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5); an
@@ -61,8 +77,8 @@ const seen = new Set<string>()
 // Whether this session's SendMessage wrapper is registered: only then are the built-in and
 // Hotline's send_message hidden.
 let wrapped = false
-// The built-in SendMessage's own description, once a `tool.describe` of it is heard.
-let nativeDescription: string | undefined
+// Whether a mismatch of the bundled SendMessage description has been logged.
+let staleLogged = false
 
 // A tool's answer as text, read from its file when it was too long to come back whole. Core
 // sets `text`; a hook that answers gives only its `result`.
@@ -287,9 +303,45 @@ async function relay($: any, input: Record<string, unknown>): Promise<any> {
 
 // A send to Hotline, as the chat's member when it is joined (a subagent's too), else as the
 // connection's Hotline-Agent header.
-async function hotlineSend($: any, args: Record<string, unknown>): Promise<any> {
+function hotlineCall(args: Record<string, unknown>): Record<string, unknown> {
   const id = member ? memberId(member.sessionId) : undefined
-  return await relay($, { tool: hotlineTool('send_message'), ...hotlineArgs(args), ...(id ? { member_id: id } : {}) })
+  return { tool: hotlineTool('send_message'), ...hotlineArgs(args), ...(id ? { member_id: id } : {}) }
+}
+
+async function hotlineSend($: any, args: Record<string, unknown>): Promise<any> {
+  return await relay($, hotlineCall(args))
+}
+
+// The session's verdict on a call the wrapper would make; a check that throws is a deny.
+async function checkCall($: any, call: Record<string, unknown>): Promise<any> {
+  const { tool, ...input } = call
+  try {
+    return await $.tool.check({ tool, input })
+  } catch (err) {
+    return { decision: 'deny', reason: `${tool}: ${(err as Error).message}` }
+  }
+}
+
+// Where the wrapper sends a call first: Hotline's send_message or the built-in; undefined when
+// it refuses the call itself (a misfit, or a subagent's local target).
+function routed(args: Record<string, unknown>, agentId: unknown): Record<string, unknown> | undefined {
+  if (misfit(args)) return undefined
+  if (isHotlineAddress(args.to)) return hotlineCall(args)
+  if (agentId !== undefined) return undefined
+  return { tool: NATIVE, ...nativeArgs(args) }
+}
+
+// The wrapper's description: the bundled built-in text while the session's SendMessage starts
+// the same, else the summary (logged once to debug).
+async function nativeText($: any): Promise<string | undefined> {
+  let listed: unknown
+  try {
+    listed = (await $.tool.list()).find((t: any) => t.name === NATIVE)?.description
+  } catch {}
+  if (bundledMatches(NATIVE_DESCRIPTION, listed)) return NATIVE_DESCRIPTION
+  if (!staleLogged) await $.ui.log('hotline: the bundled SendMessage description no longer matches the built-in; using a summary', { to: 'debug' })
+  staleLogged = true
+  return undefined
 }
 
 // Hotline is the plugin's own MCP server (`.mcp.json`); its URL is the `base_url` option.
@@ -300,19 +352,21 @@ export const register: Register = (on, options) => {
   // call them. No agentId check, so the hide holds wherever the offer is raised.
   on('tool.offer', { tool: hotlineTool('join') }, async () => ({ isOffered: false }))
   on('tool.offer', { tool: hotlineTool('leave') }, async () => ({ isOffered: false }))
-  // Once the wrapper is registered it is the one SendMessage: the built-in and Hotline's
-  // send_message are hidden everywhere, and the wrapper calls both.
-  on('tool.offer', { tool: NATIVE }, async ($, e, next) => (wrapped ? { isOffered: false } : next(e)))
-  on('tool.offer', { tool: hotlineTool('send_message') }, async ($, e, next) => (wrapped ? { isOffered: false } : next(e)))
+  // Hotline's send_message is the wrapper's alone. Once the wrapper is registered it is the main
+  // loop's one SendMessage; a subagent keeps the built-in, which sends as that subagent (a
+  // plugin's call carries no agentId).
+  on('tool.offer', { tool: hotlineTool('send_message') }, async () => ({ isOffered: false }))
+  on('tool.offer', { tool: NATIVE }, async ($, e, next) => (wrapped && e.agentId === undefined ? { isOffered: false } : next(e)))
 
-  // The wrapper reads as the built-in, once its description is heard, then Hotline's paragraph.
-  on('tool.describe', { tool: NATIVE }, async ($, e, next) => {
-    if (e.description) nativeDescription = e.description
-    return next(e)
-  })
-  on('tool.describe', { tool: WRAPPER }, async ($, e, next) => {
-    const r: any = await next(e)
-    return nativeDescription ? { ...r, description: wrapperDescription(nativeDescription) } : r
+  // The wrapper may do no more than the call it makes: its verdict is the stricter of its own
+  // and the routed call's (a plugin's `$.tool.call` runs past rules and asks). A bare name's
+  // Hotline fallback is checked when it is tried.
+  on('tool.check', { tool: WRAPPER }, async ($, e, next) => {
+    const own: any = await next(e)
+    const call = routed((e.input ?? {}) as Record<string, unknown>, e.agentId)
+    if (!call) return own
+    const verdict: any = stricter(own, await checkCall($, call))
+    return verdict.reason === undefined ? verdict : { ...verdict, reason: scrubMember(verdict.reason, member?.sessionId) }
   })
 
   // The model's SendMessage: `<namespace>/<name>` goes to Hotline, anything else to the
@@ -324,10 +378,15 @@ export const register: Register = (on, options) => {
     const wrong = misfit(args)
     if (wrong) return { result: wrong, isError: true }
     if (isHotlineAddress(args.to)) return answer($, await hotlineSend($, args), id)
+    if ((e as any).agentId !== undefined) return { result: SUBAGENT_LOCAL, isError: true }
     const native = await relay($, { tool: NATIVE, ...nativeArgs(args) })
-    if (isBareSlug(args.to) && isUnreachable(native)) {
-      const r = await hotlineSend($, { ...args, to: `default/${args.to}` })
-      if (r?.deny === undefined && !r?.isError) return answer($, r, id)
+    const fallback = fallbackTarget(args.to)
+    if (fallback && isUnreachable(native)) {
+      const call = hotlineCall({ ...args, to: fallback })
+      if ((await checkCall($, call)).decision === 'allow') {
+        const r = await relay($, call)
+        if (r?.deny === undefined && !r?.isError) return answer($, r, id)
+      }
     }
     return answer($, native, id)
   })
@@ -383,7 +442,7 @@ export const register: Register = (on, options) => {
       await $.tool.register({
         name: WRAPPER_NAME,
         title: WRAPPER_NAME,
-        description: wrapperDescription(nativeDescription),
+        description: wrapperDescription(await nativeText($)),
         inputSchema: INPUT_SCHEMA,
         isDeferred: true,
       })

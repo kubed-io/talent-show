@@ -16,9 +16,11 @@ listing is kept as it is, and a "Hotline agents" block is appended in its style:
 status and (configured agents only) description, minus those it already shows and this chat itself.
 
 Every call goes through the plugin's own MCP connection to Hotline, signed in by Claude Code.
-Hotline's `join`, `leave` and `send_message` and the built-in `SendMessage` are hidden from the
-model and from subagents. Subagents get no mail and no "Hotline agents" section, and their reads
-of the inbox are refused too; their sends go out as the chat's member. `SendMessage` answers mail.
+Hotline's `join`, `leave` and `send_message` are hidden from the model and from subagents, and
+the built-in `SendMessage` from the main loop. Subagents get no mail and no "Hotline agents"
+section, and their reads of the inbox are refused too; they keep the built-in for local agents,
+and their Hotline sends go out as the chat's member. `SendMessage` answers mail. A call is
+allowed only as far as the call it makes would be.
 
 ## Setup
 
@@ -55,5 +57,5 @@ project's `.claude/settings.json` is ignored. A run sets them with `--settings`:
 - Pressing Esc while mail is delivered after a tool call may drop that batch.
 - kb-agents' Bash resource URIs that reach the inbox are refused (checked live).
   `mcp__kb-agents__read_resource` takes the same route but is unchecked.
-- `SendMessage` reads a short summary of the built-in's description: a hidden tool is never
-  described, so its full text can't be copied in.
+- `SendMessage` carries the built-in's description as of Claude Code 2.1.341. When the session's
+  built-in reads otherwise, it carries a short summary instead.

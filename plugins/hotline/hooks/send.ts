@@ -14,8 +14,7 @@ export const HOTLINE_PARAGRAPH =
   'call\'s result. `context_id`, `task_id`, `inputs` and `wait_seconds` are for Hotline agents only: `context_id` ' +
   'continues a conversation, `task_id` with `inputs` ({id: value}) answers a task waiting on input.'
 
-// The built-in's description stands here until its own `tool.describe` is heard: a hidden tool
-// is never described (S10), so this is what a session usually shows.
+// The built-in's description stands here when the bundled copy no longer matches the session's.
 export const NATIVE_SUMMARY =
   '# SendMessage\n\n' +
   'Send a message to another agent: a teammate or subagent by name, `main` (background subagents only), or a ' +
@@ -27,6 +26,33 @@ export const NATIVE_SUMMARY =
 
 export function wrapperDescription(native?: string): string {
   return `${(native ?? '').trim() || NATIVE_SUMMARY}\n\n${HOTLINE_PARAGRAPH}`
+}
+
+// Whether the bundled description is the session's: `$.tool.list()` gives the first 300
+// characters of a description (S10), perhaps cut with an ellipsis.
+export const LISTED_CHARS = 300
+export function bundledMatches(bundled: string, listed: unknown): boolean {
+  if (typeof listed !== 'string' || !listed) return false
+  const head = listed.replace(/…$/, '')
+  return head.length > 0 && bundled.slice(0, LISTED_CHARS).startsWith(head) && head.length >= Math.min(bundled.length, LISTED_CHARS) - 1
+}
+
+// Names the built-in reserves for itself: never sent on to Hotline.
+const RESERVED = new Set(['main'])
+
+// The one Hotline send a bare name may fall back to: a slug no local agent answered to.
+export function fallbackTarget(to: unknown): string | undefined {
+  return isBareSlug(to) && !RESERVED.has(to) ? `default/${to}` : undefined
+}
+
+// A subagent's wrapper can't send as the subagent: its local sends go through its own SendMessage.
+export const SUBAGENT_LOCAL =
+  'From a subagent, send to local agents with SendMessage; this tool reaches Hotline agents (<namespace>/<name>) only.'
+
+const RANK = { allow: 0, ask: 1, deny: 2 } as const
+// The stricter of two permission verdicts; the first on a tie.
+export function stricter<T extends { decision: string }>(a: T, b: T): T {
+  return (RANK[b.decision as keyof typeof RANK] ?? 2) > (RANK[a.decision as keyof typeof RANK] ?? 2) ? b : a
 }
 
 // The built-in's fields, and Hotline's. `to` alone is required: a Hotline answer to a task may
