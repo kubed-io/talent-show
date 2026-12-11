@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "hotline": {
+      "type": "http",
+      "url": "${user_config.base_url}",
+      "headers": {
+        "Hotline-Agent": "${user_config.agent}"
+      },
+      "oauth": {
+        "clientId": "mcp",
+        "callbackPort": 33420
+      }
+    }
+  }
+}

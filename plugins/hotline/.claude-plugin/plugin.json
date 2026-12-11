@@ -2,8 +2,8 @@
   "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
   "name": "hotline",
   "displayName": "Hotline",
-  "version": "0.2.0",
-  "description": "Joins this chat to Hotline as a member and delivers its mail, through Claude Code's own MCP connection to the Hotline server.",
+  "version": "0.3.0",
+  "description": "Brings Hotline's MCP server, joins this chat to Hotline as a member, delivers its mail, and gives one SendMessage that reaches Claude Code's agents and Hotline's.",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"
@@ -17,11 +17,17 @@
   ],
   "defaultEnabled": false,
   "userConfig": {
-    "server": {
+    "base_url": {
       "type": "string",
-      "title": "Hotline server",
-      "description": "The MCP server name /mcp lists for Hotline.",
-      "default": "hotline"
+      "title": "Hotline URL",
+      "description": "Hotline's MCP endpoint.",
+      "default": "https://mcp.example.com/hotline/mcp"
+    },
+    "agent": {
+      "type": "string",
+      "title": "Agent",
+      "description": "The Hotline-Agent a send names before this chat has joined (namespace/name). Empty: anonymous.",
+      "default": ""
     },
     "namespace": {
       "type": "string",

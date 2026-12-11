@@ -1,23 +1,26 @@
 // Options, tool names and the read helpers the hooks share. No `$` here, so it can be tested alone.
 
 export type Options = {
-  // The MCP server name /mcp lists for Hotline.
-  server: string
   // The Hotline namespace this chat joins. Empty: the launch folder's name.
   namespace: string
 }
 
 export function readOptions(options: Readonly<Record<string, unknown>>): Options {
-  return {
-    server: String(options.server ?? '').trim() || 'hotline',
-    namespace: String(options.namespace ?? '').trim(),
-  }
+  return { namespace: String(options.namespace ?? '').trim() }
 }
+
+// The plugin's own Hotline server, from its `.mcp.json`, as Claude Code names a plugin's server.
+export const SERVER = 'plugin:hotline:hotline'
 
 // A server's tool as Claude Code names it: `mcp__<server>__<tool>`, the server's name with
 // anything but letters, digits, `_` and `-` written `_`.
 export function toolName(server: string, tool: string): string {
   return `mcp__${server.replace(/[^A-Za-z0-9_-]/g, '_')}__${tool}`
+}
+
+// One of the bundled server's tools.
+export function hotlineTool(tool: string): string {
+  return toolName(SERVER, tool)
 }
 
 // A tool result too long for the transcript comes back as a pointer to the file holding it.

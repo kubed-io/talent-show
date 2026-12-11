@@ -106,5 +106,5 @@ export function agentsSection(rows: AgentRow[], shown: Set<string>, self?: strin
       return `  ${[address(r), status && oneLine(status, 20), described(r, status)].filter(Boolean).join('  ·  ')}`
     })
   if (!lines.length) return ''
-  return [`Hotline agents (${lines.length}), send_message to <namespace>/<name>:`, ...lines].join('\n')
+  return [`Hotline agents (${lines.length}), SendMessage to <namespace>/<name>:`, ...lines].join('\n')
 }

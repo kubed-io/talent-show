@@ -1,5 +1,7 @@
 import type { Register } from 'claude-code'
 import {
+  SERVER,
+  hotlineTool,
   joinArgs,
   joinedMember,
   memberId,
@@ -7,11 +9,11 @@ import {
   persistedPath,
   readOptions,
   resourceText,
-  toolName,
   type Member,
   type Options,
 } from './hotline.ts'
 import { AGENTS_INDEX, agentRows, agentsSection, hotlineTitle, nativeNames, ownName } from './agents.ts'
+import { INPUT_SCHEMA, NATIVE, WRAPPER, WRAPPER_NAME, hotlineArgs, isBareSlug, isHotlineAddress, isUnreachable, misfit, nativeArgs, wrapperDescription } from './send.ts'
 import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, isGone, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5); an
@@ -55,6 +57,11 @@ let pending: string[] = []
 // before it gave, and it is read past (so acknowledged) but not delivered twice.
 const SEEN_MAX = 100
 const seen = new Set<string>()
+// Whether this session's SendMessage wrapper is registered: only then are the built-in and
+// Hotline's send_message hidden.
+let wrapped = false
+// The built-in SendMessage's own description, once a `tool.describe` of it is heard.
+let nativeDescription: string | undefined
 
 // A tool's answer as text, read from its file when it was too long to come back whole. Core
 // sets `text`; a hook that answers gives only its `result`.
@@ -106,8 +113,8 @@ async function listedTools($: any): Promise<Set<string>> {
 
 // The session's tools once the server is listed: the first prompt of the process waits for it,
 // up to SERVER_WAIT_MS; later prompts look once.
-async function serverTools($: any, o: Options): Promise<Set<string> | undefined> {
-  const prefix = toolName(o.server, '')
+async function serverTools($: any): Promise<Set<string> | undefined> {
+  const prefix = hotlineTool('')
   const listed = (names: Set<string>) => [...names].some(n => n.startsWith(prefix))
   const until = waited ? 0 : (await $.clock.now()) + SERVER_WAIT_MS
   waited = true
@@ -137,11 +144,11 @@ async function joinCall($: any, join: string, args: Record<string, unknown>): Pr
 
 // Joins the chat to Hotline. A Hotline without `join` (before #102) is expected, not a failure.
 async function joinOnce($: any, o: Options): Promise<ReturnType<typeof joinedMember>> {
-  const tools = await serverTools($, o)
-  if (!tools) return await fail($, `the ${o.server} MCP server isn't connected`)
-  const join = toolName(o.server, 'join')
+  const tools = await serverTools($)
+  if (!tools) return await fail($, "Hotline's MCP server isn't connected")
+  const join = hotlineTool('join')
   if (!tools.has(join)) {
-    await $.ui.log(`hotline: the ${o.server} MCP server has no join tool yet`, { to: 'debug' })
+    await $.ui.log("hotline: Hotline's MCP server has no join tool yet", { to: 'debug' })
     return undefined
   }
   const namespace = namespaceFor(o, launchCwd ?? '')
@@ -178,7 +185,7 @@ async function ensureJoined($: any, o: Options): Promise<Member | undefined> {
 // named: mail is never worth breaking the prompt for).
 async function readNext($: any, o: Options, at: string): Promise<ReturnType<typeof nextAnswer> | 'miss' | undefined> {
   try {
-    const r = await ownCall($, { tool: 'ReadMcpResourceTool', server: o.server, uri: at })
+    const r = await ownCall($, { tool: 'ReadMcpResourceTool', server: SERVER, uri: at })
     if (isMiss(r) || isGone(r)) return 'miss'
     if (r?.deny !== undefined || r?.isError) throw new Error(String(r.deny ?? r.text ?? r.result))
     return nextAnswer(resourceText(await toolText($, r), INBOX_NEXT))
@@ -257,14 +264,74 @@ async function deliver<T>(blocks: string[], send: () => Promise<T>): Promise<T> 
   return r
 }
 
-// Hotline is reached only through the session's own MCP connection: no URL is configured here.
+// `member_id` is a credential: whatever an answer echoes of it never reaches the model.
+function scrub(v: unknown, id: string | undefined): unknown {
+  return id && typeof v === 'string' ? v.split(id).join('this chat') : v
+}
+
+// A callee's answer as the wrapper gives it: the text unchanged, an error or a deny as given.
+function answer(r: any, id: string | undefined): any {
+  if (r?.deny !== undefined) return { deny: scrub(String(r.deny), id) }
+  if (r?.isError) return { result: scrub(r.result ?? r.text, id), isError: true }
+  const text = r?.text ?? (typeof r?.result === 'string' ? r.result : JSON.stringify(r?.result ?? ''))
+  return { result: scrub(String(text), id) }
+}
+
+// One call the wrapper makes; a call that throws answers as an error.
+async function relay($: any, input: Record<string, unknown>): Promise<any> {
+  try {
+    return await ownCall($, input)
+  } catch (err) {
+    return { result: (err as Error).message, isError: true }
+  }
+}
+
+// A send to Hotline, as the chat's member when it is joined (a subagent's too), else as the
+// connection's Hotline-Agent header.
+async function hotlineSend($: any, args: Record<string, unknown>): Promise<any> {
+  const id = member ? memberId(member.sessionId) : undefined
+  return await relay($, { tool: hotlineTool('send_message'), ...hotlineArgs(args), ...(id ? { member_id: id } : {}) })
+}
+
+// Hotline is the plugin's own MCP server (`.mcp.json`); its URL is the `base_url` option.
 export const register: Register = (on, options) => {
   const o = readOptions(options)
 
   // Joining and leaving are the mod's: the model never sees either tool, and a subagent can't
   // call them. No agentId check, so the hide holds wherever the offer is raised.
-  on('tool.offer', { tool: toolName(o.server, 'join') }, async () => ({ isOffered: false }))
-  on('tool.offer', { tool: toolName(o.server, 'leave') }, async () => ({ isOffered: false }))
+  on('tool.offer', { tool: hotlineTool('join') }, async () => ({ isOffered: false }))
+  on('tool.offer', { tool: hotlineTool('leave') }, async () => ({ isOffered: false }))
+  // Once the wrapper is registered it is the one SendMessage: the built-in and Hotline's
+  // send_message are hidden everywhere, and the wrapper calls both.
+  on('tool.offer', { tool: NATIVE }, async ($, e, next) => (wrapped ? { isOffered: false } : next(e)))
+  on('tool.offer', { tool: hotlineTool('send_message') }, async ($, e, next) => (wrapped ? { isOffered: false } : next(e)))
+
+  // The wrapper reads as the built-in, once its description is heard, then Hotline's paragraph.
+  on('tool.describe', { tool: NATIVE }, async ($, e, next) => {
+    if (e.description) nativeDescription = e.description
+    return next(e)
+  })
+  on('tool.describe', { tool: WRAPPER }, async ($, e, next) => {
+    const r: any = await next(e)
+    return nativeDescription ? { ...r, description: wrapperDescription(nativeDescription) } : r
+  })
+
+  // The model's SendMessage: `<namespace>/<name>` goes to Hotline, anything else to the
+  // built-in, and a bare name no local agent answers to is tried once as Hotline's
+  // `default/<name>`. Each callee gets its own fields only.
+  on('tool.run', { tool: WRAPPER }, async ($, e) => {
+    const args = e as unknown as Record<string, unknown>
+    const id = member ? memberId(member.sessionId) : undefined
+    const wrong = misfit(args)
+    if (wrong) return { result: wrong, isError: true }
+    if (isHotlineAddress(args.to)) return answer(await hotlineSend($, args), id)
+    const native = await relay($, { tool: NATIVE, ...nativeArgs(args) })
+    if (isBareSlug(args.to) && isUnreachable(native)) {
+      const r = await hotlineSend($, { ...args, to: `default/${args.to}` })
+      if (r?.deny === undefined && !r?.isError) return answer(r, id)
+    }
+    return answer(native, id)
+  })
 
   // The model never reads the inbox itself, at `_next` or at a one-use `nxt_<32 hex>`: a read
   // acknowledges what the read before it gave, and spends the plugin's address, so a read here
@@ -288,7 +355,7 @@ export const register: Register = (on, options) => {
       let read: any
       try {
         read = await Promise.race([
-          ownCall($, { tool: 'ReadMcpResourceTool', server: o.server, uri: AGENTS_INDEX }),
+          ownCall($, { tool: 'ReadMcpResourceTool', server: SERVER, uri: AGENTS_INDEX }),
           $.clock.sleep(AGENTS_WAIT_MS, { signal: stop.signal }).then(() => timeout, () => new Promise<never>(() => {})),
         ])
       } finally {
@@ -313,6 +380,19 @@ export const register: Register = (on, options) => {
     member = undefined
     grant = undefined
     pending = []
+    try {
+      await $.tool.register({
+        name: WRAPPER_NAME,
+        title: WRAPPER_NAME,
+        description: wrapperDescription(nativeDescription),
+        inputSchema: INPUT_SCHEMA,
+        isDeferred: true,
+      })
+      wrapped = true
+    } catch (err) {
+      wrapped = false
+      await fail($, `SendMessage not registered: ${(err as Error).message}`)
+    }
     return next(e)
   })
 
@@ -352,7 +432,7 @@ export const register: Register = (on, options) => {
     grant = undefined
     if (was) {
       try {
-        const r = await ownCall($, { tool: toolName(o.server, 'leave'), member_id: memberId(was.sessionId) })
+        const r = await ownCall($, { tool: hotlineTool('leave'), member_id: memberId(was.sessionId) })
         if (r?.isError || r?.deny) await $.ui.log(`hotline: leave failed: ${String(r.deny ?? r.text ?? r.result)}`, { to: 'debug' })
         else await $.ui.log(`hotline: left ${was.address}`, { to: 'debug' })
       } catch (err) {

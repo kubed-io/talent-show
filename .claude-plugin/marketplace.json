@@ -107,7 +107,7 @@
       "name": "hotline",
       "source": "./plugins/hotline",
       "defaultEnabled": false,
-      "description": "A mod that makes each chat a Hotline member: its mail arrives with the next prompt or tool result, labelled as another agent's, and ListAgents shows Hotline's agents. Through the session's own MCP connection.",
+      "description": "Brings Hotline's MCP server and makes each chat a Hotline member: its mail arrives with the next prompt or tool result, labelled as another agent's, ListAgents shows Hotline's agents, and one SendMessage reaches Claude Code's agents and Hotline's.",
       "category": "hooks",
       "keywords": [
         "hotline",

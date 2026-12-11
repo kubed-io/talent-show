@@ -1,6 +1,11 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { isOwn } from './register.ts'
 
+// The bundled server's tools, and the wrapper the plugin registers.
+const HL = 'mcp__plugin_hotline_hotline__'
+const SERVER = 'plugin:hotline:hotline'
+const WRAPPER = 'mcp__hotline__SendMessage'
+
 const HELLO = { id: '1-0', from: 'default/bubbles', task_id: 't1', context_id: 'c1', text: 'Bubbles says hello.' }
 
 // A one-use read address (#102, MCP-36), with or without a gateway prefix.
@@ -31,6 +36,8 @@ function engine(
     gateway = '',
     joinNoNext = false,
     answerNoNext = false,
+    registerFails = false,
+    denySend = false,
   } = {},
 ) {
   const clock = mock.clock(on)
@@ -46,6 +53,14 @@ function engine(
   const texts: string[] = []
   const contexts: string[][] = []
   const inbox: any[] = []
+  // What the wrapper sent on: Hotline's send_message and the built-in SendMessage, each call's
+  // args; `registered`, every spec `$.tool.register` was given.
+  const hotlineSends: any[] = []
+  const nativeSends: any[] = []
+  const registered: any[] = []
+  // The agents the built-in SendMessage reaches, and Hotline's: a send to any other fails.
+  const nativeAgents = ['researcher', 'main', 'cluster-fc']
+  const hotlineAgents = ['default/bubbles', 'cluster/livecheck']
   const bubbles = {
     name: 'bubbles',
     uri: 'a2a://agents/default/bubbles',
@@ -65,11 +80,12 @@ function engine(
     { name: 'Bash' },
     { name: 'ListAgents' },
     { name: 'ListMcpResourcesTool' },
+    { name: 'SendMessage' },
     { name: 'ReadMcpResourceTool' },
     ...(clock.now() >= serverAt
       ? [
-          { name: 'mcp__hotline__send_message' },
-          ...(joinListed ? [{ name: 'mcp__hotline__join' }, { name: 'mcp__hotline__leave' }] : []),
+          { name: 'mcp__plugin_hotline_hotline__send_message' },
+          ...(joinListed ? [{ name: 'mcp__plugin_hotline_hotline__join' }, { name: 'mcp__plugin_hotline_hotline__leave' }] : []),
         ]
       : []),
   ]
@@ -90,6 +106,13 @@ function engine(
   })
   on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
   on('tool.offer', () => ({ isOffered: true }))
+  on('tool.describe', (_: any, e: any) => ({ description: e.description, isDeferred: e.isDeferred }))
+  // A user-level MCP server named `hotline` makes the plugin's register refuse (S10).
+  on('tool.register', (_: any, e: any) => {
+    registered.push(e)
+    if (registerFails) return { deny: 'hotline: $.tool.register: the session already has an MCP server named "hotline" in its MCP config; registering would replace it' }
+    return { value: { tool: `mcp__hotline__${e.name}` } }
+  })
   on('tool.list', () => ({ value: listed() }))
   // A resource read as S8/S9 recorded it: core sets `text` from what the server answered.
   const resource = (result: any, text = JSON.stringify(result)) => ({ result, text })
@@ -126,7 +149,7 @@ function engine(
   on('tool.call', async (_: any, e: any) => {
     // Claude Code throws for a tool the session doesn't list; a mock that throws is skipped.
     if (!listed().some(t => t.name === e.tool)) return { deny: `$.tool.call: no tool named "${e.tool}" in this session` }
-    if (e.tool === 'mcp__hotline__join') {
+    if (e.tool === 'mcp__plugin_hotline_hotline__join') {
       const { tool, tool_use_id, ...args } = e
       joins.push(args)
       if (state.refuseJoin) return { deny: 'join refused' }
@@ -152,7 +175,7 @@ function engine(
         }),
       }
     }
-    if (e.tool === 'mcp__hotline__leave') {
+    if (e.tool === 'mcp__plugin_hotline_hotline__leave') {
       const { tool, tool_use_id, ...args } = e
       leaves.push(args)
       state.bound = false
@@ -162,6 +185,7 @@ function engine(
       return { result: JSON.stringify({ presence: 'offline', next: null }) }
     }
     if (e.tool === 'ReadMcpResourceTool') {
+      if (e.server !== SERVER) return { deny: `no MCP server named ${e.server}` }
       reads.push(e.uri)
       if (e.uri === 'a2a://inbox/_next' || GRANT.test(e.uri)) {
         state.inFlight++
@@ -183,6 +207,23 @@ function engine(
       }
       return { result: { contents: [] } }
     }
+    if (e.tool === `${HL}send_message`) {
+      const { tool, tool_use_id, ...args } = e
+      hotlineSends.push(args)
+      if (denySend) return { deny: 'blocked by policy' }
+      if (!hotlineAgents.includes(args.to)) return mcpError(`no agent ${args.to}`)
+      const text = `Reply from ${args.to} to ${args.member_id ?? 'the header'}.`
+      return { result: text, text }
+    }
+    if (e.tool === 'SendMessage') {
+      const { tool, tool_use_id, ...args } = e
+      nativeSends.push(args)
+      // S10's answers: the built-in's record, and `text` its JSON without `display`.
+      const record = nativeAgents.includes(args.to)
+        ? { success: true, message: `Message sent to ${args.to}.` }
+        : { success: false, message: `No agent named '${args.to}' is reachable.\nUse ListAgents to see everyone you can message.` }
+      return { result: { ...record, display: 'shown' }, text: JSON.stringify(record) }
+    }
     if (e.tool === 'Bash') return state.denyTools ? { deny: 'denied' } : state.errorTools ? { result: 'Error: boom', isError: true } : { result: 'ok' }
     if (e.tool === 'ListAgents') {
       // S3's native shape: the listing, the sessions as section rows, and no `text` of its own.
@@ -200,7 +241,7 @@ function engine(
     }
     return { deny: `no ${e.tool} here` }
   })
-  return { clock, state, logs, joins, leaves, issued, reads, prompts, texts, contexts, inbox, mcpError }
+  return { clock, state, logs, joins, leaves, issued, reads, prompts, texts, contexts, inbox, mcpError, hotlineSends, nativeSends, registered }
 }
 
 // A prompt typed at the terminal (S4).
@@ -279,20 +320,15 @@ function endSession($: any) {
   return $.session.end({ reason: 'other', sessionId: 's1' } as any)
 }
 
-test('join and leave are hidden everywhere, and the mod is offered nothing else to hide', {}, async ($, on) => {
+test("Hotline's join, leave and send_message and the built-in SendMessage are hidden everywhere; the wrapper is not", {}, async ($, on) => {
   engine(on)
-  const offer = (tool: string, agentId?: string) =>
-    $.tool.offer({ tool, provider: { server: 'hotline' }, for: 'list', agentId } as any)
-  expect(await offer('mcp__hotline__join')).toEqual({ isOffered: false })
-  expect(await offer('mcp__hotline__leave')).toEqual({ isOffered: false })
-  expect(await offer('mcp__hotline__join', 'a1')).toEqual({ isOffered: false })
-  expect(await offer('mcp__hotline__send_message')).toEqual({ isOffered: true })
-})
-
-test('the server option names the tools that are hidden', { options: { server: 'hot.line' } }, async ($, on) => {
-  engine(on)
-  const offer = (tool: string) => $.tool.offer({ tool, provider: {}, for: 'list' } as any)
-  expect(await offer('mcp__hot_line__join')).toEqual({ isOffered: false })
+  await start($)
+  const offer = (tool: string, agentId?: string) => $.tool.offer({ tool, provider: {}, for: 'list', agentId } as any)
+  for (const tool of [`${HL}join`, `${HL}leave`, `${HL}send_message`, 'SendMessage']) {
+    expect(await offer(tool)).toEqual({ isOffered: false })
+    expect(await offer(tool, 'a1')).toEqual({ isOffered: false })
+  }
+  expect(await offer(WRAPPER)).toEqual({ isOffered: true })
   expect(await offer('mcp__hotline__join')).toEqual({ isOffered: true })
 })
 
@@ -706,7 +742,7 @@ test("the model's read of the inbox is refused, and the mail stays for the plugi
   inbox.push(HELLO)
   await start($)
   for (const uri of ['a2a://inbox/_next', 'hotline+a2a://inbox/_next', 'a2a://inbox/_next?wait=5']) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
     expect(r.deny).toContain('Hotline mail arrives on its own')
   }
   expect(reads).toEqual([])
@@ -725,7 +761,7 @@ test('other resources, and a single message by id, read as usual', {}, async ($,
   engine(on)
   await start($)
   for (const uri of ['a2a://agents/_index.json', 'a2a://inbox/1-0']) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
     expect(r.deny).toBe(undefined)
   }
 })
@@ -734,7 +770,7 @@ test("a subagent's read of the inbox is refused too", {}, async ($, on) => {
   const { inbox } = engine(on)
   inbox.push(HELLO)
   await start($)
-  const r: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'hotline', uri: 'a2a://inbox/_next' }))
+  const r: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri: 'a2a://inbox/_next' }))
   expect(r.deny).toContain('Hotline mail arrives on its own')
   expect(inbox.length).toBe(1)
 })
@@ -759,7 +795,7 @@ test('case, slash, encoding and whitespace variants of the inbox are refused too
     'a2a://inbox/_next%0A',
   ]
   for (const uri of variants) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
     expect(r.deny).toContain('Hotline mail arrives on its own')
   }
   expect(reads).toEqual([])
@@ -770,7 +806,7 @@ test('a2a://inbox/_next2 and a message by id still read', {}, async ($, on) => {
   const { reads } = engine(on)
   await start($)
   for (const uri of ['a2a://inbox/_next2', 'a2a://inbox/1-0']) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
     expect(r.deny).toBe(undefined)
   }
   expect(reads).toEqual(['a2a://inbox/_next2', 'a2a://inbox/1-0'])
@@ -784,7 +820,7 @@ test("the mod's drain reads reach the engine while a model call with the same UR
   const own = reads.length
   expect(grantReads(reads).length).toBe(2)
   for (const uri of ['a2a://inbox/_next', issued.at(-1)!, reads[0]]) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
     expect(r.deny).toContain('Hotline mail arrives on its own')
   }
   expect(reads.length).toBe(own)
@@ -850,7 +886,7 @@ test("the model's refused inbox read gets no mail on its refusal", {}, async ($,
   inbox.push(HELLO)
   await clock.advance(31_000)
   const before = reads.length
-  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri: 'a2a://inbox/_next' } as any)
+  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri: 'a2a://inbox/_next' } as any)
   expect(r.deny).toContain('Hotline mail arrives on its own')
   expect(r.context).toBe(undefined)
   expect(reads.length).toBe(before)
@@ -970,7 +1006,7 @@ test('ListAgents keeps its native listing byte for byte and appends the Hotline 
   expect(r.result.listing).toBe(
     native +
       '\n\n' +
-      'Hotline agents (7), send_message to <namespace>/<name>:\n' +
+      'Hotline agents (7), SendMessage to <namespace>/<name>:\n' +
       "  default/bubbles  ·  online  ·  The homelab's general assistant in n8n, with its tools and workflows.\n" +
       '  cluster/livecheck  ·  offline\n' +
       '  cluster/untitled  ·  online\n' +
@@ -1351,9 +1387,9 @@ test("the model's and a subagent's reads of a one-use address are refused, in ev
     'A2A://INBOX/_NEXT/X',
   ]
   for (const uri of forms) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
     expect(r.deny).toContain('Hotline mail arrives on its own')
-    const s: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'hotline', uri }))
+    const s: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri }))
     expect(s.deny).toContain('Hotline mail arrives on its own')
   }
   expect(reads).toEqual([])
@@ -1373,9 +1409,9 @@ test('addresses that are not grants still read, for the model and a subagent', {
     'a2a://agents/_index.json',
   ]
   for (const uri of uris) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
     expect(r.deny).toBe(undefined)
-    const s: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'hotline', uri }))
+    const s: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri }))
     expect(s.deny).toBe(undefined)
   }
   expect(reads).toEqual(uris.flatMap(u => [u, u]))
@@ -1399,7 +1435,169 @@ test('a miss worded only in the answer text, on an nxt_ address, rejoins once an
 test('a2a://inbox/_next2/x still reads', {}, async ($, on) => {
   const { reads } = engine(on)
   await start($)
-  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'hotline', uri: 'a2a://inbox/_next2/x' } as any)
+  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri: 'a2a://inbox/_next2/x' } as any)
   expect(r.deny).toBe(undefined)
   expect(reads).toEqual(['a2a://inbox/_next2/x'])
+})
+
+// The model's call of the wrapper, served at `tool.run` once allowed (S10).
+function send($: any, args: Record<string, unknown>) {
+  return $.tool.run({ tool: WRAPPER, tool_use_id: 'tu1', ...args } as any)
+}
+
+// The built-in SendMessage's own description, as its `tool.describe` gives it (S10, abridged).
+const NATIVE_DESCRIPTION = '# SendMessage\n\nSend a message to another agent.\n\nUse `ListAgents` to discover targets.'
+
+const HOTLINE_PARAGRAPH =
+  '## Hotline\n\n' +
+  'A Hotline agent is `<namespace>/<name>`, as ListAgents\' "Hotline agents" block lists it; its reply is this ' +
+  'call\'s result. `context_id`, `task_id`, `inputs` and `wait_seconds` are for Hotline agents only: `context_id` ' +
+  'continues a conversation, `task_id` with `inputs` ({id: value}) answers a task waiting on input.'
+
+test('session start registers one deferred SendMessage with both tools\' fields and never member_id', {}, async ($, on) => {
+  const { registered } = engine(on)
+  await start($)
+  expect(registered.length).toBe(1)
+  const spec = registered[0]
+  expect(spec.name).toBe('SendMessage')
+  expect(spec.isDeferred).toBe(true)
+  expect(spec.description.endsWith(`\n\n${HOTLINE_PARAGRAPH}`)).toBe(true)
+  expect(spec.description.startsWith('# SendMessage\n\n')).toBe(true)
+  expect(Object.keys(spec.inputSchema.properties).sort()).toEqual(
+    ['context_id', 'inputs', 'message', 'notify_when_idle', 'summary', 'task_id', 'to', 'wait_seconds'],
+  )
+  expect(spec.inputSchema.required).toEqual(['to'])
+  expect(JSON.stringify(spec)).not.toContain('member_id')
+})
+
+test("the wrapper's description is the built-in's own, once described, then the Hotline paragraph", {}, async ($, on) => {
+  const { registered } = engine(on)
+  await start($)
+  await $.tool.describe({ tool: 'SendMessage', description: NATIVE_DESCRIPTION, provider: {}, isDeferred: false } as any)
+  const r: any = await $.tool.describe({ tool: WRAPPER, description: registered[0].description, provider: {}, isDeferred: true } as any)
+  expect(r.description).toBe(`${NATIVE_DESCRIPTION}\n\n${HOTLINE_PARAGRAPH}`)
+})
+
+test('a register refused (a server named hotline in MCP config) is shown once and the chat goes on', {}, async ($, on) => {
+  const { logs, joins } = engine(on, { registerFails: true })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  expect(logs.filter(l => l.to !== 'debug').map(l => l.text)).toEqual([
+    expect.stringContaining('hotline: SendMessage not registered'),
+  ])
+  expect(joins.length).toBe(1)
+  // With no wrapper, the built-in and Hotline's send_message stay the model's.
+  for (const tool of ['SendMessage', `${HL}send_message`]) expect(await $.tool.offer({ tool, provider: {}, for: 'list' } as any)).toEqual({ isOffered: true })
+})
+
+test('a namespace/name goes to Hotline with the chat\'s member_id and Hotline\'s fields only', {}, async ($, on) => {
+  const { hotlineSends, nativeSends } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  const r: any = await send($, {
+    to: 'default/bubbles', message: 'hello', summary: 'greet', context_id: 'c1', task_id: 't1', inputs: { a: true }, wait_seconds: 5,
+  })
+  expect(hotlineSends).toEqual([
+    { to: 'default/bubbles', message: 'hello', context_id: 'c1', task_id: 't1', inputs: { a: true }, wait_seconds: 5, member_id: 'claude:s1' },
+  ])
+  expect(nativeSends).toEqual([])
+  expect(r.isError).toBeUndefined()
+  expect(r.result).toBe('Reply from default/bubbles to this chat.')
+})
+
+test('before a join a Hotline send goes without member_id, as the header', {}, async ($, on) => {
+  const { hotlineSends } = engine(on)
+  await start($)
+  const r: any = await send($, { to: 'default/bubbles', message: 'hello' })
+  expect(hotlineSends).toEqual([{ to: 'default/bubbles', message: 'hello' }])
+  expect(r.result).toBe('Reply from default/bubbles to the header.')
+})
+
+test("a subagent's Hotline send carries the chat's member_id", {}, async ($, on) => {
+  const { hotlineSends } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  await send($, { to: 'cluster/livecheck', message: 'x', agentId: 'a1' })
+  expect(hotlineSends.map(s => s.member_id)).toEqual(['claude:s1'])
+})
+
+test("any other target goes to the built-in SendMessage with its fields only, its answer unchanged", {}, async ($, on) => {
+  const { hotlineSends, nativeSends } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  const r: any = await send($, { to: 'researcher', message: 'start', summary: 'assign', notify_when_idle: true })
+  expect(nativeSends).toEqual([{ to: 'researcher', message: 'start', summary: 'assign', notify_when_idle: true }])
+  expect(hotlineSends).toEqual([])
+  expect(r.result).toBe(JSON.stringify({ success: true, message: 'Message sent to researcher.' }))
+  for (const to of ['worker [3fa9c1]', 'Default/Bubbles', 'a/b/c']) await send($, { to, message: 'x' })
+  expect(nativeSends.map(s => s.to)).toEqual(['researcher', 'worker [3fa9c1]', 'Default/Bubbles', 'a/b/c'])
+  expect(hotlineSends).toEqual([])
+})
+
+test('a bare name no local agent answers to is tried once as Hotline default/<name>', {}, async ($, on) => {
+  const { hotlineSends, nativeSends } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  const r: any = await send($, { to: 'bubbles', message: 'hello', summary: 's' })
+  expect(nativeSends).toEqual([{ to: 'bubbles', message: 'hello', summary: 's' }])
+  expect(hotlineSends).toEqual([{ to: 'default/bubbles', message: 'hello', member_id: 'claude:s1' }])
+  expect(r.result).toBe('Reply from default/bubbles to this chat.')
+})
+
+test('a bare name neither reaches keeps the built-in answer', {}, async ($, on) => {
+  const { hotlineSends } = engine(on)
+  await start($)
+  const r: any = await send($, { to: 'nobody', message: 'hello' })
+  expect(hotlineSends.map(s => s.to)).toEqual(['default/nobody'])
+  expect(r.result).toBe(JSON.stringify({ success: false, message: "No agent named 'nobody' is reachable.\nUse ListAgents to see everyone you can message." }))
+})
+
+test('a name that is not a bare slug never falls back to Hotline', {}, async ($, on) => {
+  const { hotlineSends } = engine(on)
+  await start($)
+  await send($, { to: 'No Body', message: 'hello' })
+  await send($, { to: 'nobody [3fa9c1]', message: 'hello' })
+  expect(hotlineSends).toEqual([])
+})
+
+test("Hotline-only fields with a local target are refused and nothing is sent", {}, async ($, on) => {
+  const { hotlineSends, nativeSends } = engine(on)
+  await start($)
+  for (const extra of [{ context_id: 'c1' }, { task_id: 't1' }, { inputs: { a: 'b' } }, { wait_seconds: 1 }]) {
+    const r: any = await send($, { to: 'researcher', message: 'x', ...extra })
+    expect(r.isError).toBe(true)
+    expect(String(r.result)).toContain('only for a Hotline agent')
+  }
+  expect(nativeSends).toEqual([])
+  expect(hotlineSends).toEqual([])
+})
+
+test('notify_when_idle with a Hotline target is refused', {}, async ($, on) => {
+  const { hotlineSends } = engine(on)
+  await start($)
+  const r: any = await send($, { to: 'default/bubbles', message: 'x', notify_when_idle: true })
+  expect(r.isError).toBe(true)
+  expect(hotlineSends).toEqual([])
+})
+
+test("Hotline's error comes back as Hotline gave it", {}, async ($, on) => {
+  engine(on)
+  await start($)
+  const r: any = await send($, { to: 'cluster/gone', message: 'x' })
+  expect(r).toEqual({ result: 'Error: no agent cluster/gone', isError: true })
+})
+
+test('a deny of the inner call comes back as a deny', {}, async ($, on) => {
+  engine(on, { denySend: true })
+  await start($)
+  const r: any = await send($, { to: 'default/bubbles', message: 'x' })
+  expect(r).toEqual({ deny: 'blocked by policy' })
+})
+
+test("the chat's member_id never reaches the model, even when Hotline echoes it", {}, async ($, on) => {
+  engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  const r: any = await send($, { to: 'default/bubbles', message: 'x' })
+  expect(JSON.stringify(r)).not.toContain('claude:s1')
 })
