@@ -61,7 +61,7 @@ the first prompt):
 
 | Call | Result |
 |---|---|
-| `$.tool.register` | A tool named `mcp__<plugin>__<name>`, answered in a `tool.call` handler |
+| `$.tool.register` | A tool the model sees as `mcp__<plugin>__<name>`, answered in an `on('tool.run', {tool: 'mcp__<plugin>__<name>'}, …)` handler; the model's arguments arrive flat. Without one the call fails `no hook answered this call: add on("tool.run", …)`. **tested** 2.1.341 |
 | `$.command.register` | A `/command` that runs code with no Claude turn |
 | `$.agent.register({ name, description, prompt, tools, model, mcpServers })` | An agent `<plugin>:<name>`, and **its inline `mcpServers` connect**, which a plugin's `agents/*.md` can't do. **tested** 2.1.316, `-p --plugin-dir` |
 | `$.http.fetch(url)` | Works from the pod to cluster services. Returns `{ status, ok, headers, text }`: no `.json()`. **tested** 2.1.316 |
@@ -76,7 +76,7 @@ only for an interactive `--plugin-dir` session, not `-p`.
 **Shipping a mod.** It is plain `.js` or `.ts` (ES module) files inside the
 plugin, loaded as they are: no `package.json`, no build, no npm. A hooks module
 imports only its own files by relative path, plus `claude-code`. `claude plugin
-validate` refuses `'yaml'` and even `'node:fs'`; use `$.fs`, `$.http` and
+validate` refuses `'yaml'` and even `'node:fs'` (and `node:fs` at load, 2.1.341); use `$.fs`, `$.http` and
 `$.process` instead, and vendor a library as a relative file. **tested** 2.1.316.
 npm packages work only by relative path, and only if every file they reach is an
 ES module that imports nothing but relative files. **tested** 2.1.316:
@@ -280,6 +280,27 @@ lists the events it hooks and every `$` call it makes; read that first.
 - **A mod's registered tools get fixed server instructions:** "Tools registered by the <plugin> plugin
   through $.tool.register." A plugin can't change them, and a tool hidden from the main session with
   `tool.offer` hides them too. (2.1.332 binary)
+- **`$.tool.register` limits.** Registering is refused when the session's MCP config already has a
+  server named like the plugin (`the session already has an MCP server named "<plugin>" …
+  registering would replace it`). A description reaches the model up to 4096 characters; registered
+  `isDeferred: true`, 4096 until `ToolSearch` loads it, then 16384. **tested** 2.1.341
+- **`tool.offer` → `{ isOffered: false }` hides built-ins** (e.g. `SendMessage`) **and MCP tools.** A
+  hidden tool is never rendered, so `tool.describe` never fires for it. `$.tool.list()` returns
+  `name`, a `description` cut to 300 characters and `mcp`; no input schema. **tested** 2.1.341
+- **`$.tool.call` reaches hidden (not offered) tools**, opens no dialog, turns asks into allows and
+  ignores deny rules. A wrapper tool needs an `on('tool.check', {tool: <wrapper>})` hook returning
+  the stricter of `next(e)` and `$.tool.check(<the routed inner call>)`. Arguments not in a tool's
+  schema pass through to the MCP server. Neither `$.tool.call` nor `$.mcp.call(server, tool, args)`
+  reaches an MCP tool the server didn't list (`$.mcp.call: no connected MCP tool "<tool>" on a
+  server named "<server>"`). **tested** 2.1.341
+- **A `tool.call` hook that changes a call's arguments before `next` triggers a second permission
+  review.** (Seen live.)
+- **A `tool.call` hook also sees other plugins' `$.tool.call`s.** `next.origin.plugin` is `'engine'`
+  only for the model's own call; another plugin's shows its name, and nested origins read like
+  `kb-agents#11 > hotline#9`. A hook that adds context for the model must check that, or it acts on
+  results the model never sees. **tested** 2.1.341
+- **A mod's `$.tool.call` of an MCP tool isn't a Claude Code background MCP task:** no notification
+  when a long call's server task completes. **tested** 2.1.341
 - **A mod's own call is marked `next.origin.plugin`** (`'<plugin>'`, tier `user`; a model's is
   `'engine'`). It reaches the mod's other `tool.call` hooks, not the one that made it. An extra key
   on `$.tool.call` is sent on: an MCP server rejected it, so no marker keys. **tested** 2.1.332
@@ -304,8 +325,12 @@ lists the events it hooks and every `$` call it makes; read that first.
 - **A session's display name: `ListAgents`' `result.listing` first line**, `This session is <name>
   [<ref>] — …` (under `-p`, the launch folder plus two hex digits). `$.session.info()` has no
   name, `$.session.identity()` is refused for a mod managed settings don't name, and
-  `classic.UserPromptSubmit` is skipped by sec-default. Interactive chat: untested. **tested**
-  2.1.332 (`-p`)
+  `classic.UserPromptSubmit` is skipped by sec-default. **tested** 2.1.332 (`-p`). On 2.1.341 an
+  interactive chat is named by its title, in that line and in peer rows (2.1.340 and earlier:
+  `<launch folder>-<2 hex>`); a `-p` run still gets `<folder>-<2 hex>`. The `[ref]` survives a
+  rename but changes per process (a reload); the title survives a reload. Headless `/list-agents`
+  prints its own format (`This session: … / Other Claude sessions (N)`) and raises no `tool.call`
+  hook. **tested** 2.1.332 and 2.1.341
 - **Under `-p`, `session.end` can't call MCP:** `$.tool.call` and `$.mcp.call` throw "no session is
   bound in this process". The event does fire (`{ reason, sessionId, resume }`, `next.budget` about
   1.5 s), `reason: "other"`, even if the run failed early. Catch and carry on. **tested** 2.1.332

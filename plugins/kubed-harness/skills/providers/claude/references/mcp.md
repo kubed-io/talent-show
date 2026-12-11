@@ -49,6 +49,10 @@ and whatever comes last is cut first. A subagent may not see them at all
 | Resources | Read through the built-ins `ListMcpResourcesTool`, `ReadMcpResourceTool`, `ReadMcpResourceDirTool` (deferred). Directory listing needs server support; FastMCP has none |
 | Prompts | Slash commands `/mcp__<server>__<prompt>` ([prompts.md](prompts.md)) |
 
+A plugin's `.mcp.json` servers are `plugin:<plugin>:<key>`, their tools
+`mcp__plugin_<plugin>_<key>__<tool>`, and an allow rule is `mcp__plugin_<plugin>_<key>__*`
+([plugins.md](plugins.md)). **tested** 2.1.341
+
 A binary resource isn't inlined: `ReadMcpResourceTool` answers `{ contents: [{ uri, mimeType,
 blobSavedTo: "<session>/tool-results/mcp-resource-….bin", text: "[Resource from <server> at <uri>]
 Binary content (<mime>, <size>) saved to <path>" }] }`. kb serves extensionless scripts as
