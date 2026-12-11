@@ -3,8 +3,8 @@ import { isOwn } from './register.ts'
 import { NATIVE_DESCRIPTION } from './native-description.ts'
 
 // The bundled server's tools, and the wrapper the plugin registers.
-const HL = 'mcp__plugin_hotline_hotline__'
-const SERVER = 'plugin:hotline:hotline'
+const HL = 'mcp__plugin_hotline_a2a__'
+const SERVER = 'plugin:hotline:a2a'
 const WRAPPER = 'mcp__hotline__SendMessage'
 
 const HELLO = { id: '1-0', from: 'default/bubbles', task_id: 't1', context_id: 'c1', text: 'Bubbles says hello.' }
@@ -88,8 +88,8 @@ function engine(
     { name: 'ReadMcpResourceTool' },
     ...(clock.now() >= serverAt
       ? [
-          { name: 'mcp__plugin_hotline_hotline__send_message' },
-          ...(joinListed ? [{ name: 'mcp__plugin_hotline_hotline__join' }, { name: 'mcp__plugin_hotline_hotline__leave' }] : []),
+          { name: 'mcp__plugin_hotline_a2a__send_message' },
+          ...(joinListed ? [{ name: 'mcp__plugin_hotline_a2a__join' }, { name: 'mcp__plugin_hotline_a2a__leave' }] : []),
         ]
       : []),
   ]
@@ -163,7 +163,7 @@ function engine(
   on('tool.call', async (_: any, e: any) => {
     // Claude Code throws for a tool the session doesn't list; a mock that throws is skipped.
     if (!listed().some(t => t.name === e.tool)) return { deny: `$.tool.call: no tool named "${e.tool}" in this session` }
-    if (e.tool === 'mcp__plugin_hotline_hotline__join') {
+    if (e.tool === 'mcp__plugin_hotline_a2a__join') {
       const { tool, tool_use_id, ...args } = e
       joins.push(args)
       if (state.refuseJoin) return { deny: `join refused for ${args.member_id}` }
@@ -189,7 +189,7 @@ function engine(
         }),
       }
     }
-    if (e.tool === 'mcp__plugin_hotline_hotline__leave') {
+    if (e.tool === 'mcp__plugin_hotline_a2a__leave') {
       const { tool, tool_use_id, ...args } = e
       leaves.push(args)
       state.bound = false
@@ -761,7 +761,7 @@ test("the model's read of the inbox is refused, and the mail stays for the plugi
   inbox.push(HELLO)
   await start($)
   for (const uri of ['a2a://inbox/_next', 'hotline+a2a://inbox/_next', 'a2a://inbox/_next?wait=5']) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri } as any)
     expect(r.deny).toContain('Hotline mail arrives on its own')
   }
   expect(reads).toEqual([])
@@ -780,7 +780,7 @@ test('other resources, and a single message by id, read as usual', {}, async ($,
   engine(on)
   await start($)
   for (const uri of ['a2a://agents/_index.json', 'a2a://inbox/1-0']) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri } as any)
     expect(r.deny).toBe(undefined)
   }
 })
@@ -789,7 +789,7 @@ test("a subagent's read of the inbox is refused too", {}, async ($, on) => {
   const { inbox } = engine(on)
   inbox.push(HELLO)
   await start($)
-  const r: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri: 'a2a://inbox/_next' }))
+  const r: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri: 'a2a://inbox/_next' }))
   expect(r.deny).toContain('Hotline mail arrives on its own')
   expect(inbox.length).toBe(1)
 })
@@ -814,7 +814,7 @@ test('case, slash, encoding and whitespace variants of the inbox are refused too
     'a2a://inbox/_next%0A',
   ]
   for (const uri of variants) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri } as any)
     expect(r.deny).toContain('Hotline mail arrives on its own')
   }
   expect(reads).toEqual([])
@@ -825,7 +825,7 @@ test('a2a://inbox/_next2 and a message by id still read', {}, async ($, on) => {
   const { reads } = engine(on)
   await start($)
   for (const uri of ['a2a://inbox/_next2', 'a2a://inbox/1-0']) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri } as any)
     expect(r.deny).toBe(undefined)
   }
   expect(reads).toEqual(['a2a://inbox/_next2', 'a2a://inbox/1-0'])
@@ -839,7 +839,7 @@ test("the mod's drain reads reach the engine while a model call with the same UR
   const own = reads.length
   expect(grantReads(reads).length).toBe(2)
   for (const uri of ['a2a://inbox/_next', issued.at(-1)!, reads[0]]) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri } as any)
     expect(r.deny).toContain('Hotline mail arrives on its own')
   }
   expect(reads.length).toBe(own)
@@ -905,7 +905,7 @@ test("the model's refused inbox read gets no mail on its refusal", {}, async ($,
   inbox.push(HELLO)
   await clock.advance(31_000)
   const before = reads.length
-  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri: 'a2a://inbox/_next' } as any)
+  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri: 'a2a://inbox/_next' } as any)
   expect(r.deny).toContain('Hotline mail arrives on its own')
   expect(r.context).toBe(undefined)
   expect(reads.length).toBe(before)
@@ -1408,9 +1408,9 @@ test("the model's and a subagent's reads of a one-use address are refused, in ev
     'A2A://INBOX/_NEXT/X',
   ]
   for (const uri of forms) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri } as any)
     expect(r.deny).toContain('Hotline mail arrives on its own')
-    const s: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri }))
+    const s: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri }))
     expect(s.deny).toContain('Hotline mail arrives on its own')
   }
   expect(reads).toEqual([])
@@ -1430,9 +1430,9 @@ test('addresses that are not grants still read, for the model and a subagent', {
     'a2a://agents/_index.json',
   ]
   for (const uri of uris) {
-    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri } as any)
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri } as any)
     expect(r.deny).toBe(undefined)
-    const s: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri }))
+    const s: any = await $.tool.call(subagentCall({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri }))
     expect(s.deny).toBe(undefined)
   }
   expect(reads).toEqual(uris.flatMap(u => [u, u]))
@@ -1456,7 +1456,7 @@ test('a miss worded only in the answer text, on an nxt_ address, rejoins once an
 test('a2a://inbox/_next2/x still reads', {}, async ($, on) => {
   const { reads } = engine(on)
   await start($)
-  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:hotline', uri: 'a2a://inbox/_next2/x' } as any)
+  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'plugin:hotline:a2a', uri: 'a2a://inbox/_next2/x' } as any)
   expect(r.deny).toBe(undefined)
   expect(reads).toEqual(['a2a://inbox/_next2/x'])
 })

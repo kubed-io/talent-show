@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "hotline": {
+    "a2a": {
       "type": "http",
       "url": "${user_config.base_url}",
       "headers": {

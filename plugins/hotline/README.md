@@ -25,7 +25,7 @@ allowed only as far as the call it makes would be.
 ## Setup
 
 - Set `base_url` to your Hotline's MCP endpoint.
-- Allow `mcp__hotline__SendMessage` (and `mcp__plugin_hotline_hotline__*` for any Hotline tool
+- Allow `mcp__hotline__SendMessage` (and `mcp__plugin_hotline_a2a__*` for any Hotline tool
   the model may call) in your permission rules.
 - Remove any MCP server of your own named `hotline`: with one, `SendMessage` can't register and
   the built-in and Hotline's `send_message` stay as they are.

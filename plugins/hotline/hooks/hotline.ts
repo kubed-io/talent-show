@@ -10,7 +10,7 @@ export function readOptions(options: Readonly<Record<string, unknown>>): Options
 }
 
 // The plugin's own Hotline server, from its `.mcp.json`, as Claude Code names a plugin's server.
-export const SERVER = 'plugin:hotline:hotline'
+export const SERVER = 'plugin:hotline:a2a'
 
 // A server's tool as Claude Code names it: `mcp__<server>__<tool>`, the server's name with
 // anything but letters, digits, `_` and `-` written `_`.
