@@ -764,3 +764,122 @@ git commit -S -m "docs: hotline events live check (#19)"
 git add plugins/kubed-harness/skills/providers/claude/references/hooks.md plugins/kubed-harness/.claude-plugin/plugin.json
 git commit -S -m "kubed-harness: Monitor notices, tail -F trims and late sends, from hotline#19"
 ```
+
+---
+
+## Spike findings (Task 1)
+
+Run 2026-12-11 on the 2.1.345 binary (haiku), stream-json input held open unless noted. Probe,
+feeds and logs: `$SCRATCH/sdd-19/spike/` (`probe/`, `feed*.sh`, `logs/r1`–`r4`, `hl.py`, `s4/`).
+Hotline: in-cluster, namespace `spike-19`, Python peers. **Three findings break the plan as
+written and need a ruling before Task 2: S8 (a Monitor line is cut at 500 characters), S1 (no
+notice for a stop) and S4 (emptying the file under a running `tail` loses lines).**
+
+**S1: Monitor notices.** Every notice reaches `prompt.submit` with `origin: { kind:
+'task-notification' }` (`turnId` set when it lands in a running turn). An event, whatever the
+timing, is one notice whose `<event>` holds every line of one write, `\n`-joined:
+`<task-notification>\n<task-id>bhuw6qjgf</task-id>\n<summary>Monitor event: "probe events
+file"</summary>\n<event>ONE-A\nONE-B\nONE-C</event>\nIf this event is something the user would
+act on now, send a PushNotification. …</task-notification>`. Three lines written during a
+`Bash sleep 20` turn came as one notice with `turnId`, all three in `e.text`.
+- Expiry: the same envelope, `<event>[Monitor expired after 1m with 2 events delivered. Re-arm it
+  if you still need the watch.]</event>` (or `with no events delivered. … widen the filter if
+  silence was unexpected.]`), no `<status>`.
+- Source exit (`pkill tail`): `<status>failed</status>`, `<summary>Monitor "probe events file"
+  script failed (exit 144)</summary>`, with `<tool-use-id>` and `<output-file>`.
+- `TaskStop`, by the plugin's `$.tool.call` **or by the model**: **no notice at all** reaches
+  `prompt.submit` (stream-json shows only `task_notification` `status: "stopped"`). The person's
+  stop from the tasks UI: pending (interactive, see S5's steps); expect the same.
+- `{ drop: reason }` on an end notice: no model turn, but not silent: stream-json emits
+  `informational` "Prompt dropped by a hook: <reason>" (level `warning`) and a `result`; plain `-p`
+  prints that line to stdout. An empty reason still prints `Prompt dropped by a hook: `.
+- **Decision.** `isMonitorNotice(e, taskId)` = `e.origin.kind === 'task-notification' &&
+  e.text.includes('<task-id>' + taskId + '</task-id>')`; an end is `<status>` present (exit:
+  `failed`) or `<event>[Monitor expired`. **`COUNT_BY = 'notice'`** (every event, mid-turn and
+  batched, passed with its lines), subject to S8's cut. **Ruling needed:** Task 4's "the person's
+  stop (S1's status)" has no signal; a stop is only seen by its absence (no further events, no end
+  notice). Options: treat a model `TaskStop` of our task id, seen at `tool.call`, as the stop; and/or
+  have the poller notice the task gone (e.g. its `tail` process) and disarm.
+
+**S2: arming from `prompt.submit`.** Both routes work: `await $.tool.call({ tool: 'Monitor', … })`
+before `next` (25–45 ms, `{"result":{"taskId":"bhuw6qjgf","timeoutMs":60000,"persistent":false},
+"text":"Monitor started …"}`), and from a promise started after `next` resolved. A loop started on
+`prompt.submit`'s `$` appended `TICK 1`..`TICK 6` every 10 s across later turns. No allow rule
+needed: armed in default mode with no `--allowedTools` at all (plain `-p` and stream-json), and in
+`--permission-mode auto`. The model's own `TaskStop` also ran without a rule. **Decision:**
+`armChannel` is called from `prompt.submit` (before `next` is fine); the README names no
+`permissions.allow` entry.
+
+**S3: plain `-p`.** `timeout 150 claude -p --plugin-dir probe "ARM-FROM-PROMPT-A …"` printed `ok`
+and then **waited for the Monitor**: exit 0 after 61 s with a 60 s timeout (the dropped expiry
+printed `Prompt dropped by a hook: `). With `MONITOR_TIMEOUT_MS` and re-arming, plain `-p` would
+never end. `session.start`'s `e` is `{"surface":null,"isInteractive":false}` under plain `-p` and
+stream-json alike; `$.session.info()` has the same fields (`state: {"status":"idle"}`); `hookEnv`
+has no entrypoint or input format (`CLAUDECODE, CLAUDE_CODE_SESSION_ID, …, CLAUDE_PLUGIN_DATA`).
+Only the parent's argv differs: `$.process.run(['sh', '-c', 'tr "\0" " " < /proc/$PPID/cmdline'])`
+answered the binary's full command line, `--input-format stream-json` included. **Decision:**
+`channelWanted(start, argv)` = `start.isInteractive || argv` has `--input-format stream-json`
+(the Agent SDK passes it too); the argv is read once per session. Interactive's `session.start`
+and `info()`: pending (no tmux here), expected `isInteractive: true`.
+
+**S4: GNU `tail -n +1 -F` (coreutils 9.7).** Emptied: prints nothing (`tail: f: file truncated`
+on stderr). `c` written into the emptied file: `c`. Rewritten longer in place (`c\nd\ne`):
+**only `d e`** (it reads on from its old offset). Rewritten shorter (`d`): `d` (truncation seen,
+read from 0). Removed then recreated: `x`, after "has been replaced; following new file". Appended
+`z`, emptied and appended `w` within milliseconds: **`z` lost**. Emptied and at once rewritten with
+a line longer than the old offset (`AAAA` then `: > f; printf 'BBBBBBBBBBBB\n' > f`): **`BBBBBBB`,
+the first 5 characters lost**. `$.fs.write` writes in place (S10), so the plan's "empty the file
+while the Monitor runs" can drop the head of the next write whenever the empty and that write land
+before `tail` looks. **Ruling needed. Recommended:** never shorten the file while a Monitor runs;
+drop the delivered prefix only in `armChannel`, before the new Monitor starts (the file grows for
+at most one Monitor's life, `MONITOR_TIMEOUT_MS`). Also: append-only `$.fs.write` (old + new)
+never re-delivered a line (APP-1, then TICKs, each once).
+
+**S5: interactive `$.session.send` to the chat's own session.** Pending: no tmux here. Steps for
+Dr K (about a minute): `$SCRATCH/sdd-19/spike/S5-steps.md` with the probe
+`$SCRATCH/sdd-19/spike/probe-s5`. **Default taken:** no fallback (0.3.2's prompt and tool-result
+delivery stays the only other path); open for L8.
+
+**S6: the inbox's `_next`.** Joined `spike-19/probe-s6` on an empty inbox: two grant reads answered
+in 0.039 s and 0.036 s, `{"message": null, "uri": null, "remaining": 0, "inbox":
+"a2a://inbox/_index.md", "next": "a2a://inbox/nxt_***"}`. `<grant>?wait=5`: `Resource not found:
+'a2a://inbox/nxt_<grant>?wait=5': a library address takes no query` (the error quotes the grant).
+**Decision:** polling with backoff stands; never add a query to a grant.
+
+**S7: a slow reply through the mod's `$.tool.call`.** Python peers joined as
+`spike-19/probe-peer3`/`peer4`, answering after 40 s and 100 s; the probe `void`-started
+`$.tool.call({ tool: 'mcp__spikehl__send_message', to, message, wait_seconds: 90 })` from a
+`tool.run`. 40 s: resolved after 41.9 s, `result` **a JSON string**:
+`{"task_id":"tsk_…","context_id":"ctx_…","agent":"spike-19/probe-peer3","state":"completed",
+"message":"PEER-REPLY after 40s","artifacts":[],"pending_inputs":[],"status_message":null}`.
+100 s: resolved after 90.1 s (no client timeout first), `result` **an array of content blocks**:
+`[{"type":"text","text":"[Resource link: tasks/tsk_…] a2a://tasks/tsk_… (still working; read it
+with ?wait=30 for its next change, and never resend.)"},{"type":"text","text":"{\"task_id\":…,
+\"state\":\"working\",\"message\":null,…,\"status_message\":\"Still working; read
+a2a://tasks/tsk_…?wait=30 for completion.\"}"}]`; `e.text` is the blocks joined by `\n`. The peer's
+later answer completed the task (MBR-5). `input_required` was not produced (a member can't ask
+for input). **Decision:** `MAX_WAIT_S = 90` holds; `sendOutcome` parses the JSON from the last line
+of the call's text (`result` may be a string or blocks), reads `message` (not `text`) for the reply.
+
+**S8: line length.** Lines of 2,000, 4,000, 8,000 and 16,000 characters each arrived as
+`<event>` + the first **500** characters + `...(truncated)` (notice 775 characters); `END<n>` never
+arrived. Six 3,000-character lines in one write: five cut at 500 and the sixth at 423, then
+`\n...(truncated)`: one event carries about **3,000** characters. **The plan's one-line framed
+mail (`EVENT_MAX` 4000, framing never cut) cannot reach the model through the Monitor.** What does:
+a `prompt.submit` hook may rewrite a notice's text or attach context, and both arrived whole: a
+rewrite of the event to 6,000+ characters reached the model as the notice; `context: ['CTX-ATTACHED
+' + 6,000 × 'c' + ' CTX-END']` reached it as `<system-reminder>prompt.submit hook additional context:
+…</system-reminder>` (6,097 characters), on a notice delivered into a running turn. **Ruling needed.
+Recommended:** the file's lines stay short (key and sender, under 500 characters); `onMonitorNotice`
+replaces the `<event>` body with the full framed lines it holds for those keys (and any lines of the
+same write cut by the 3,000 cap); `EVENT_MAX` stays a bound on message text (4000), applied there.
+
+**S9: `crypto.subtle.digest`.** `typeof digest=function sha256(x)=2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881`
+(correct). **Decision:** `eventsName` uses it; no `names.json`.
+
+**S10: modes.** A new file from `$.fs.write`: **0600**; a write under a missing folder created it
+(`events/` **0700**, `events/sub.txt` 0600); the data folder `/claude/plugins/data/<plugin>-inline`
+is 0755. After `chmod 644`, a later `$.fs.write` kept **644 and the same inode** (in place, not
+replaced). A file the Monitor's `touch` made is 0644 (umask 022). **Decision:** the Monitor
+command's `umask 077; touch …; chmod 600 …` holds; `mutate` needn't re-assert it. Creating the file
+with `$.fs.write` before arming gives 0600 and a 0700 `events/` without the shell.
