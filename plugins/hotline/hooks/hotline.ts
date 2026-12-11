@@ -62,6 +62,19 @@ export function joinArgs(sessionId: string, namespace: string, title?: string): 
   return { namespace, member_id: memberId(sessionId), ...(title ? { title } : {}) }
 }
 
+// `member_id` is a credential: any text the model or the user's log gets passes through here. A
+// value that isn't text is read as its JSON. Every form of the id goes, the whole id first: as is,
+// URL-encoded, JSON-escaped, and the bare session id after `claude:`.
+export function scrubMember(v: unknown, sessionId: string | undefined): string {
+  const text = typeof v === 'string' ? v : v === undefined ? '' : JSON.stringify(v) ?? String(v)
+  if (!sessionId) return text
+  const id = memberId(sessionId)
+  const forms = [id, encodeURIComponent(id), JSON.stringify(id).slice(1, -1), sessionId, encodeURIComponent(sessionId)]
+  let out = text
+  for (const f of [...new Set(forms)].sort((a, b) => b.length - a.length)) out = out.split(f).join('this chat')
+  return out
+}
+
 export type Member = { sessionId: string; address: string }
 
 // What a `join` answered, if it joined: no deny, no error, and JSON carrying `member_key`,

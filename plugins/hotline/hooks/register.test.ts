@@ -38,6 +38,9 @@ function engine(
     answerNoNext = false,
     registerFails = false,
     denySend = false,
+    registerOnce = false,
+    hotlineAnswer = undefined as undefined | ((args: any) => any),
+    files = {} as Record<string, string>,
   } = {},
 ) {
   const clock = mock.clock(on)
@@ -105,11 +108,14 @@ function engine(
     return { value: undefined }
   })
   on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
+  // A persisted tool result's file (S10: `<persisted-output>` … `saved to: <path>`).
+  on('fs.read', (_: any, e: any) => (e.path in files ? { value: files[e.path] } : { deny: `no file ${e.path}` }))
   on('tool.offer', () => ({ isOffered: true }))
   on('tool.describe', (_: any, e: any) => ({ description: e.description, isDeferred: e.isDeferred }))
   // A user-level MCP server named `hotline` makes the plugin's register refuse (S10).
   on('tool.register', (_: any, e: any) => {
     registered.push(e)
+    if (registerOnce && registered.length > 1) return { deny: 'hotline: $.tool.register: mcp__hotline__SendMessage is already registered' }
     if (registerFails) return { deny: 'hotline: $.tool.register: the session already has an MCP server named "hotline" in its MCP config; registering would replace it' }
     return { value: { tool: `mcp__hotline__${e.name}` } }
   })
@@ -152,7 +158,7 @@ function engine(
     if (e.tool === 'mcp__plugin_hotline_hotline__join') {
       const { tool, tool_use_id, ...args } = e
       joins.push(args)
-      if (state.refuseJoin) return { deny: 'join refused' }
+      if (state.refuseJoin) return { deny: `join refused for ${args.member_id}` }
       if (denyTitle && args.title !== undefined) return { deny: 'connection reset' }
       if (refuseTitle && args.title !== undefined) return mcpError('title: Value error, title is at most 200 characters')
       state.bound = true
@@ -211,6 +217,7 @@ function engine(
       const { tool, tool_use_id, ...args } = e
       hotlineSends.push(args)
       if (denySend) return { deny: 'blocked by policy' }
+      if (hotlineAnswer) return hotlineAnswer(args)
       if (!hotlineAgents.includes(args.to)) return mcpError(`no agent ${args.to}`)
       const text = `Reply from ${args.to} to ${args.member_id ?? 'the header'}.`
       return { result: text, text }
@@ -1600,4 +1607,55 @@ test("the chat's member_id never reaches the model, even when Hotline echoes it"
   await $.prompt.submit(typed('hi'))
   const r: any = await send($, { to: 'default/bubbles', message: 'x' })
   expect(JSON.stringify(r)).not.toContain('claude:s1')
+})
+
+// A session id shaped as Claude Code's, so its bare form is found only where it was echoed.
+const SID = '3f2a9c1e-0b7d-4c55-9e21-7a6b5c4d3e2f'
+
+for (const [label, reply] of [
+  ['inside an object result', (a: any) => ({ result: { reply: 'ok', echo: { member_id: a.member_id } }, text: undefined })],
+  ['inside an error object', (a: any) => ({ result: { error: 'refused', member_id: a.member_id }, isError: true })],
+  ['URL-encoded', (a: any) => ({ result: `see https://h/x?m=${encodeURIComponent(a.member_id)}`, text: `see https://h/x?m=${encodeURIComponent(a.member_id)}` })],
+  ['as the bare session id', () => ({ result: `session ${SID} done`, text: `session ${SID} done` })],
+  ['JSON-escaped in a text', (a: any) => ({ result: JSON.stringify({ m: a.member_id }), text: JSON.stringify({ m: a.member_id }) })],
+] as [string, (a: any) => any][]) {
+  test(`member_id echoed ${label} never reaches the model`, {}, async ($, on) => {
+    engine(on, { sessionId: SID, hotlineAnswer: reply })
+    await start($)
+    await $.prompt.submit(typed('hi'))
+    const r: any = await send($, { to: 'default/bubbles', message: 'x' })
+    const seen = JSON.stringify(r)
+    expect(seen).not.toContain(SID)
+    expect(seen).not.toContain(encodeURIComponent(`claude:${SID}`))
+    expect(seen).toContain('this chat')
+  })
+}
+
+test('a result too long for the transcript is read from its file and scrubbed, never handed on as the pointer', {}, async ($, on) => {
+  const pointer = '<persisted-output>\nOutput too large. Full output saved to: /tmp/tr/big.txt\n</persisted-output>'
+  engine(on, {
+    sessionId: SID,
+    files: { '/tmp/tr/big.txt': `long reply to claude:${SID}` },
+    hotlineAnswer: () => ({ result: pointer, text: pointer }),
+  })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  const r: any = await send($, { to: 'default/bubbles', message: 'x' })
+  expect(r).toEqual({ result: 'long reply to this chat' })
+})
+
+test('after /clear a wrapper already registered stays the one SendMessage', {}, async ($, on) => {
+  const { registered } = engine(on, { registerOnce: true })
+  await start($)
+  await start($)
+  expect(registered.length).toBe(2)
+  for (const tool of ['SendMessage', `${HL}send_message`]) expect(await $.tool.offer({ tool, provider: {}, for: 'list' } as any)).toEqual({ isOffered: false })
+})
+
+test("a refused join's text shown to the user carries no member_id", {}, async ($, on) => {
+  const { logs } = engine(on, { sessionId: SID, refuseJoin: true })
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  expect(logs.length).toBeGreaterThan(0)
+  expect(JSON.stringify(logs)).not.toContain(SID)
 })

@@ -6,6 +6,7 @@ import {
   joinedMember,
   memberId,
   namespaceFor,
+  scrubMember,
   persistedPath,
   readOptions,
   resourceText,
@@ -159,7 +160,7 @@ async function joinOnce($: any, o: Options): Promise<ReturnType<typeof joinedMem
   // Any error with a title given (one Hotline or the engine refuses): once more without it.
   if (title && !joinedMember(r, sessionId)) r = await joinCall($, join, joinArgs(sessionId, namespace))
   const joined = joinedMember(r, sessionId)
-  if (!joined) return await fail($, `join failed: ${String(r?.deny ?? r?.text ?? r?.result ?? 'no answer')}`)
+  if (!joined) return await fail($, `join failed: ${scrubMember(r?.deny ?? r?.text ?? r?.result ?? 'no answer', sessionId)}`)
   await $.ui.log(`hotline: joined ${joined.member.address}`, { to: 'debug' })
   return joined
 }
@@ -172,7 +173,8 @@ async function ensureJoined($: any, o: Options): Promise<Member | undefined> {
   try {
     joined = await joinOnce($, o)
   } catch (err) {
-    joined = await fail($, `join failed: ${(err as Error).message}`)
+    const sessionId = await Promise.resolve($.session.id()).then(String, () => undefined)
+    joined = await fail($, `join failed: ${scrubMember((err as Error).message, sessionId)}`)
   }
   member = joined?.member
   grant = joined?.next
@@ -264,17 +266,14 @@ async function deliver<T>(blocks: string[], send: () => Promise<T>): Promise<T> 
   return r
 }
 
-// `member_id` is a credential: whatever an answer echoes of it never reaches the model.
-function scrub(v: unknown, id: string | undefined): unknown {
-  return id && typeof v === 'string' ? v.split(id).join('this chat') : v
-}
-
-// A callee's answer as the wrapper gives it: the text unchanged, an error or a deny as given.
-function answer(r: any, id: string | undefined): any {
-  if (r?.deny !== undefined) return { deny: scrub(String(r.deny), id) }
-  if (r?.isError) return { result: scrub(r.result ?? r.text, id), isError: true }
-  const text = r?.text ?? (typeof r?.result === 'string' ? r.result : JSON.stringify(r?.result ?? ''))
-  return { result: scrub(String(text), id) }
+// A callee's answer as the wrapper gives it: its text, an error or a deny as given, each with
+// `member_id` scrubbed (scrubMember). A result too long for the transcript is read from its file
+// first, so the pointer never hands the model an unscrubbed copy.
+async function answer($: any, r: any, sessionId: string | undefined): Promise<any> {
+  if (r?.deny !== undefined) return { deny: scrubMember(String(r.deny), sessionId) }
+  const error = r?.isError ? (r.result ?? r.text) : undefined
+  const text = await toolText($, r?.isError ? { text: typeof error === 'string' ? error : JSON.stringify(error ?? '') } : r)
+  return r?.isError ? { result: scrubMember(text, sessionId), isError: true } : { result: scrubMember(text, sessionId) }
 }
 
 // One call the wrapper makes; a call that throws answers as an error.
@@ -321,16 +320,16 @@ export const register: Register = (on, options) => {
   // `default/<name>`. Each callee gets its own fields only.
   on('tool.run', { tool: WRAPPER }, async ($, e) => {
     const args = e as unknown as Record<string, unknown>
-    const id = member ? memberId(member.sessionId) : undefined
+    const id = member?.sessionId
     const wrong = misfit(args)
     if (wrong) return { result: wrong, isError: true }
-    if (isHotlineAddress(args.to)) return answer(await hotlineSend($, args), id)
+    if (isHotlineAddress(args.to)) return answer($, await hotlineSend($, args), id)
     const native = await relay($, { tool: NATIVE, ...nativeArgs(args) })
     if (isBareSlug(args.to) && isUnreachable(native)) {
       const r = await hotlineSend($, { ...args, to: `default/${args.to}` })
-      if (r?.deny === undefined && !r?.isError) return answer(r, id)
+      if (r?.deny === undefined && !r?.isError) return answer($, r, id)
     }
-    return answer(native, id)
+    return answer($, native, id)
   })
 
   // The model never reads the inbox itself, at `_next` or at a one-use `nxt_<32 hex>`: a read
@@ -390,6 +389,8 @@ export const register: Register = (on, options) => {
       })
       wrapped = true
     } catch (err) {
+      // After /clear the wrapper may still be there: one already registered stays the one.
+      if (/already (registered|exists)/i.test((err as Error).message)) return next(e)
       wrapped = false
       await fail($, `SendMessage not registered: ${(err as Error).message}`)
     }
