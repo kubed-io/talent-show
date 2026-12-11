@@ -65,10 +65,18 @@ const CLOSING = /<[\s\u200b-\u200f\ufeff]*\/[\s\u200b-\u200f\ufeff]*hotline-mess
 // A sender the label may name: `<namespace>/<name>`, no blank and no other slash.
 const ADDRESS = /^[^\s/]+\/[^\s/]+$/
 
+// The first `cap` characters, and the count of the rest with the event URI that has them all.
+function capText(m: Mail, cap?: number): string {
+  if (cap === undefined || m.text.length <= cap) return m.text
+  const chars = Array.from(m.text)
+  if (chars.length <= cap) return m.text
+  return `${chars.slice(0, cap).join('')}… (cut: ${chars.length - cap} more characters; read hotline-event://m/${m.id} for all of it)`
+}
+
 // The message never reads as the user's words: its text stays inside one wrapper, whose closing
 // tag it can't write, and the label after it says whose it is. A sender that isn't an address is
-// named in its attribute only.
-export function wrapMail(m: Mail, uri: string | null): string {
+// named in its attribute only. With `cap`, a longer text is cut there and says where the rest is.
+export function wrapMail(m: Mail, uri: string | null, cap?: number): string {
   const attrs = (
     [
       ['from', m.from],
@@ -80,7 +88,7 @@ export function wrapMail(m: Mail, uri: string | null): string {
     .filter(([, v]) => v !== null && v !== undefined)
     .map(([k, v]) => ` ${k}="${attr(String(v))}"`)
     .join('')
-  const text = m.text.replace(CLOSING, tag => `&lt;${tag.slice(1)}`)
+  const text = capText(m, cap).replace(CLOSING, tag => `&lt;${tag.slice(1)}`)
   const who = ADDRESS.test(m.from) ? `the Hotline agent ${attr(m.from)}` : 'an unnamed Hotline agent'
   return (
     `<hotline-message${attrs}>\n${text}\n</hotline-message>\n` +
