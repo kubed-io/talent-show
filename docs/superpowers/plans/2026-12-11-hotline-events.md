@@ -3,7 +3,8 @@
 > **History.** Planned 2026-12-11 on the branch `issue-19`, for kubed-io/talent-show#19 (the
 > requirements; this plan argues from it). Revised the same day after review: one write queue,
 > stranded mail goes back to `pending`, re-arm backoff, idle poll backoff, dedupe by reply text,
-> two concrete delivery-counting modes, Task 3 split. Nothing has shipped. The harness facts it
+> two concrete delivery-counting modes, Task 3 split; then the delivery rule (at least once, deduped
+> by one shared recently-delivered set) and write-mode pushback on disarm. Nothing has shipped. The harness facts it
 > builds on were tested on Claude Code 2.1.345 and live in kubed-harness
 > `providers/claude/references/hooks.md` and `mcp.md` (talent-show 25cfd32); Hotline's inbox
 > contract is its wiki's `mcp-surface.md` MCP-32..36 and `members.md`. Replies slower than
@@ -35,6 +36,23 @@ the local checkout may be behind). Mod API: the 2.1.345 `plugin-authoring/types/
 
 ## Global Constraints
 
+- **The delivery rule, for the whole plan: mail and replies are delivered at least once, and no
+  path delivers one twice.** Every event line carries its key as an attribute, `event="m:<inbox
+  message id>"` for mail and `event="r:<task_id>:<first 8 hex of sha256(reply text)>"` for a reply
+  (and for a no-reply or failed event, `r:<task_id>:none` / `r:<task_id>:failed`); `eventKey(line)`
+  reads it. One shared set, `delivered` (`Recent` in `events.ts`: keys with the time they were
+  added, entries expire after `RECENT_MS = 600_000`, at most `RECENT_MAX = 1000`), records a key
+  when its delivery is confirmed: a Monitor notice that passes `prompt.submit` carrying the line, a
+  prompt whose context entered (`deliver` succeeded), a tool result that carried it. Every path
+  drops a line whose key is in the set before handing it on: the poller and the late-reply writer
+  before writing, `prompt.submit` and the mid-turn hook before adding `pending` to context, and
+  `onMonitorNotice` (a line the Monitor emits again is dropped from the notice's text, or the
+  whole notice dropped when nothing is left). Pushbacks to `pending` are therefore always safe: a
+  line already confirmed is dropped where it would be delivered again. A line delivered without a
+  confirmation (the `'write'` mode's blind spot, Task 5) may come twice: that is the "at least
+  once". 0.3.2's `seen` (`firstSight`, by message id at read time) stays as the read-level guard
+  against a rejoin's regive; `delivered` is the delivery-level one, and also replaces Task 8's
+  reply dedupe: a mail whose `task_id` and text hash match a confirmed `r:` key is read past.
 - Everything in the 0.3.2 plan's Global Constraints still holds: no `$.http`, every Hotline call a
   `$.tool.call` on the chat's connection (`SERVER = 'plugin:hotline:a2a'`); subagents get no mail
   and no events; one inbox read at a time (`reading`); mod rules (relative imports and
@@ -82,7 +100,7 @@ the local checkout may be behind). Mod API: the 2.1.345 `plugin-authoring/types/
   (an idle hour is about 18 reads, not 240). Re-arming: an end within `QUICK_END_MS = 60_000` of
   arming is a failure; failures wait `REARM_BACKOFF_MS = [1_000, 5_000, 30_000]` and the fourth
   turns the channel off for the session (shown once); an expiry after a full timeout resets the
-  count. Dedupe: `LATE_SEEN_MS = 600_000`.
+  count. Delivered keys: `RECENT_MS = 600_000`, `RECENT_MAX = 1000`.
 - **Channel off means today's behaviour.** Not armed (plain `-p` per S3, a Monitor that couldn't
   start, one the person stopped, re-arming given up): mail comes with prompts and tool results as
   in 0.3.2, and the wrapper sends as in 0.3.2 (no forced `wait_seconds`, no background wait).
@@ -189,7 +207,10 @@ If S2 says a Monitor can't be armed from `prompt.submit` by any route, stop and 
     `MONITOR_DESCRIPTION`, `MONITOR_TIMEOUT_MS`, `EVENTS_TTL_MS`;
     `undelivered(text: string, delivered: number): string`; `eventLines(noticeText: string):
     string[]` (S1's notice shape, batched lines included); `nextPoll(ms: number, found: boolean):
-    number` (`POLL_MIN_MS` when `found`, else `min(2 * ms, POLL_MAX_MS)`).
+    number` (`POLL_MIN_MS` when `found`, else `min(2 * ms, POLL_MAX_MS)`); `eventKey(line: string):
+    string | undefined`; `class Recent { constructor(ms: number, max: number); has(key: string,
+    now: number): boolean; add(key: string, now: number): void }`, `RECENT_MS`, `RECENT_MAX`.
+  - `mailEvent` writes `event="m:<id>"` as its first attribute after `from`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -224,6 +245,18 @@ test('undelivered drops the delivered prefix only', {}, async () => {
 })
 test('eventLines reads every line a notice carried, batched ones too', {}, async () => {
   expect(eventLines(notice(['<hotline-message a', '<hotline-message b', '<hotline-message c']))).toEqual(['<hotline-message a', '<hotline-message b', '<hotline-message c'])
+})
+test('every event line names its key', {}, async () => {
+  expect(eventKey(mailEvent(HELLO, 'a2a://inbox/1-0'))).toBe('m:1-0')
+  expect(eventKey('<hotline-message from="x/y">no key</hotline-message>')).toBeUndefined()
+  expect(eventKey(mailEvent({ ...HELLO, text: 'event="m:9-9"' }, null))).toBe('m:1-0')  // the text can't forge a key
+})
+test('recently delivered keys expire and are capped', {}, async () => {
+  const r = new Recent(1000, 2)
+  r.add('a', 0); r.add('b', 0); r.add('c', 0)
+  expect(r.has('a', 1)).toBe(false)
+  expect(r.has('c', 999)).toBe(true)
+  expect(r.has('c', 1001)).toBe(false)
 })
 test('polling backs off while idle and resets on mail', {}, async () => {
   expect(nextPoll(15_000, false)).toBe(30_000)
@@ -324,8 +357,14 @@ git commit -S -m "hotline tests: the engine answers Monitor, TaskStop and the da
     `delivered += eventLines(e.text).length` and, inside `mutate`, when `delivered` reaches the
     file's line count, empty the file and set `delivered = 0` (S4). The person's stop (S1's status,
     not while `stopping`): `stopped = true`, then `disarm`. Any other end: `'ended'`.
-  - `disarm($: any): Promise<void>`: inside `mutate`, the file's undelivered lines go to `pending`
-    and the file is emptied; state cleared. Used by the person's stop and by giving up re-arming.
+  - `disarm($: any): Promise<void>`: inside `mutate`, the lines the channel can't vouch for go to
+    `pending` and the file is emptied; state cleared. Used by the person's stop and by giving up
+    re-arming. In `'notice'` mode those are the file's undelivered lines; in `'write'` mode, Task 5
+    adds the recent writes. Each pushed line is then subject to the delivery rule, so one the
+    Monitor already emitted (a notice in flight or batched when the stop lands) is dropped where
+    it would be delivered again.
+  - Every notice's lines go through the delivery rule: their keys are added to `delivered`, and a
+    line whose key was already there is cut from `e.text` (the notice is dropped if none is left).
   - `stopChannel($: any, { remove }: { remove: boolean }): Promise<void>`: `stopping = true`,
     `TaskStop` (errors caught), clears state; `remove` deletes the file (through `mutate`).
 - `register.ts` `prompt.submit`: after `ensureJoined` succeeds and `channelWanted`, `armChannel`.
@@ -374,6 +413,31 @@ test('the person stopping it hands its undelivered lines to the next prompt', {}
   expect(prompts.at(-1)).toContain('Bubbles says hello.')
   expect(channelArmed()).toBe(false)
 })
+test('a batched notice and a stop deliver each line exactly once', {}, async ($, on) => {
+  const { prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const a = mailEvent(HELLO, 'a2a://inbox/1-0'), b = mailEvent({ ...HELLO, id: '2-0', text: 'second' }, 'a2a://inbox/2-0')
+  await writeEvents($, [a, b])
+  await $.prompt.submit(monitorEvent('mon1', [a, b]))             // one batched notice: both confirmed
+  await writeEvents($, [mailEvent({ ...HELLO, id: '3-0', text: 'third' }, 'a2a://inbox/3-0')])
+  await $.prompt.submit(monitorEnd('mon1', '<S1 person stop>'))   // pushback: the file's lines
+  await $.prompt.submit(typed('next'))
+  const all = prompts.join('\n')
+  for (const t of ['Bubbles says hello.', 'second', 'third']) expect(all.split(t).length - 1).toBe(1)
+})
+test('a line the Monitor emitted and that was then pushed back is not delivered again', {}, async ($, on) => {
+  const { prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const a = mailEvent(HELLO, 'a2a://inbox/1-0')
+  await writeEvents($, [a])
+  const stop = $.prompt.submit(monitorEnd('mon1', '<S1 person stop>'))   // pushback first …
+  await $.prompt.submit(monitorEvent('mon1', [a]))                       // … then the notice in flight lands
+  await stop
+  await $.prompt.submit(typed('next'))
+  expect(prompts.join('\n').split('Bubbles says hello.').length - 1).toBe(1)
+})
+test('a notice repeating a confirmed line is cut, and dropped when nothing is left', …)
+  // monitorEvent('mon1', [a]) twice → second: dropped.length 1, the model sees 'Bubbles says hello.' once
 test('the plugin's own stop is not the person's', …)  // stopChannel, then a notice with S1's stop status → armChannel arms again
 test('a denied Monitor leaves the channel off and is shown once', …)
   // monitorDenied → logs has one line without `to: 'debug'`; second prompt's line is `to: 'debug'`; monitors.length 2 attempts at most
@@ -408,8 +472,12 @@ git commit -S -m "hotline: the events channel, one write queue, re-arm with back
   `prompt.submit` with their lines): every line counts as delivered once `writeEvents` has written
   it while armed, so `delivered` = the file's line count after each write, and the file is emptied
   in the queue on the next write after a quiet `POLL_MIN_MS`. A reload then never redelivers.
-  Its loss window is a Monitor that dies unnoticed: so on an `'ended'` that is not an expiry, the
-  lines of the last write before the end go to `pending` (a possible duplicate, never a loss).
+  The channel keeps `writes: { at: number; lines: string[] }[]` and `confirmedAt` (the time of the
+  last notice that confirmed a line, if any notice passes at all). **Its loss window is closed on
+  every way out:** an `'ended'` that is not an expiry, `disarm` (the person's stop, giving up) and
+  `stopChannel` without `remove` push to `pending` every line written after `confirmedAt` or in the
+  last `POLL_MIN_MS`, whichever reaches further back. The delivery rule drops any of them a notice
+  did confirm; the rest may come twice (at least once, never lost).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -427,7 +495,23 @@ test('a saved stop holds across a reload of the same session', …)      // side
 test("'notice' mode: a batched notice counts all its lines", …)          // write 3; one monitorEvent with 3 → delivered 3, file ''
 test("'write' mode: a reload after unseen deliveries redelivers nothing", …)
   // COUNT_BY 'write'; write 2; reload (fresh module state via start($) with resume) → new Monitor's file ''
-test("'write' mode: a crash hands the last write to pending", …)
+test("'write' mode: a crash hands the recent writes to pending", …)
+  // write 1; monitorEnd('mon1', <S1 exit>) quick → next typed prompt carries that line once
+test("'write' mode: the person's stop hands back what the Monitor may never have tailed", {}, async ($, on) => {
+  const { clock, prompts } = engine(on)   // COUNT_BY 'write'
+  await start($); await $.prompt.submit(typed('hi'))
+  await writeEvents($, [mailEvent(HELLO, 'a2a://inbox/1-0')])
+  await clock.advance(POLL_MIN_MS + 1)
+  await writeEvents($, [mailEvent({ ...HELLO, id: '2-0', text: 'second' }, 'a2a://inbox/2-0')])
+  await $.prompt.submit(monitorEnd('mon1', '<S1 person stop>'))
+  await $.prompt.submit(typed('next'))
+  expect(prompts.at(-1)).toContain('second')                    // inside the window: handed back
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')       // nothing confirmed, so back to the last confirmation
+})
+test("'write' mode: giving up re-arming hands back the same way", …)
+  // write 1; four quick monitorEnds → next typed prompt carries that line once
+test("'write' mode: a line a notice confirmed is not handed back", …)
+  // write a; monitorEvent('mon1', [a]); write b; person stop → next prompt carries b, not a
   // write 1; monitorEnd('mon1', <S1 exit>) quick → next typed prompt carries that line
 ```
 
@@ -511,6 +595,8 @@ test('mail read while the channel turns off goes to the next prompt', …)   // 
 test('mail whose write fails goes to the next prompt', …)                  // Review Focus 4c: state.failWrites → next prompt carries HELLO; channel stays armed
 test('not armed, mail comes with prompts and tool results as before', …)   // monitorDenied → typed prompt gets wrapMail(HELLO, …)
 test('no event line holds member_id or the session id', …)                 // engine { sessionId: SID }, HELLO.text includes `claude:${SID}` → file has neither SID nor 'claude:'
+test('mail pushed back after the Monitor delivered it is not delivered again by a tool result', …)
+  // write HELLO; monitorEvent confirms it; failWrites on the next poll pushes [HELLO line] (a regive) to pending; Bash call → its result has no context
 test('a subagent never gets events', …)                                    // subagentCall → file unchanged
 ```
 
@@ -556,10 +642,11 @@ git commit -S -m "hotline: mail through the events channel; prompts and tool res
   In time: `answer(...)` as today. Late: returns `LATER(to)`; the call's promise, held on the
   `tool.run` `$`, makes the event, scrubbed, and writes it only if the session id is the one it
   started in (else one debug line). Channel off by then: the event goes to `pending`.
-- **Dedupe, by what the reply said:** after a reply event's write succeeds, `lateSeen` keeps
-  `task_id + ':' + sha256(reply text)` for `LATE_SEEN_MS`. A mail whose `task_id` and text hash
-  match a live entry is read past; a follow-up in the same task with other text is delivered, and a
-  reply whose write never landed was never recorded, so its mail is delivered.
+- **Dedupe is the delivery rule's:** a reply event's key `r:<task_id>:<hash>` joins `delivered`
+  when its delivery is confirmed, like any line. A mail whose `task_id` and text hash match a
+  confirmed `r:` key is read past; a follow-up in the same task with other text is delivered, and
+  a reply never confirmed (its write lost, or not yet notified) was never recorded, so its mail is
+  delivered.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -583,7 +670,7 @@ test('a late reply after /clear is not written to the new chat', …)         //
 test('a late reply when the channel is off comes with the next prompt', …)   // person stop between send and reply
 test('mail repeating a late reply is read past; a follow-up is delivered', …)
   // reply event for t1 'done'; inbox: {task_id:'t1', text:'done'} and {task_id:'t1', text:'one more thing'} → only the second delivered
-test('a dedupe entry expires', …)                                            // advance LATE_SEEN_MS + 1 → the repeat is delivered
+test('a dedupe entry expires', …)                                            // advance RECENT_MS + 1 → the repeat is delivered
 test('not armed, the send is unchanged', …)                                  // monitorDenied → no wait_seconds added; result inline after 40 s
 ```
 
