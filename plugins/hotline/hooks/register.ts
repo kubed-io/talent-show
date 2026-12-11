@@ -100,6 +100,12 @@ export function isOwn(_e: any, next: any): boolean {
   return typeof plugin === 'string' && (plugin === PLUGIN || plugin.startsWith(`${PLUGIN}@`))
 }
 
+// The model's own call: the engine raised it (S5). Another plugin's `$.tool.call` (kb-agents'
+// resource polls) carries that plugin's name, and its result never reaches the model.
+export function isModelCall(next: any): boolean {
+  return next?.origin?.plugin === 'engine'
+}
+
 // A subagent's call carries its `agentId`. Subagents never raise `prompt.submit` or
 // `session.end` (S5): this is for `tool.call`.
 export function isSubagent(e: any): boolean {
@@ -457,13 +463,13 @@ export const register: Register = (on, options) => {
   })
 
   // Mail mid-turn: after the main thread's tool call, as hook context on its result, at most every
-  // MID_TURN_MS. Not on the mod's own calls (its joins and inbox reads come through here too, S5),
-  // a subagent's, or a denied or errored call's (the guard's refusals included), whose result may
-  // never reach the model: context on an error isn't shown to, and `_next` would already have
-  // acknowledged the mail. A read in flight is skipped, not waited for: its mail goes out where it was asked.
+  // MID_TURN_MS. Only on the model's calls: never a plugin's, the mod's own included (its joins and
+  // inbox reads come through here too, S5), nor a subagent's, nor a denied or errored call's (the
+  // guard's refusals included). Their results never reach the model (context on an error isn't
+  // shown), and `_next` would already have acknowledged the mail. A read in flight is skipped, not waited for: its mail goes out where it was asked.
   on('tool.call', async ($, e, next) => {
     const r: any = await next(e)
-    if (isOwn(e, next) || isSubagent(e) || !member || r?.deny !== undefined || r?.isError) return r
+    if (!isModelCall(next) || isSubagent(e) || !member || r?.deny !== undefined || r?.isError) return r
     if ((await $.clock.now()) - lastRead < MID_TURN_MS || reading) return r
     const blocks = await drain($, o)
     if (!blocks.length) return r

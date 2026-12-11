@@ -869,6 +869,32 @@ test("a subagent's tool calls read no mail", {}, async ($, on) => {
   expect(inbox.length).toBe(1)
 })
 
+// Another plugin's call (kb-agents' resource polls, live 12-11) is no model's: its result never
+// reaches the model, so a read there would take mail the next read acknowledges unseen.
+test("another plugin's tool calls read no mail", {
+  plugins: [
+    {
+      name: 'other-mod',
+      register: on => {
+        on('tool.call', { tool: 'Glob' }, async $ => {
+          const inner: any = await $.tool.call({ tool: 'Bash', command: 'true' } as any)
+          return { result: JSON.stringify(inner.context ?? null) } as any
+        })
+      },
+    },
+  ],
+}, async ($, on) => {
+  const { clock, inbox } = engine(on)
+  await start($)
+  await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO)
+  await clock.advance(31_000)
+  // The model's Glob is answered by the other mod, whose own Bash call runs inside it.
+  const glob: any = await $.tool.call({ tool: 'Glob', pattern: '*' } as any)
+  expect(glob.result).toBe('null')
+  expect(glob.context.join('\n')).toContain('<hotline-message from="default/bubbles"')
+})
+
 // Review Focus 5
 test('a denied tool call reads no mail', {}, async ($, on) => {
   const { clock, inbox, state } = engine(on)
