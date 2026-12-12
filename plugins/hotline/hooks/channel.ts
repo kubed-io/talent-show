@@ -363,14 +363,19 @@ export async function writeEvents($: any, events: LineEvent[]): Promise<boolean>
 }
 
 // The channel's Monitor notice (S1), or undefined for anything else.
+// The envelope's own task id, never one a foreign notice quotes in its body.
+function noticeTask(e: any): string | undefined {
+  return e?.origin?.kind === 'task-notification' && typeof e?.text === 'string' ? noticeParts(e.text)?.taskId : undefined
+}
+
 function isMonitorNotice(e: any, id: string | undefined): boolean {
-  return id !== undefined && e?.origin?.kind === 'task-notification' && typeof e?.text === 'string' && e.text.includes(`<task-id>${id}</task-id>`)
+  return id !== undefined && noticeTask(e) === id
 }
 
 // A notice of a Monitor this process no longer runs.
 function isRetired(e: any): boolean {
-  const id = /<task-id>([^<]*)<\/task-id>/.exec(typeof e?.text === 'string' ? e.text : '')?.[1]
-  return e?.origin?.kind === 'task-notification' && id !== undefined && retired.has(id)
+  const id = noticeTask(e)
+  return id !== undefined && retired.has(id)
 }
 
 function retire(id: string | undefined): void {
@@ -467,25 +472,31 @@ export async function readEvent($: any, uri: string): Promise<string | undefined
 }
 
 // After an end notice: an expiry or a late end re-arms at once (an expiry resets the count); an
-// end within QUICK_END_MS of arming is a failure and waits its backoff; past the last, the channel
-// is given up.
-export async function rearmChannel($: any, sessionId: string, expired: boolean): Promise<boolean> {
+// end within QUICK_END_MS of arming is a failure and waits its backoff, off the caller's path (the
+// end notice's prompt returns at once); past the last, the channel is given up. `armed` runs once
+// a re-arm succeeded.
+export async function rearmChannel($: any, sessionId: string, expired: boolean, armed: () => void): Promise<void> {
   const now = await $.clock.now()
   if (expired) failures = 0
   else if (now - armedAt < QUICK_END_MS) {
     failures++
     if (failures > REARM_BACKOFF_MS.length) {
       await disarm($, 'the events channel kept failing; Hotline mail comes with your prompts')
-      return false
+      return
     }
     waiting = true
-    try {
-      await $.clock.sleep(REARM_BACKOFF_MS[failures - 1])
-    } finally {
-      waiting = false
-    }
+    const ms = REARM_BACKOFF_MS[failures - 1]
+    void (async () => {
+      try {
+        await $.clock.sleep(ms)
+      } finally {
+        waiting = false
+      }
+      if (sessionOf === sessionId && (await armChannel($, sessionId))) armed()
+    })().catch(err => $.ui.log(`hotline: events re-arm failed: ${(err as Error).message}`, { to: 'debug' }))
+    return
   }
-  return await armChannel($, sessionId)
+  if (await armChannel($, sessionId)) armed()
 }
 
 // The file's lines past `delivered` go to `pending` as their framed messages, less any already

@@ -90,7 +90,7 @@ function engine(
   // `dropPrompts`: the prompt never enters (a settings hook's block beneath, a Stop, a host's limit).
   // `grant`: the one read address that works; a join or a read replaces it, `bound: false` spends it.
   // `gone`: the next read is refused with this tool error, as for a member unknown or left.
-  const state = { sessionId, bound: false, grant: '', grants: 0, gone: undefined as any, dropPrompts: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false, agentRows: [bubbles] as any[], agentsMiss: false, display, indexMs: 0, nativeAnswer: undefined as any, nativeListed: NATIVE_DESCRIPTION.slice(0, 300), checks: {} as Record<string, string>, nativeDown: false, tailAlive: true, mtimes: {} as Record<string, number>, failWrites: false, failWritesTo: '', stopThrows: false, throwPrompts: false, denyMonitor: false, promptMs: 0 }
+  const state = { sessionId, bound: false, grant: '', grants: 0, gone: undefined as any, dropPrompts: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false, agentRows: [bubbles] as any[], agentsMiss: false, display, indexMs: 0, nativeAnswer: undefined as any, nativeListed: NATIVE_DESCRIPTION.slice(0, 300), checks: {} as Record<string, string>, nativeDown: false, tailAlive: true, mtimes: {} as Record<string, number>, failWrites: false, failWritesTo: '', stopThrows: false, throwPrompts: false, denyMonitor: false, promptMs: 0, joinMs: 0, joining: 0, readDuringJoin: false }
   // The Monitors armed, the task ids stopped, and every `$.process.run` argv.
   const monitors: { command: string; description: string; timeout_ms: number; at: number }[] = []
   const stops: string[] = []
@@ -199,6 +199,7 @@ function engine(
     return at
   }
   const inboxNext = (e: any) => {
+    if (state.joining) state.readDuringJoin = true
     const m = GRANT.exec(e.uri)
     if (state.gone) {
       const gone = state.gone
@@ -240,6 +241,15 @@ function engine(
     if (e.tool === 'mcp__plugin_hotline_a2a__join') {
       const { tool, tool_use_id, ...args } = e
       joins.push(args)
+      // `joinMs`: a join takes this long; a read meanwhile is recorded.
+      if (state.joinMs) {
+        state.joining++
+        try {
+          await clock.sleep(state.joinMs)
+        } finally {
+          state.joining--
+        }
+      }
       if (state.refuseJoin) return { deny: `join refused for ${args.member_id}` }
       if (denyTitle && args.title !== undefined) return { deny: 'connection reset' }
       if (refuseTitle && args.title !== undefined) return mcpError('title: Value error, title is at most 200 characters')
@@ -410,6 +420,13 @@ function start($: any, { channel = true } = {}) {
 // S2's event: `session.end`, reason 'other' for a finished run.
 function endSession($: any) {
   return $.session.end({ reason: 'other', sessionId: 's1' } as any)
+}
+
+// `/clear`, as 2.1.345 raises it: `session.end` with reason 'clear' and no `session.start`; the
+// process goes on under a new session id.
+async function clearChat($: any, state: any, sid = 's2') {
+  await $.session.end({ reason: 'clear', sessionId: state.sessionId } as any)
+  state.sessionId = sid
 }
 
 test("Hotline's join, leave and send_message are hidden everywhere, the built-in SendMessage in the main loop only", {}, async ($, on) => {
@@ -638,9 +655,7 @@ test('/clear starts a new member', {}, async ($, on) => {
   const { joins, state } = engine(on)
   await start($)
   await $.prompt.submit(typed('hi'))
-  await endSession($)
-  state.sessionId = 's2'
-  await start($)
+  await clearChat($, state)
   await $.prompt.submit(typed('hi'))
   expect(joins.map(j => j.member_id)).toEqual(['claude:s1', 'claude:s2'])
 })
@@ -1082,8 +1097,7 @@ test('after /clear, tool calls read nothing until the new session joins', {}, as
   await start($)
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO)
-  state.sessionId = 's2'
-  await start($)
+  await clearChat($, state)
   await clock.advance(31_000)
   const before = reads.length
   const r: any = await $.tool.call({ tool: 'Bash', command: 'true' } as any)
@@ -1331,8 +1345,8 @@ test('a /clear after a dropped prompt discards the mail it kept', {}, async ($, 
   state.dropPrompts = true
   await $.prompt.submit(typed('one'))
   state.dropPrompts = false
-  state.sessionId = 's2'
-  await start($)
+  await clearChat($, state)
+  inbox.length = 0                     // the new member's box is empty
   await $.prompt.submit(typed('two'))
   expect(prompts).toEqual(['two'])
 })
@@ -2506,13 +2520,17 @@ test('a tail gone at the timeout waits for the expiry notice', {}, async ($, on)
   expect(monitors.length).toBe(2)
 })
 test('/clear stops the old channel and removes its files', {}, async ($, on) => {
-  const { state, stops, files } = engine(on)
+  const { state, stops, files, monitors } = engine(on)
   await start($); await $.prompt.submit(typed('hi'))
   const old = await eventsPath('s1')
   expect(old in files).toBe(true)
-  state.sessionId = 's2'; await start($)
+  await clearChat($, state)
   expect(stops).toEqual(['mon1'])
   for (const p of [old, `${old}.msgs`, `${old}.json`]) expect(p in files).toBe(false)
+  // The new session's first prompt arms again, on its own file.
+  await $.prompt.submit(typed('fresh'))
+  expect(monitors.length).toBe(2)
+  expect(monitors[1].command).toBe(monitorCommand(await eventsPath('s2')))
 })
 test('session end removes the files, even when TaskStop throws', {}, async ($, on) => {
   const { state, files, stops } = engine(on)
@@ -2782,8 +2800,10 @@ test('channel on, /clear after a dropped delivery discards the mail it kept', {}
   await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
   await $.prompt.submit(typed('dropped too'))
   state.dropPrompts = false
-  state.sessionId = 's2'; await start($)
+  await clearChat($, state)
+  inbox.length = 0                     // the new member's box is empty
   await $.prompt.submit(typed('fresh'))
+  await clock.advance(POLL_MIN_MS)
   expect(prompts.join('\n')).not.toContain('Bubbles says hello.')
 })
 // Mail whose id no event URI can carry: it has no line, so it waits in `pending` for a prompt.
@@ -2939,7 +2959,7 @@ test('a late reply after /clear is not written to the new chat', {}, async ($, o
   await start($); await $.prompt.submit(typed('hi'))
   const p = send($, { to: 'default/bubbles', message: 'hello' })
   await clock.advance(INLINE_WAIT_MS); await p
-  state.sessionId = 's2'; await start($); await $.prompt.submit(typed('fresh'))
+  await clearChat($, state); await $.prompt.submit(typed('fresh'))
   await clock.advance(30_000)
   expect(fileLines(files, await eventsPath('s2'))).toEqual([])
   await $.prompt.submit(typed('next'))
@@ -3080,4 +3100,102 @@ test('not armed, the send is unchanged', {}, async ($, on) => {
   const r: any = await p
   expect(hotlineSends[0].wait_seconds).toBe(undefined)
   expect(r.result).toContain('PEER-REPLY')
+})
+
+// Final review.
+test('/clear re-arms for the new session, and nothing of the old one leaks', {}, async ($, on) => {
+  const { clock, state, inbox, files, monitors, prompts, answerWith } = lateEngine(on)
+  answerWith(slow(clock, 40_000))
+  await start($); await $.prompt.submit(typed('hi'))
+  // The old session: mail handed back to pending, and a send left running.
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  state.dropPrompts = true
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  state.dropPrompts = false
+  const p = send($, { to: 'default/bubbles', message: 'hello' })
+  await clock.advance(INLINE_WAIT_MS); await p
+  await clearChat($, state)
+  inbox.length = 0
+  await $.prompt.submit(typed('fresh'))
+  expect(monitors.length).toBe(2)
+  await clock.advance(30_000)
+  // New mail goes through the new session's channel.
+  inbox.push(M2); await clock.advance(POLL_MIN_MS)
+  expect(fileLines(files, await eventsPath('s2'))).toEqual([mailLine(M2)])
+  await $.prompt.submit(typed('next'))
+  const all = prompts.join('\n')
+  expect(all).not.toContain('Bubbles says hello.')
+  expect(all).not.toContain('PEER-REPLY')
+})
+test("a subagent's Hotline send waits inline, as before the channel", {}, async ($, on) => {
+  const { clock, files, hotlineSends, answerWith } = lateEngine(on)
+  answerWith(slow(clock, 40_000))
+  await start($); await $.prompt.submit(typed('hi'))
+  const p = send($, { to: 'default/bubbles', message: 'hello', agentId: 'a1' })
+  await clock.advance(40_000)
+  expect(((await p) as any).result).toContain('PEER-REPLY')
+  expect(hotlineSends[0].wait_seconds).toBe(undefined)
+  expect(fileLines(files, await eventsPath('s1'))).toEqual([])
+})
+test("a read another plugin forwards (kb-agents' read_resource) is refused and confirms nothing", {
+  plugins: [
+    {
+      name: 'kb-agents',
+      register: on => {
+        on('tool.call', { tool: 'Glob' }, async $ => {
+          try {
+            const inner: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'kb', uri: 'hotline-event://m/1-0' } as any)
+            return { result: JSON.stringify(inner) } as any
+          } catch (err) {
+            return { result: `threw: ${(err as Error).message}` } as any
+          }
+        })
+      },
+    },
+  ],
+}, async ($, on) => {
+  const { clock, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  await modelStop($, 'mon1')
+  const r: any = await $.tool.call({ tool: 'Glob', pattern: '*' } as any)
+  expect(String(r.result)).toContain("Hotline events are the main conversation's.")
+  expect(String(r.result)).not.toContain('Bubbles says hello.')
+  await $.prompt.submit(typed('next'))
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+})
+test("a foreign notice quoting the channel's task id goes on untouched", {}, async ($, on) => {
+  const { prompts, monitors } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const text = notice(['the log says <task-id>mon1</task-id> and [Monitor expired'], 'bash7')
+  const r: any = await $.prompt.submit({ text, wait: false, origin: { kind: 'task-notification' } } as any)
+  expect(r.drop).toBe(undefined)
+  expect(prompts.at(-1)).toBe(text)
+  expect(monitors.length).toBe(1)
+})
+test("a quick end's backoff never holds its notice's prompt", {}, async ($, on) => {
+  const { clock, monitors } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const r: any = await $.prompt.submit(monitorFailed('mon1'))
+  expect(r.drop).toBe('hotline: events channel re-armed')
+  expect(monitors.length).toBe(1)
+  await clock.advance(REARM_BACKOFF_MS[0])
+  expect(monitors.length).toBe(2)
+})
+test('mail waiting at the arming prompt comes with that prompt', {}, async ($, on) => {
+  const { inbox, prompts, monitors } = engine(on)
+  inbox.push(HELLO)
+  await start($); await $.prompt.submit(typed('hi'))
+  expect(monitors.length).toBe(1)
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+})
+test("a poll never reads while a prompt joins", {}, async ($, on) => {
+  const { clock, state, inbox } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  state.joinMs = 20_000; inbox.push(HELLO)
+  const p = $.prompt.submit(typed('again'))
+  await clock.advance(POLL_MIN_MS)
+  await clock.advance(10_000)
+  await p
+  expect(state.readDuringJoin).toBe(false)
 })

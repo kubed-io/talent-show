@@ -207,6 +207,26 @@ async function serverTools($: any): Promise<Set<string> | undefined> {
   }
 }
 
+// A new session (session start, or `/clear`'s session end): nothing of the old one's carries over,
+// and its channel starts unarmed and on. Process-wide state (the launch folder, the argv, the
+// wrapper, the first prompt's wait) stays.
+function resetSession(): void {
+  member = undefined
+  grant = undefined
+  pending = []
+  delivered = new Recent(RECENT_MS, RECENT_MAX)
+  seen.clear()
+  lastRead = 0
+  resetChannel()
+  generation++
+  polling = false
+  wakeUp?.abort()
+  wakeUp = undefined
+  armSeen = 0
+  sends = 0
+  inFlight.clear()
+}
+
 // Framed messages that didn't reach the model through the channel: they go with the next
 // delivery, at a prompt or mid-turn, in order. A key already held is not held twice.
 export function keepPending(items: Held[], { front = false }: { front?: boolean } = {}): void {
@@ -412,10 +432,11 @@ async function drainNow($: any, o: Options): Promise<Batch> {
 }
 
 // One read at a time: waits for any read in flight, then reads. Only for a joined chat.
-async function exclusive<T>(read: () => Promise<T>, none: T): Promise<T> {
+// `joined: false` runs it unjoined too (a prompt's join: no poll reads while it joins).
+async function exclusive<T>(read: () => Promise<T>, none: T, { joined = true }: { joined?: boolean } = {}): Promise<T> {
   // A loop, not a helper: with nothing in flight it must not yield before `reading` is set.
   while (reading) await reading.catch(() => undefined)
-  if (!member) return none
+  if (joined && !member) return none
   const mine = read()
   reading = mine
   try {
@@ -705,7 +726,8 @@ export const register: Register = (on, options) => {
     if (wrong) return { result: wrong, isError: true }
     if (isHotlineAddress(args.to)) {
       touchPoller()
-      if (!channelArmed() || !id) return answer($, await hotlineSend($, args), id)
+      // A subagent waits inline, as in 0.3.2: its late reply would land in the main chat's channel.
+      if (!channelArmed() || !id || (e as any).agentId !== undefined) return answer($, await hotlineSend($, args), id)
       const sent = await racedSend($, hotlineCall(args), args.wait_seconds, id)
       return 'late' in sent ? { result: LATER(String(args.to)) } : answer($, sent.r, id)
     }
@@ -735,7 +757,8 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: 'ReadMcpResourceTool' }, async ($, e, next) => {
     const uri = String((e as any).uri ?? '')
     if (new RegExp(`^\\s*${EVENT_SCHEME}:`, 'i').test(uri)) {
-      if (isSubagent(e)) return { deny: EVENTS_DENY }
+      // Only the model's own read: kb-agents forwards a subagent's read_resource with no agentId.
+      if (!isModelCall(next) || isSubagent(e)) return { deny: EVENTS_DENY }
       const framed = await readEvent($, uri)
       const key = eventKey(uri)
       if (framed === undefined || key === undefined) {
@@ -786,19 +809,8 @@ export const register: Register = (on, options) => {
   // `/clear`; its mail is dropped, as `pending` is), then stale files of other sessions go.
   on('session.start', async ($, e, next) => {
     await stopChannel($, { remove: true })
+    resetSession()
     launchCwd = e.cwd
-    member = undefined
-    grant = undefined
-    pending = []
-    delivered = new Recent(RECENT_MS, RECENT_MAX)
-    resetChannel()
-    generation++
-    polling = false
-    wakeUp?.abort()
-    wakeUp = undefined
-    armSeen = 0
-    sends = 0
-    inFlight.clear()
     started = e
     argv = await readArgv($)
     await sweepEvents($, String(await $.session.id()))
@@ -871,15 +883,17 @@ export const register: Register = (on, options) => {
     }
     if (notice?.kind === 'ended') {
       // A new arm's first poll comes soon: it writes the mail `pending` holds into the channel.
-      if (await rearmChannel($, String(await $.session.id()), notice.expired)) touchPoller()
+      await rearmChannel($, String(await $.session.id()), notice.expired, touchPoller)
       return { drop: REARMED }
     }
-    while (reading) await reading.catch(() => undefined)
-    await ensureJoined($, o)
+    await exclusive(() => ensureJoined($, o), undefined, { joined: false })
+    const wasArmed = channelArmed()
     if (member && channelWanted(started, argv) && (await armChannel($, member.sessionId))) startPoller($, o)
     touchPoller()
     if (!member || !mailOrigin(e.origin) || e.command || e.isMeta) return next(e)
-    const batch = await drain($, o)
+    // The prompt that arms takes the mail already waiting, as before the channel: the first poll is
+    // POLL_MIN_MS away.
+    const batch = !wasArmed && channelArmed() ? await exclusive(() => drainNow($, o), { items: [], extra: [] } as Batch) : await drain($, o)
     if (!batch.items.length && !batch.extra.length) return next(e)
     return deliver($, batch, blocks => next({ ...e, context: [...(e.context ?? []), ...blocks] }))
   })
@@ -896,11 +910,12 @@ export const register: Register = (on, options) => {
   // event can't call MCP (S2), so the leave is tried and its failure kept to debug; the member
   // lapses offline on Hotline's side. The membership is cleared either way.
   // The channel's Monitor is stopped and its files removed, a TaskStop failure caught.
+  // A `/clear` raises only this (reason `clear`, no session.start): the reset here is what lets the
+  // new session join, arm and read afresh, with nothing of the old one's.
   on('session.end', async ($, e, next) => {
     await stopChannel($, { remove: true })
     const was = member
-    member = undefined
-    grant = undefined
+    resetSession()
     if (was) {
       try {
         const r = await ownCall($, { tool: hotlineTool('leave'), member_id: memberId(was.sessionId) })
