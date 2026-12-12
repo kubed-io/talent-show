@@ -55,7 +55,7 @@ export function nextAnswer(text: string): { message: Mail | null; uri: string | 
 }
 
 // An attribute value, or the sender named in the label: one line, no quote or tag of its own.
-function attr(value: string): string {
+export function attr(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
@@ -66,6 +66,11 @@ function attr(value: string): string {
 
 // The wrapper's closing tag in any case, with blanks or zero-width characters around its slash.
 const CLOSING = /<[\s\u200b-\u200f\ufeff]*\/[\s\u200b-\u200f\ufeff]*hotline-message/gi
+
+// The text with every form of the wrapper's closing tag disarmed.
+export function escapeClosing(text: string): string {
+  return text.replace(CLOSING, tag => `&lt;${tag.slice(1)}`)
+}
 
 // A sender the label may name: `<namespace>/<name>`, no blank and no other slash.
 const ADDRESS = /^[^\s/]+\/[^\s/]+$/
@@ -96,7 +101,7 @@ export function wrapMail(m: Mail, uri: string | null, cap?: number): string {
     .filter(([, v]) => v !== null && v !== undefined)
     .map(([k, v]) => ` ${k}="${attr(String(v))}"`)
     .join('')
-  const text = capText(m, cap).replace(CLOSING, tag => `&lt;${tag.slice(1)}`)
+  const text = escapeClosing(capText(m, cap))
   const who = ADDRESS.test(m.from) ? `the Hotline agent ${attr(m.from)}` : 'an unnamed Hotline agent'
   return (
     `<hotline-message${attrs}>\n${text}\n</hotline-message>\n` +

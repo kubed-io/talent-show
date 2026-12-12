@@ -15,7 +15,10 @@ import {
 } from './hotline.ts'
 import { AGENTS_INDEX, agentRows, agentsSection, hotlineTitle, nativeNames, ownName } from './agents.ts'
 import {
+  INLINE_WAIT_MS,
   INPUT_SCHEMA,
+  LATER,
+  MAX_WAIT_S,
   NATIVE,
   SUBAGENT_LOCAL,
   WRAPPER,
@@ -27,6 +30,13 @@ import {
   isUnreachable,
   misfit,
   nativeArgs,
+  failedBlock,
+  noReplyBlock,
+  outcomeText,
+  replyBlock,
+  replyKey,
+  sendOutcome,
+  stillWorking,
   stricter,
   wrapperDescription,
 } from './send.ts'
@@ -47,11 +57,13 @@ import {
   readEvent,
   rearmChannel,
   refreshFiles,
+  repeatOf,
   resetChannel,
   settled,
   stopChannel,
   sweepEvents,
   writeEvents,
+  type LineEvent,
 } from './channel.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5); an
@@ -88,8 +100,9 @@ let lastRead = 0
 // would lose a message. One at a time, and one in flight is never abandoned.
 let reading: Promise<unknown> | undefined
 // A framed message waiting for the next delivery: `key` for the delivery rule; `line` while it
-// can still go through the channel (mail read from the inbox and never written to it).
-export type Held = { framed: string; key?: string; line?: string }
+// can still go through the channel (mail read from the inbox and never written to it); `alias`,
+// the key of a reply the same text repeats (hotline#120's notice), delivered as one with it.
+export type Held = { framed: string; key?: string; line?: string; alias?: string }
 // Mail that never reached the model (a `next` that threw, a prompt or notice dropped beneath, the
 // channel's hand-back): `_next` has acknowledged it or will, so it goes first in the next
 // delivery, at a prompt or mid-turn. Kept by key: one held message per key, and a key confirmed
@@ -210,13 +223,27 @@ export function keepPending(items: Held[], { front = false }: { front?: boolean 
   else pending.push(...fresh)
 }
 
-// Up to `max` held messages for a delivery, less any whose key was confirmed meanwhile.
+// Up to `max` held messages for a delivery, less any whose key was confirmed meanwhile, and less
+// mail repeating a reply confirmed or held before it, or a reply such mail repeats.
 // Taken keys are in flight until their delivery confirms them or hands them back: a notice in
 // that gap counts them as delivered.
 async function takePending($: any, max: number): Promise<Held[]> {
   if (!pending.length) return []
-  const done = await settled($, pending.flatMap(h => (h.key === undefined ? [] : [h.key])))
-  pending = pending.filter(h => h.key === undefined || !done.has(h.key))
+  const done = await settled($, pending.flatMap(h => (h.key === undefined ? [] : [h.key, repeatOf(h.key), ...(h.alias ? [h.alias] : [])])))
+  const replies = new Set<string>()
+  const repeats = new Set<string>()
+  pending = pending.filter(h => {
+    if (h.key === undefined) return true
+    if (done.has(h.key)) return false
+    if (h.alias !== undefined) {
+      if (done.has(h.alias) || replies.has(h.alias)) return false
+      repeats.add(h.alias)
+    } else if (h.key.startsWith('r:')) {
+      if (done.has(repeatOf(h.key)) || repeats.has(h.key)) return false
+      replies.add(h.key)
+    }
+    return true
+  })
   const taken = pending.splice(0, max)
   for (const h of taken) if (h.key !== undefined) inFlight.add(h.key)
   return taken
@@ -226,9 +253,21 @@ async function takePending($: any, max: number): Promise<Held[]> {
 export const inFlight = new Set<string>()
 
 // A message read from the inbox, held for delivery: its key, framed text and channel line.
-function held(message: Mail, uri: string | null, cap?: number): Held {
+function held(message: Mail, uri: string | null, cap?: number, alias?: string): Held {
   const key = `m:${message.id}`
-  return { key, framed: wrapMail(message, uri, cap), ...(isEventId(message.id) ? { line: previewLine(key, 'mail', message.from, message.text) } : {}) }
+  return {
+    key,
+    framed: wrapMail(message, uri, cap),
+    ...(isEventId(message.id) ? { line: previewLine(key, 'mail', message.from, message.text) } : {}),
+    ...(alias ? { alias } : {}),
+  }
+}
+
+// The reply key a message of a task repeats, if it has the same text: hotline#120 mails a member
+// its finished task (MAIL-22), which may be the reply the wrapper already delivered.
+function replyAlias(message: Mail): string | undefined {
+  const task = message.task_id
+  return typeof task === 'string' && isEventId(task) ? replyKey(task, message.text) : undefined
 }
 
 // The parent's argv (S3), or '' when it can't be read.
@@ -323,8 +362,9 @@ function firstSight(id: string): boolean {
 // before it gave. A miss, or no address left, joins again and reads once more at the join's
 // address; a second miss ends it. A message given again is read past; the reads stop at twice
 // MAX_MAIL whatever comes. `more`: how many still wait when it stopped full.
-async function readInbox($: any, o: Options, room: number): Promise<{ mail: { message: Mail; uri: string | null }[]; more: number }> {
-  const mail: { message: Mail; uri: string | null }[] = []
+// A message repeating a reply already delivered (its alias confirmed) is read past too.
+async function readInbox($: any, o: Options, room: number): Promise<{ mail: { message: Mail; uri: string | null; alias?: string }[]; more: number }> {
+  const mail: { message: Mail; uri: string | null; alias?: string }[] = []
   let more = 0
   let rejoined = false
   try {
@@ -342,7 +382,9 @@ async function readInbox($: any, o: Options, room: number): Promise<{ mail: { me
       grant = n.next ?? undefined
       if (!n.message) break
       if (!firstSight(n.message.id)) continue
-      mail.push({ message: n.message, uri: n.uri })
+      const alias = replyAlias(n.message)
+      if (alias && delivered.has(alias, await $.clock.now())) continue
+      mail.push({ message: n.message, uri: n.uri, alias })
       if (mail.length === room) more = n.remaining
     }
     return { mail, more }
@@ -364,7 +406,8 @@ async function drainNow($: any, o: Options): Promise<Batch> {
     return { items, extra: [] }
   }
   const { mail, more } = await readInbox($, o, room)
-  items.push(...mail.map(m => held(m.message, m.uri)))
+  const keys = new Set(items.map(h => h.key))
+  items.push(...mail.filter(m => !m.alias || !keys.has(m.alias)).map(m => held(m.message, m.uri, undefined, m.alias)))
   return { items, extra: more > 0 ? [moreLine(more)] : [] }
 }
 
@@ -389,13 +432,11 @@ async function drain($: any, o: Options): Promise<Batch> {
   return await exclusive(() => drainNow($, o), { items: [], extra: [] } as Batch)
 }
 
-type LineEvent = { key: string; line: string; framed: string }
-
 // The inbox's mail as channel events, MAX_MAIL at most, and a more-line event (key `n:<time>`,
 // never stored or confirmed) when more wait. Mail no event URI can name has no line.
 async function drainEvents($: any, o: Options): Promise<{ events: Held[]; more: LineEvent | undefined }> {
   const { mail, more } = await readInbox($, o, MAX_MAIL)
-  const events = mail.map(({ message, uri }) => held(message, uri, EVENT_MAX))
+  const events = mail.map(({ message, uri, alias }) => held(message, uri, EVENT_MAX, alias))
   const line = more > 0 ? moreEventLine(more) : undefined
   return { events, more: line ? { key: `n:${await $.clock.now()}`, line, framed: line } : undefined }
 }
@@ -482,6 +523,7 @@ function startPoller($: any, o: Options): void {
 // is not: the next read counts again).
 async function deliver<T>($: any, { items, extra }: Batch, send: (blocks: string[]) => Promise<T>): Promise<T> {
   const keys = items.flatMap(h => (h.key === undefined ? [] : [h.key]))
+  const aliases = items.flatMap(h => (h.alias === undefined ? [] : [repeatOf(h.alias)]))
   const release = () => keys.forEach(k => inFlight.delete(k))
   const keep = () => {
     release()
@@ -496,7 +538,7 @@ async function deliver<T>($: any, { items, extra }: Batch, send: (blocks: string
   }
   if ((r as any)?.drop !== undefined) keep()
   else {
-    await confirmKeys($, keys)
+    await confirmKeys($, [...keys, ...aliases])
     release()
   }
   return r
@@ -530,6 +572,68 @@ function hotlineCall(args: Record<string, unknown>): Record<string, unknown> {
 
 async function hotlineSend($: any, args: Record<string, unknown>): Promise<any> {
   return await relay($, hotlineCall(args))
+}
+
+// The session's Hotline sends so far: a send that fails before it has a task is `send-<n>`.
+let sends = 0
+
+// A Hotline send while the channel is armed: Hotline waits up to MAX_WAIT_S, the call up to the
+// model's `wait_seconds` (INLINE_WAIT_MS when it gives none). The answer in time, or `late` once
+// the inline wait ran out: the call goes on, on this `$`, and its answer arrives as an event.
+// Armed means joined, so the session is the member's. The inline wait starts before anything
+// else is awaited, so it counts from the call.
+async function racedSend($: any, call: Record<string, unknown>, waitSeconds: unknown, sessionId: string): Promise<{ r: any } | { late: true }> {
+  const ms = Math.min(typeof waitSeconds === 'number' && waitSeconds >= 0 ? waitSeconds * 1000 : INLINE_WAIT_MS, MAX_WAIT_S * 1000)
+  const late = Symbol('late')
+  const stop = new AbortController()
+  const timer = ms <= 0 ? Promise.resolve(late) : $.clock.sleep(ms, { signal: stop.signal }).then(() => late, () => new Promise<never>(() => {}))
+  const n = ++sends
+  const running = relay($, { ...call, wait_seconds: MAX_WAIT_S })
+  let r: any
+  try {
+    r = await Promise.race([running, timer])
+  } finally {
+    stop.abort()
+  }
+  if (r !== late) return { r }
+  void lateReply($, running, String(call.to), n, sessionId)
+  return { late: true }
+}
+
+// A late answer, as an event: the reply, a send still unanswered at Hotline's wait, or a failure.
+async function lateEvent($: any, r: any, to: string, n: number, sessionId: string): Promise<LineEvent> {
+  const a = await answer($, r, sessionId)
+  const outcome = a.deny === undefined && !a.isError ? sendOutcome({ result: a.result }) : undefined
+  const task = outcome && isEventId(outcome.task_id) ? outcome.task_id : `send-${n}`
+  if (a.deny !== undefined || a.isError) {
+    const error = String(a.deny ?? a.result)
+    const key = `r:${task}:failed`
+    return { key, line: previewLine(key, 'failed', to, error), framed: failedBlock(to, error) }
+  }
+  if (outcome && stillWorking(outcome)) {
+    const key = `r:${task}:none`
+    return { key, line: previewLine(key, 'none', to, `task ${task}`), framed: noReplyBlock(to, task) }
+  }
+  const o = outcome ?? { task_id: '', context_id: null, agent: to, state: 'completed', message: String(a.result), status_message: null }
+  const text = outcomeText(o)
+  const key = replyKey(task, text)
+  return { key, line: previewLine(key, 'reply', o.agent || to, text), framed: scrubMember(replyBlock(o, to), sessionId) }
+}
+
+// The call left running past its inline wait. Its answer goes to this session's channel; with the
+// channel off by then, to `pending`. A session that ended meanwhile (`/clear`, the end) gets
+// nothing: one debug line.
+async function lateReply($: any, running: Promise<any>, to: string, n: number, sessionId: string): Promise<void> {
+  try {
+    const ev = await lateEvent($, await running, to, n, sessionId)
+    if (String(await $.session.id()) !== sessionId) {
+      await $.ui.log('hotline: a late Hotline reply came after its session ended; dropped', { to: 'debug' })
+      return
+    }
+    if (!(await writeEvents($, [ev]))) keepPending([ev])
+  } catch (err) {
+    await $.ui.log(`hotline: a late Hotline reply was lost: ${scrubMember((err as Error).message, sessionId)}`, { to: 'debug' })
+  }
 }
 
 // The session's verdict on a call the wrapper would make; a check that throws is a deny.
@@ -599,7 +703,9 @@ export const register: Register = (on, options) => {
     if (wrong) return { result: wrong, isError: true }
     if (isHotlineAddress(args.to)) {
       touchPoller()
-      return answer($, await hotlineSend($, args), id)
+      if (!channelArmed() || !id) return answer($, await hotlineSend($, args), id)
+      const sent = await racedSend($, hotlineCall(args), args.wait_seconds, id)
+      return 'late' in sent ? { result: LATER(String(args.to)) } : answer($, sent.r, id)
     }
     if ((e as any).agentId !== undefined) return { result: SUBAGENT_LOCAL, isError: true }
     const native = await relay($, { tool: NATIVE, ...nativeArgs(args) })
@@ -608,7 +714,9 @@ export const register: Register = (on, options) => {
       const call = hotlineCall({ ...args, to: fallback })
       if ((await checkCall($, call)).decision === 'allow') {
         touchPoller()
-        const r = await relay($, call)
+        const sent = channelArmed() && id ? await racedSend($, call, undefined, id) : { r: await relay($, call) }
+        if ('late' in sent) return { result: LATER(fallback) }
+        const r = sent.r
         if (r?.deny === undefined && !r?.isError) return answer($, r, id)
       }
     }
@@ -687,6 +795,7 @@ export const register: Register = (on, options) => {
     wakeUp?.abort()
     wakeUp = undefined
     armSeen = 0
+    sends = 0
     inFlight.clear()
     started = e
     argv = await readArgv($)

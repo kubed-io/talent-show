@@ -919,6 +919,21 @@ git commit -S -m "hotline: mail through the events channel; prompts and tool res
 
 ### Task 8: Late replies through the wrapper
 
+> **Changed while implementing (2026-12-12).** The reply hash is a synchronous SHA-256
+> (`sha256Hex` in `send.ts`, checked against `crypto.subtle`): a `crypto.subtle` digest resolves
+> off the event loop the mock clock settles, so a poll's write landed after the poll. A reply's
+> hashed text is Hotline's own wording of a settled task's notice (`outcomeText`, hotline#120
+> `notices.body`: `message` when completed, message and status when `input_required`, the reason
+> otherwise), so a late reply and #120's notice of the same task carry one key. Mail of a task
+> carries that key as its `alias` (`Held.alias`, the store's `alias`), and the two dedupe both
+> ways: mail repeating a reply confirmed, written or held is read past or left out; a reply some
+> mail repeats (delivered, written or held) is left out. A confirmed mail marks its alias in the
+> delivery set as `repeatOf(key)` (`a:<key>`), never the key itself, so two mails of one task with
+> the same text never stand in for each other. The race starts its timer before any await; armed
+> means joined, so the session id is the member's. The bare-name fallback to `default/<name>`
+> races too. A failed send's late answer is an error result (a mock that throws is skipped). Two
+> 0.3.2 wrapper tests that assert the exact send run with `start($, { channel: false })`.
+
 **Files:**
 - Modify: `plugins/hotline/hooks/send.ts`, `plugins/hotline/hooks/register.ts` (`tool.run` on
   `WRAPPER`, `hotlineSend`)

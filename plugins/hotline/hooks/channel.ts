@@ -32,8 +32,16 @@ export const STOPPED = 'the events channel was stopped; Hotline mail comes with 
 export const TAIL_GONE = "the events channel's watch ended early; Hotline mail comes with your prompts until the next session"
 
 // The full framed message of each key, beside the events file; `done`, when its delivery was
-// confirmed (kept across a reload, where the delivery rule's set is not).
-export type Store = Record<string, { framed: string; at: number; done?: number }>
+// confirmed (kept across a reload, where the delivery rule's set is not); `alias`, the key of the
+// same text by another path (mail repeating a reply, hotline#120), confirmed with it.
+export type Store = Record<string, { framed: string; at: number; done?: number; alias?: string }>
+// A mail repeating reply `key` was delivered: the delivery rule's set holds this, never `key`
+// itself, so mail only ever stands in for a reply, never for other mail.
+export function repeatOf(key: string): string {
+  return `a:${key}`
+}
+// An event to write: its key, its line, its framed message, and the key it may repeat.
+export type LineEvent = { key: string; line: string; framed: string; alias?: string }
 // The channel's state beside the events file (`<path>.json`), so a reload of the plugin picks up
 // where it left off: the Monitor to stop, the delivered prefix, a stop that holds.
 type Sidecar = { taskId: string | null; delivered: number; stopped: boolean }
@@ -318,13 +326,19 @@ export async function armChannel($: any, sessionId: string): Promise<boolean> {
 // Appends each event's line and keeps its framed message, in one step. Keys already confirmed or
 // already written are left out. A key that is no event's (the more-line's `n:<time>`) is written
 // as its line only: never stored, recorded or confirmed. False (never a throw) when not armed or
-// the write failed: the caller then hands the framed messages to `pending`.
-export async function writeEvents($: any, events: { key: string; line: string; framed: string }[]): Promise<boolean> {
+// the write failed: the caller then hands the framed messages to `pending`. Mail repeating a reply
+// confirmed or still in the file, and a reply some mail repeats likewise, is left out too: the
+// other is delivered instead.
+export async function writeEvents($: any, events: LineEvent[]): Promise<boolean> {
   if (!taskId || !path) return false
   try {
     const now = await $.clock.now()
     await mutate($, ({ text, store }) => {
-      const fresh = events.filter(ev => !isDone(ev.key, now, store) && !(ev.key in store))
+      const live = (k: string | undefined) => k !== undefined && (confirmed.has(k, now) || (k in store && store[k].done === undefined))
+      const repeated = new Set(Object.values(store).flatMap(v => (v.alias !== undefined && v.done === undefined ? [v.alias] : [])))
+      const fresh = events.filter(
+        ev => !isDone(ev.key, now, store) && !(ev.key in store) && !live(ev.alias) && !repeated.has(ev.key) && !confirmed.has(repeatOf(ev.key), now),
+      )
       const all = [...new Set(fresh.map(ev => ev.key))]
       const keys = all.filter(k => eventKey(eventUri(k)) === k)
       const lines: string[] = []
@@ -332,7 +346,7 @@ export async function writeEvents($: any, events: { key: string; line: string; f
       for (const key of all) {
         const ev = fresh.find(x => x.key === key)!
         lines.push(scrubMember(ev.line, sessionOf).replace(/[\r\n]+/g, ' '))
-        if (keys.includes(key)) next[key] = { framed: scrubMember(ev.framed, sessionOf), at: now }
+        if (keys.includes(key)) next[key] = { framed: scrubMember(ev.framed, sessionOf), at: now, ...(ev.alias ? { alias: ev.alias } : {}) }
       }
       // A more-line alone tells of nothing written.
       if (!keys.length) return { value: undefined }
@@ -411,22 +425,26 @@ export async function onMonitorNotice(
 
 // The keys of a notice that was handed on (or whose messages went to `pending`): confirmed (and
 // marked so in the store), and each leading write whose every key is confirmed counts as
-// delivered. In the queue, so an arm's drop of the delivered prefix never misses it.
+// delivered. In the queue, so an arm's drop of the delivered prefix never misses it. A mail's
+// alias in the store is confirmed with it, as `repeatOf`.
 export async function confirmKeys($: any, keys: string[]): Promise<void> {
   const now = await $.clock.now()
   for (const k of keys) confirmed.add(k, now)
   if (!path) return
-  await mutate($, ({ store }) => ({
-    value: undefined,
-    ...(keys.some(k => store[k] && store[k].done === undefined)
-      ? { store: Object.fromEntries(Object.entries(store).map(([k, v]) => [k, keys.includes(k) && v.done === undefined ? { ...v, done: now } : v])) }
-      : {}),
-    after: () => {
-      const marked = { ...store }
-      for (const k of keys) if (marked[k] && marked[k].done === undefined) marked[k] = { ...marked[k], done: now }
-      while (writes.length && writes[0].keys.every(k => isDone(k, now, marked))) delivered += writes.shift()!.lines
-    },
-  })).catch(() => undefined)
+  await mutate($, ({ store }) => {
+    for (const k of keys) if (store[k]?.alias !== undefined) confirmed.add(repeatOf(store[k].alias!), now)
+    return {
+      value: undefined,
+      ...(keys.some(k => store[k] && store[k].done === undefined)
+        ? { store: Object.fromEntries(Object.entries(store).map(([k, v]) => [k, keys.includes(k) && v.done === undefined ? { ...v, done: now } : v])) }
+        : {}),
+      after: () => {
+        const marked = { ...store }
+        for (const k of keys) if (marked[k] && marked[k].done === undefined) marked[k] = { ...marked[k], done: now }
+        while (writes.length && writes[0].keys.every(k => isDone(k, now, marked))) delivered += writes.shift()!.lines
+      },
+    }
+  }).catch(() => undefined)
 }
 
 // Saves the sidecar if the state changed; never throws.
@@ -482,7 +500,7 @@ async function handBack($: any): Promise<void> {
         value: rest
           .map(line => eventKey(/^(\S+) /.exec(line)?.[1] ?? ''))
           .filter((k): k is string => k !== undefined && !isDone(k, now, store) && store[k] !== undefined)
-          .map(k => ({ key: k, framed: store[k].framed })),
+          .map(k => ({ key: k, framed: store[k].framed, ...(store[k].alias ? { alias: store[k].alias } : {}) })),
         after: () => {
           delivered += rest.length
           writes = []
