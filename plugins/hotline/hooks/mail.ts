@@ -111,6 +111,13 @@ export function moreLine(n: number): string {
     : `${n} more Hotline messages are waiting; they come with your next tool result or prompt.`
 }
 
+// The channel's more-line: the rest of a burst comes in the poller's next write.
+export function moreEventLine(n: number): string {
+  return n === 1
+    ? '1 more Hotline message is waiting; it comes in the next notification.'
+    : `${n} more Hotline messages are waiting; they come in the next notification.`
+}
+
 // Claude Code's rewording of Hotline's miss on a `_next` address (S9), as the whole answer's
 // text: the fixed one or a one-use one, with or without a gateway prefix.
 const MISS_TEXT = /^Resource not found: \S*a2a:\/\/inbox\/(?:_next(?:\/\S*)?|nxt_[0-9a-f]{32})(?:\s|$)/

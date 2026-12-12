@@ -781,6 +781,21 @@ git commit -S -m "hotline: a stopped or vanished Monitor hands mail back; files 
 > more-line, `touchPoller`, `checkChannel` before each read, `pending` written on the first poll, and
 > the hand-off. Tests feed mail through the engine's `inbox`; `channelArmed()` below becomes a
 > behaviour check (e.g. a later poll writing to the file).
+>
+> **Changed while implementing (2026-12-12).** `pending` is kept by key (`Held = { framed, key?,
+> line? }`, `keepPending(items, { front })`, one entry per key): a hand-off to `pending` no longer
+> confirms its keys. Every path checks the delivery set (and the store's `done`, `settled`) before
+> giving a key and confirms it after: a prompt or tool result that delivered `pending`, a notice,
+> a fallback read. So a notice dropped beneath stays unconfirmed and is re-tailed after a re-arm,
+> and whichever path delivers it first wins; the other drops it. The more-line event's `n:<time>`
+> key is written as its line only (never stored, recorded or confirmed). `pending` written as
+> events on the first poll after an arm is the mail read from the inbox and never written (it has
+> a `line`); handed-back mail stays for the prompt. `touchPoller` cuts the current wait to
+> `POLL_MIN_MS` from now, never lengthens it; a re-arm touches it too. Armed, a tool result carries
+> `pending` with no interval (no read is made). The 0.3.2 prompt-mail tests run with `start($, {
+> channel: false })` (25 more). Added after Task 6's review: the poller rewrites the store and
+> sidecar as they are about hourly (`REFRESH_MS`, through `mutate`; the events file is never
+> rewritten, S4), so a live chat idle past `EVENTS_TTL_MS` survives another chat's sweep.
 
 **Files:**
 - Modify: `plugins/hotline/hooks/register.ts` (a poller; `prompt.submit` and the mid-turn

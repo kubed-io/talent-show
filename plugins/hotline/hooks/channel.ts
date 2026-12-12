@@ -115,7 +115,7 @@ function isDone(key: string, now: number, store: Store): boolean {
 // inside the step; then the sidecar is saved if the state changed (a failed save is debug only).
 export function mutate<T>(
   $: any,
-  change: (f: { text: string; store: Store; side?: Sidecar }) => { text?: string; store?: Store; value: T; after?: () => void },
+  change: (f: { text: string; store: Store; side?: Sidecar }) => { text?: string; store?: Store; value: T; after?: () => void; touch?: boolean },
   { side = false }: { side?: boolean } = {},
 ): Promise<T> {
   const step = async (): Promise<T> => {
@@ -136,7 +136,7 @@ export function mutate<T>(
     }
     r.after?.()
     const now = JSON.stringify({ taskId: taskId ?? null, delivered, stopped: held } satisfies Sidecar)
-    if (sideRead && now !== saved && path === at) {
+    if (sideRead && (now !== saved || r.touch) && path === at) {
       try {
         await $.fs.write(`${at}.json`, now)
         saved = now
@@ -159,6 +159,30 @@ export function channelWanted(start: any, argv: string): boolean {
 
 export function channelArmed(): boolean {
   return taskId !== undefined
+}
+
+// When the current Monitor was armed: a new value is a new arm.
+export function channelArmedAt(): number {
+  return armedAt
+}
+
+// Which of these keys were confirmed: in the delivery rule's set, or marked in the store. Never
+// throws: without a store, the set alone.
+export async function settled($: any, keys: string[]): Promise<Set<string>> {
+  const now = await $.clock.now()
+  const done = new Set(keys.filter(k => confirmed.has(k, now)))
+  if (!path || done.size === keys.length) return done
+  try {
+    return await mutate($, ({ store }) => ({ value: new Set(keys.filter(k => isDone(k, now, store))) }))
+  } catch {
+    return done
+  }
+}
+
+// Rewrites the store and the sidecar as they are, so their mtime is now and another chat's sweep
+// (EVENTS_TTL_MS) never takes a live chat's files. The events file is never rewritten (S4).
+export async function refreshFiles($: any): Promise<void> {
+  if (path) await mutate($, ({ store }) => ({ store, value: undefined, touch: true })).catch(() => undefined)
 }
 
 // Off for the rest of the session: given up, denied or stopped.
@@ -292,23 +316,26 @@ export async function armChannel($: any, sessionId: string): Promise<boolean> {
 }
 
 // Appends each event's line and keeps its framed message, in one step. Keys already confirmed or
-// already written are left out. False (never a throw) when not armed or the write failed: the
-// caller then hands the framed messages to `pending`.
+// already written are left out. A key that is no event's (the more-line's `n:<time>`) is written
+// as its line only: never stored, recorded or confirmed. False (never a throw) when not armed or
+// the write failed: the caller then hands the framed messages to `pending`.
 export async function writeEvents($: any, events: { key: string; line: string; framed: string }[]): Promise<boolean> {
   if (!taskId || !path) return false
   try {
     const now = await $.clock.now()
     await mutate($, ({ text, store }) => {
       const fresh = events.filter(ev => !isDone(ev.key, now, store) && !(ev.key in store))
-      const keys = [...new Set(fresh.map(ev => ev.key))]
+      const all = [...new Set(fresh.map(ev => ev.key))]
+      const keys = all.filter(k => eventKey(eventUri(k)) === k)
       const lines: string[] = []
       const next: Store = { ...store }
-      for (const key of keys) {
+      for (const key of all) {
         const ev = fresh.find(x => x.key === key)!
         lines.push(scrubMember(ev.line, sessionOf).replace(/[\r\n]+/g, ' '))
-        next[key] = { framed: scrubMember(ev.framed, sessionOf), at: now }
+        if (keys.includes(key)) next[key] = { framed: scrubMember(ev.framed, sessionOf), at: now }
       }
-      if (!lines.length) return { value: undefined }
+      // A more-line alone tells of nothing written.
+      if (!keys.length) return { value: undefined }
       const base = text === '' || text.endsWith('\n') ? text : `${text}\n`
       // Recorded only once both writes landed: a failed write leaves no write behind.
       const after = () => void writes.push({ at: now, keys, lines: lines.length })
@@ -454,7 +481,7 @@ async function handBack($: any): Promise<void> {
         value: rest
           .map(line => eventKey(/^(\S+) /.exec(line)?.[1] ?? ''))
           .filter((k): k is string => k !== undefined && !isDone(k, now, store) && store[k] !== undefined)
-          .map(k => store[k].framed),
+          .map(k => ({ key: k, framed: store[k].framed })),
         after: () => {
           delivered += rest.length
           writes = []
