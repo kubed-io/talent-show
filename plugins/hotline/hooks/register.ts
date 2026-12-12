@@ -612,7 +612,11 @@ export const register: Register = (on, options) => {
       await confirmKeys($, notice.keys)
       return r
     }
-    if (notice?.kind === 'drop') return { drop: 'hotline: events already delivered' }
+    if (notice?.kind === 'drop') {
+      // Every line already delivered (a reload's leftovers): the delivered count moves past them.
+      await confirmKeys($, [])
+      return { drop: 'hotline: events already delivered' }
+    }
     if (notice?.kind === 'ended') {
       await rearmChannel($, String(await $.session.id()), notice.expired)
       return { drop: REARMED }

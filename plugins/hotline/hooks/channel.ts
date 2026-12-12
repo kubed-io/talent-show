@@ -42,8 +42,11 @@ let sessionOf: string | undefined
 let delivered = 0
 // The writes not yet confirmed, in file order: their keys and how many lines each appended.
 let writes: { at: number; keys: string[]; lines: number }[] = []
-// Off for the session: given up, denied, or stopped.
+// Off for this process: given up, denied, or stopped.
 let stopped = false
+// A real stop (the person's or the model's TaskStop, a dead `tail`): saved, so it holds across a
+// reload. A denied or given-up arm is this process's only; the next one tries again.
+let held = false
 // A stop of the mod's own in flight (its TaskStop isn't the model's).
 let stopping = false
 let armedAt = 0
@@ -58,6 +61,8 @@ let queue: Promise<unknown> = Promise.resolve()
 // before the first arm has read it: a read of an event URI before then must not clobber it.
 let saved: string | undefined
 let sideRead = false
+// The first arm found a sidecar: the file may hold a reload's leftover lines.
+let reloaded = false
 
 async function readOr($: any, at: string): Promise<string> {
   try {
@@ -122,7 +127,7 @@ export function mutate<T>(
       }
     }
     r.after?.()
-    const now = JSON.stringify({ taskId: taskId ?? null, delivered, stopped } satisfies Sidecar)
+    const now = JSON.stringify({ taskId: taskId ?? null, delivered, stopped: held } satisfies Sidecar)
     if (sideRead && now !== saved && path === at) {
       try {
         await $.fs.write(`${at}.json`, now)
@@ -166,6 +171,7 @@ export function resetChannel(): void {
   delivered = 0
   writes = []
   stopped = false
+  held = false
   stopping = false
   armedAt = 0
   everArmed = false
@@ -174,6 +180,7 @@ export function resetChannel(): void {
   arming = undefined
   saved = undefined
   sideRead = false
+  reloaded = false
 }
 
 async function eventsPath($: any, sessionId: string): Promise<string | undefined> {
@@ -193,9 +200,13 @@ async function armOnce($: any, sessionId: string): Promise<boolean> {
     // stop holds; the Monitor it left is stopped before the file is shortened (S4).
     if (!everArmed) {
       const side = await mutate($, ({ side }) => ({ value: side }), { side: true })
+      if (side) delivered = Math.max(delivered, side.delivered)
       if (side?.stopped) {
+        // The lines the last load left undelivered come with the next prompt.
         sideRead = true
         stopped = true
+        held = true
+        await handBack($)
         await $.ui.log('hotline: events channel off: stopped earlier in this session', { to: 'debug' })
         return false
       }
@@ -208,7 +219,7 @@ async function armOnce($: any, sessionId: string): Promise<boolean> {
           stopping = false
         }
       }
-      if (side) delivered = Math.max(delivered, side.delivered)
+      reloaded = side !== undefined
       sideRead = true
     }
     // S4: the delivered prefix goes only here, before a new Monitor tails the file. The write
@@ -250,7 +261,7 @@ async function armOnce($: any, sessionId: string): Promise<boolean> {
     const why = `events channel off: ${scrubMember((err as Error).message, sessionId)}`
     // A re-arm that fails hands back what the file still holds; so does a first arm after a
     // reload left lines in it. Otherwise there is nothing to give.
-    if (everArmed || writes.length) await disarm($, why)
+    if (everArmed || reloaded) await disarm($, why)
     else {
       stopped = true
       await fail($, why)
@@ -364,7 +375,9 @@ export async function confirmKeys($: any, keys: string[]): Promise<void> {
       ? { store: Object.fromEntries(Object.entries(store).map(([k, v]) => [k, keys.includes(k) && v.done === undefined ? { ...v, done: now } : v])) }
       : {}),
     after: () => {
-      while (writes.length && writes[0].keys.every(k => confirmed.has(k, now))) delivered += writes.shift()!.lines
+      const marked = { ...store }
+      for (const k of keys) if (marked[k] && marked[k].done === undefined) marked[k] = { ...marked[k], done: now }
+      while (writes.length && writes[0].keys.every(k => isDone(k, now, marked))) delivered += writes.shift()!.lines
     },
   })).catch(() => undefined)
 }
@@ -410,29 +423,38 @@ export async function rearmChannel($: any, sessionId: string, expired: boolean):
   return await armChannel($, sessionId)
 }
 
-// The channel off for the session: the file's undelivered lines go to `pending` as their framed
-// messages, less any already confirmed. The file is left as it is: no `tail` reads it any more.
-export async function disarm($: any, why: string): Promise<void> {
-  stopped = true
-  taskId = undefined
-  if (path) {
-    try {
-      const now = await $.clock.now()
-      const blocks = await mutate($, ({ text, store }) =>
-        ({
-          value: undelivered(text, delivered)
-            .split('\n')
-            .map(line => eventKey(/^(\S+) /.exec(line)?.[1] ?? ''))
-            .filter((k): k is string => k !== undefined && !isDone(k, now, store) && store[k] !== undefined)
-            .map(k => store[k].framed),
-        }),
-      )
-      keepPending(blocks)
-    } catch (err) {
-      await $.ui.log(`hotline: events hand-back failed: ${(err as Error).message}`, { to: 'debug' })
-    }
+// The file's lines past `delivered` go to `pending` as their framed messages, less any already
+// confirmed; `delivered` then counts every line, so a later load never hands them back again.
+async function handBack($: any): Promise<void> {
+  if (!path) return
+  try {
+    const now = await $.clock.now()
+    const blocks = await mutate($, ({ text, store }) => {
+      const rest = undelivered(text, delivered).split('\n').filter(l => l !== '')
+      return {
+        value: rest
+          .map(line => eventKey(/^(\S+) /.exec(line)?.[1] ?? ''))
+          .filter((k): k is string => k !== undefined && !isDone(k, now, store) && store[k] !== undefined)
+          .map(k => store[k].framed),
+        after: () => {
+          delivered += rest.length
+          writes = []
+        },
+      }
+    })
+    keepPending(blocks)
+  } catch (err) {
+    await $.ui.log(`hotline: events hand-back failed: ${(err as Error).message}`, { to: 'debug' })
   }
-  delivered = 0
+}
+
+// The channel off for this process (`hold`: for the session, across a reload too): the file's
+// undelivered lines go to `pending`. The file is left as it is: no `tail` reads it any more.
+export async function disarm($: any, why: string, { hold = false }: { hold?: boolean } = {}): Promise<void> {
+  stopped = true
+  if (hold) held = true
+  taskId = undefined
+  await handBack($)
   writes = []
   await fail($, why)
 }

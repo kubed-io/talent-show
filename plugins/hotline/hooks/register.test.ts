@@ -2348,7 +2348,7 @@ test('a store write that fails leaves no line behind and hands the mail to the n
 test('after a reload, a line the store marks delivered is not delivered again', {}, async ($, on) => {
   const path = await eventsPath('s1')
   const line = mailLine(HELLO)
-  const { prompts } = engine(on, {
+  const { prompts, files } = engine(on, {
     files: {
       [path]: `${line}\n`,
       [`${path}.msgs`]: JSON.stringify({ 'm:1-0': { framed: framedHello(), at: 0, done: 0 } }),
@@ -2359,4 +2359,59 @@ test('after a reload, a line the store marks delivered is not delivered again', 
   const r: any = await $.prompt.submit(monitorEvent('mon1', [line]))
   expect(typeof r.drop).toBe('string')
   expect(prompts.join('\n')).not.toContain('Bubbles says hello.')
+  // The delivered count moves past the dropped line, so the next arm starts after it.
+  expect(JSON.parse(files[`${path}.json`]).delivered).toBe(1)
+})
+
+// A reload's events file: these mails' lines, their framed messages, and a sidecar.
+async function reloadFiles(mails: (typeof HELLO)[], side: Record<string, unknown>) {
+  const path = await eventsPath('s1')
+  return {
+    path,
+    files: {
+      [path]: mails.map(m => `${mailLine(m)}\n`).join(''),
+      [`${path}.msgs`]: JSON.stringify(Object.fromEntries(mails.map(m => [`m:${m.id}`, { framed: wrapMail(m, `a2a://inbox/${m.id}`, EVENT_MAX), at: 0 }]))),
+      [`${path}.json`]: JSON.stringify({ taskId: 'mon9', delivered: 0, stopped: false, ...side }),
+    },
+  }
+}
+const M2 = { ...HELLO, id: '2-0', text: 'Second mail.' }
+
+test('a denied first arm after a reload hands the leftover lines to the prompt', {}, async ($, on) => {
+  const { files } = await reloadFiles([HELLO], {})
+  const { prompts, monitors } = engine(on, { files, monitorDenied: true })
+  await start($); await $.prompt.submit(typed('hi'))
+  expect(monitors.length).toBe(0)
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+  await $.prompt.submit(typed('again'))
+  expect(prompts.join('\n').split('Bubbles says hello.').length - 1).toBe(1)
+})
+test('a reload with a saved stop delivers the leftover lines with the next prompt', {}, async ($, on) => {
+  const { files } = await reloadFiles([HELLO, M2], { delivered: 1, stopped: true })
+  const { prompts, monitors } = engine(on, { files })
+  await start($); await $.prompt.submit(typed('hi'))
+  expect(monitors.length).toBe(0)
+  expect(prompts.at(-1)).toContain('Second mail.')
+  expect(prompts.join('\n')).not.toContain('Bubbles says hello.')
+})
+test('an arm whose file write fails after a reload hands the leftover lines back', {}, async ($, on) => {
+  const { path, files } = await reloadFiles([HELLO], {})
+  const { state, prompts, monitors } = engine(on, { files })
+  state.failWritesTo = path
+  await start($); await $.prompt.submit(typed('hi'))
+  expect(monitors.length).toBe(0)
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+})
+test('a given-up channel is off for this process only: a reload tries again', {}, async ($, on) => {
+  const { clock, monitors, files } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  for (let n = 1; n <= 4; n++) {
+    const end = $.prompt.submit(monitorFailed(`mon${n}`))
+    for (let i = 0; i < 40; i++) await clock.advance(1000)
+    await end
+  }
+  expect(monitors.length).toBe(4)
+  expect(JSON.parse(files[`${await eventsPath('s1')}.json`]).stopped).toBe(false)
+  await start($); await $.prompt.submit(typed('hi'))
+  expect(monitors.length).toBe(5)
 })

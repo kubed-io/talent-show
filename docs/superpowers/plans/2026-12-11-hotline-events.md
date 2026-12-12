@@ -582,6 +582,13 @@ git commit -S -m "hotline: the events channel: one queue, notices expanded, re-a
 > changed the state, but only once the first arm has read it, so an event read before the first
 > prompt can't clobber a reload's sidecar. An ended Monitor saves `taskId: null`. A saved stop is
 > debug only (it was shown when it happened). `EVENTS_DENY` lives in `mail.ts`.
+>
+> After review: the sidecar's `stopped` is saved only for a real stop (`disarm(..., { hold: true })`,
+> Task 6's TaskStop and dead `tail`); a denied or given-up arm is off for this process only, and
+> the next load tries again. A reload's leftover lines past the saved count are handed back on every
+> path that doesn't arm (a saved stop, a denied Monitor, a failed arm-time write); a hand-back moves
+> the delivered count past them. A notice dropped as already delivered still advances the count
+> (`isDone`, store marks included).
 
 **Files:**
 - Modify: `plugins/hotline/hooks/channel.ts`, `plugins/hotline/hooks/register.ts` (`tool.call` on
