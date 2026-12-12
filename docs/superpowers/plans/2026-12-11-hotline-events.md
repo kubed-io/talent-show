@@ -933,6 +933,8 @@ git commit -S -m "hotline: mail through the events channel; prompts and tool res
 > means joined, so the session id is the member's. The bare-name fallback to `default/<name>`
 > races too. A failed send's late answer is an error result (a mock that throws is skipped). Two
 > 0.3.2 wrapper tests that assert the exact send run with `start($, { channel: false })`.
+> After review: a no-reply or failure of a known task is keyed per send (`r:<task>:none-<n>`,
+> `failed-<n>`); mail whose alias is in flight from `pending` is read past.
 
 **Files:**
 - Modify: `plugins/hotline/hooks/send.ts`, `plugins/hotline/hooks/register.ts` (`tool.run` on

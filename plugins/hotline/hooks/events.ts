@@ -23,8 +23,10 @@ export const POLL_MAX_MS = 240_000
 // A key's parts: a message id, a task id, a reply hash. No `:` or `/`, so a URI maps back whole;
 // at most 40 characters (a task id is `tsk_<32 hex>`), so a URI always fits a line.
 const ID = '[A-Za-z0-9_-]{1,40}'
-const KEY = new RegExp(`^(?:m:${ID}|r:${ID}:(?:[0-9a-f]{8}|none|failed))$`)
-const URI = new RegExp(`^${EVENT_SCHEME}://(m/${ID}|r/${ID}/(?:[0-9a-f]{8}|none|failed))$`)
+// A no-reply or a failure carries its send's number (`none-2`): two in one task are two events.
+const END = '(?:[0-9a-f]{8}|(?:none|failed)(?:-[0-9]{1,6})?)'
+const KEY = new RegExp(`^(?:m:${ID}|r:${ID}:${END})$`)
+const URI = new RegExp(`^${EVENT_SCHEME}://(m/${ID}|r/${ID}/${END})$`)
 
 // A message or task id an event URI may carry.
 export function isEventId(id: string): boolean {

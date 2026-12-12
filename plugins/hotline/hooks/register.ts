@@ -383,7 +383,7 @@ async function readInbox($: any, o: Options, room: number): Promise<{ mail: { me
       if (!n.message) break
       if (!firstSight(n.message.id)) continue
       const alias = replyAlias(n.message)
-      if (alias && delivered.has(alias, await $.clock.now())) continue
+      if (alias && (delivered.has(alias, await $.clock.now()) || inFlight.has(alias))) continue
       mail.push({ message: n.message, uri: n.uri, alias })
       if (mail.length === room) more = n.remaining
     }
@@ -605,13 +605,15 @@ async function lateEvent($: any, r: any, to: string, n: number, sessionId: strin
   const a = await answer($, r, sessionId)
   const outcome = a.deny === undefined && !a.isError ? sendOutcome({ result: a.result }) : undefined
   const task = outcome && isEventId(outcome.task_id) ? outcome.task_id : `send-${n}`
+  // A no-reply or failure of a known task is this send's own: another send in the task is another.
+  const nth = task === `send-${n}` ? '' : `-${n % 1_000_000}`
   if (a.deny !== undefined || a.isError) {
     const error = String(a.deny ?? a.result)
-    const key = `r:${task}:failed`
+    const key = `r:${task}:failed${nth}`
     return { key, line: previewLine(key, 'failed', to, error), framed: failedBlock(to, error) }
   }
   if (outcome && stillWorking(outcome)) {
-    const key = `r:${task}:none`
+    const key = `r:${task}:none${nth}`
     return { key, line: previewLine(key, 'none', to, `task ${task}`), framed: noReplyBlock(to, task) }
   }
   const o = outcome ?? { task_id: '', context_id: null, agent: to, state: 'completed', message: String(a.result), status_message: null }
@@ -714,7 +716,7 @@ export const register: Register = (on, options) => {
       const call = hotlineCall({ ...args, to: fallback })
       if ((await checkCall($, call)).decision === 'allow') {
         touchPoller()
-        const sent = channelArmed() && id ? await racedSend($, call, undefined, id) : { r: await relay($, call) }
+        const sent = channelArmed() && id ? await racedSend($, call, args.wait_seconds, id) : { r: await relay($, call) }
         if ('late' in sent) return { result: LATER(fallback) }
         const r = sent.r
         if (r?.deny === undefined && !r?.isError) return answer($, r, id)
