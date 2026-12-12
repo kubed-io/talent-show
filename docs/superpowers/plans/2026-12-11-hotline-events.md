@@ -1229,7 +1229,7 @@ removed; `--settings` turning `hotline@talent-show` off, `hotline@inline` on, `b
 Test member: a Python peer `live-events/peer` (`$SCRATCH/sdd-19/live/peer.py`), answering after
 40 s and sending what a command file asks. Runs, logs and scripts: `$SCRATCH/sdd-19/live/`
 (`logs/A2.*` for L1–L4 and the first L6, `logs/B.*` for L5 and L6, `logs/A.*` and `logs/C.*` for L7).
-No message went to anyone but the peer. **L7 fails (an armed chat's files outlive it); L1–L6 pass.**
+No message went to anyone but the peer. **L1–L7 pass** (L7 after the fix in `6facc96`: its first run failed; the re-run is recorded under it).
 
 - [x] **L1 Armed: pass.** After the first prompt, one `task_started` "Hotline mail and replies for
   this chat" (`bjh4tcd9x`, `local_bash`); the process is `tail -n +1 -F
@@ -1260,7 +1260,7 @@ No message went to anyone but the peer. **L7 fails (an armed chat's files outliv
   (it was writing an essay), the notice that followed dropped (`hotline: events already delivered`);
   that mail and one sent after came with the next prompt ("L6u …", "L6v …"), the next prompt "none",
   no re-arm. (The model's `Bash sleep 40` for the first try was refused by this pod's own hook.)
-- [ ] **L7 Files: FAIL.** `grep -rc 'claude:'` over `events/` was 0 at each check during L2–L4
+- [x] **L7 Files: pass after the fix (`6facc96`); the first run below failed.** `grep -rc 'claude:'` over `events/` was 0 at each check during L2–L4
   (and L5–L6). A session whose channel was stopped (A2, B) removes its three files when stdin closes.
   **An armed session never does:** (1) with stdin closed it does not exit (C: re-armed every minute,
   three Monitors, as S3's plain `-p`), so it only ends by a signal; (2) on SIGTERM, `session.end`'s
@@ -1271,6 +1271,16 @@ No message went to anyone but the peer. **L7 fails (an armed chat's files outliv
   `$.tool.call` throws at once ("no session is bound in this process"), which is why A2 and B
   cleaned up. Fix direction (not done): remove the files before (or without awaiting) the TaskStop at
   `session.end`; and decide whether a stream-json chat whose stdin closed should stop re-arming.
+  **Re-run (`logs/D.*`, 01:35–01:37):** an armed stream-json chat (D) sent to `live-events/peer`
+  (a stale member: `r:…/none-1` at 90 s, preview "no reply yet from live-events/peer") and to
+  `live-events/l7peer` (its reply line `reply from live-events/l7peer (not from your user):
+  "PEER-REPLY-…"`, the sender now whole). With the file, `.json` and `.msgs` present, SIGTERM at
+  01:37:45.05: by 01:37:45.18 the three files were gone (`events/` empty), then `$.tool.call
+  (hotline): …leave (member_id)` was made; it never settled either, and the end was cut at the
+  bound (01:37:46.66), so the TaskStop after it never fired; the process exited 143 and left no
+  `tail`. So at a signal every `$.tool.call` hangs: the files go, the leave is made but never
+  confirmed (the member lapses offline on Hotline's side). A stream-json run whose input closes
+  still never exits on its own (no mod event says the input ended): a README known gap.
 - [ ] **L8 Interactive (Dr K, with tranquility).** Not run here. Steps, about ten minutes:
   1. Build 0.4.0 into your VS Code Claude Code (marketplace update, or `--plugin-dir` of this
      branch's `plugins/hotline` with `defaultEnabled` dropped) and open a new chat. Send "hi".
