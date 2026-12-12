@@ -372,3 +372,56 @@ lists the events it hooks and every `$` call it makes; read that first.
 - **The hooks loader reads the source.** `const run = (n) => on('tool.run', …)` (the value of
   `on(...)` kept, or the event name computed) fails to load, with the reason in the debug log. Call
   `on('<event>', …)` where it's literal, and dispatch on `e.tool` inside. **tested** 2.1.345
+- **A Monitor's notices reach `prompt.submit`** with `origin: { kind: 'task-notification' }` (`turnId`
+  set when one lands in a running turn). An event is one notice: its `<event>` holds every line of one
+  write, `\n`-joined, in `<task-notification><task-id>…</task-id><summary>Monitor event: "<description>"
+  </summary><event>…</event>…`, mid-turn or batched alike. Tell it from others by `<task-id>` in
+  `e.text`. Expiry is the same envelope with `<event>[Monitor expired after 1m with N events
+  delivered. …]</event>` and no `<status>`; a source that exits adds `<status>failed</status>` and
+  `script failed (exit N)` in the summary. **`TaskStop` sends no notice at all**, from the plugin or
+  the model (stream-json shows only `task_notification` `status: "stopped"`), so a stop is seen only
+  by silence or at `tool.call`. **tested** 2.1.345 (`-p`, stream-json)
+- **A Monitor cuts a line at 500 characters** (`…(truncated)` follows; a 16,000-character line's end
+  never arrived) **and an event at about 3,000**. Keep lines short and carry the body another way: a
+  `prompt.submit` hook rewrites the notice's `text` (6,000+ characters reached the model whole), or
+  passes `context` (a 6,097-character block arrived as a system reminder, mid-turn too). **tested**
+  2.1.345
+- **`{ drop: reason }` from `prompt.submit` runs no turn but is not silent:** stream-json emits an
+  `informational` "Prompt dropped by a hook: <reason>" and a `result`; plain `-p` prints that line to
+  stdout, even for an empty reason. A hook's `{ drop }` never reaches the hooks below it. **tested**
+  2.1.345
+- **A hook can arm a Monitor from `prompt.submit`**, before or after `next`, in 25-45 ms, with no
+  `permissions.allow` rule in default or auto mode; the model's own `TaskStop` needs none either. A
+  promise started there keeps running across later turns (a loop ticked every 10 s). **tested** 2.1.345
+- **An armed Monitor keeps a plain `-p` run open** until it ends (exit after its 60 s timeout; a
+  re-arming one never ends). `session.start`'s `e` and `$.session.info()` read alike under plain `-p`
+  and stream-json (`isInteractive: false`); only the parent's argv tells them apart:
+  `$.process.run(['sh', '-c', 'tr "\0" " " < /proc/$PPID/cmdline'])` shows `--input-format
+  stream-json`. **tested** 2.1.345
+- **`tail -n +1 -F` loses lines when its file shrinks under it.** Emptied and rewritten at once, it
+  skips the head up to its old offset (`BBBBBBBBBBBB` came as `BBBBBBB`); a line appended just before
+  an empty is lost. Appending (old text plus new) never re-delivered a line. Shorten the file only
+  before the Monitor starts. **tested** 2.1.345 (GNU coreutils 9.7)
+- **`$.fs.write` modes:** a new file is 0600, a missing folder is created 0700, and a rewrite keeps
+  the mode and inode (it writes in place; a `chmod 644` stayed). A file the Monitor's shell made
+  with `touch` is 0644 (umask 022); the data folder is 0755. **tested** 2.1.345
+- **`crypto.subtle.digest` exists in a mod's worker** (SHA-256 of `'x'` came back right), and it
+  resolves outside a test's mock clock. **tested** 2.1.345
+- **A mod's `$.tool.call` of an MCP `send_message` with `wait_seconds: 90` holds that long** (no
+  client timeout first). `result` is a JSON string when the peer answers in time and an array of
+  content blocks when the call is still working; `text` joins the blocks with `\n`. Parse the JSON
+  from the last line of `text`. **tested** 2.1.345
+- **A test file gets its own module copy** of what it imports, and a test's `$` has no fs, clock or
+  process: mock all three, or the module under test and the test see different state. **tested**
+  2.1.345
+- **`session.start` does not fire on `/clear`** (the session id changes, the process and its
+  Monitor stay). Clean up per-chat state in `prompt.submit` by comparing `$.session.id()`.
+  **tested** 2.1.345
+- **`pgrep -f` takes an ERE, and `sh` strips quotes before the exec.** A pattern with `+` or `.` needs
+  escaping, and a quoted command line reaches `pgrep` unquoted: match what `ps` shows, not what you
+  wrote. **tested** 2.1.345
+- **At SIGTERM every `$.tool.call` hangs** (`TaskStop`, MCP `leave`) and `session.end` is cut at about
+  1.5 s ("cut at the SessionEnd bound, the session ends regardless"); the process exits 143. Do
+  local cleanup (`$.fs`) first and make the calls after it without awaiting. On a clean end they
+  throw at once. A stream-json run whose input closes never exits on its own, and no mod event says
+  the input ended. **tested** 2.1.345
