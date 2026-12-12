@@ -31,7 +31,9 @@ import {
   wrapperDescription,
 } from './send.ts'
 import { NATIVE_DESCRIPTION } from './native-description.ts'
-import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, isGone, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
+import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, type Mail, isGone, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
+import { EVENT_MAX, POLL_MIN_MS, RECENT_MAX, RECENT_MS, Recent, isEventId, nextPoll, previewLine } from './events.ts'
+import { REARMED, armChannel, channelArmed, channelOff, channelWanted, onMonitorNotice, rearmChannel, resetChannel, writeEvents } from './channel.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5); an
 // installed plugin may carry its marketplace too (`hotline@<marketplace>`).
@@ -65,11 +67,19 @@ let failed = false
 let lastRead = 0
 // The inbox read in flight: `_next` acknowledges what the read before it gave, so two at once
 // would lose a message. One at a time, and one in flight is never abandoned.
-let reading: Promise<string[]> | undefined
+let reading: Promise<unknown> | undefined
 // Mail read from the inbox that never reached the model (a `next` that threw, or a prompt
 // dropped beneath): `_next` has acknowledged it or will, so it goes first in the next delivery,
 // at a prompt or mid-turn.
 let pending: string[] = []
+// The delivery rule's set: each event key whose delivery was confirmed. A new session's is empty.
+export let delivered = new Recent(RECENT_MS, RECENT_MAX)
+// How the session started and the Claude Code process's argv, read once (S3): whether to arm.
+let started: any
+let argv = ''
+// The session's number, so a poller of an older one ends; whether this one's poller runs.
+let generation = 0
+let polling = false
 // The ids of the last SEEN_MAX messages delivered: a rejoin may give again the message the read
 // before it gave, and it is read past (so acknowledged) but not delivered twice.
 const SEEN_MAX = 100
@@ -149,7 +159,23 @@ async function serverTools($: any): Promise<Set<string> | undefined> {
   }
 }
 
-async function fail($: any, text: string): Promise<undefined> {
+// Framed messages that didn't reach the model through the channel: they go with the next
+// delivery, at a prompt or mid-turn, in order.
+export function keepPending(blocks: string[]): void {
+  pending.push(...blocks)
+}
+
+// The parent's argv (S3), or '' when it can't be read.
+async function readArgv($: any): Promise<string> {
+  try {
+    const r = await $.process.run(['sh', '-c', 'tr "\\0" " " < /proc/$PPID/cmdline'])
+    return r?.exitCode === 0 ? String(r.stdout ?? '') : ''
+  } catch {
+    return ''
+  }
+}
+
+export async function fail($: any, text: string): Promise<undefined> {
   if (failed) await $.ui.log(`hotline: ${text}`, { to: 'debug' })
   else await $.ui.log(`hotline: ${text}`)
   failed = true
@@ -227,15 +253,16 @@ function firstSight(id: string): boolean {
   return true
 }
 
-// Reads the inbox until it is empty or MAX_MAIL messages came, each wrapped, each read at the
-// address the one before it gave. A miss, or no address left, joins again and reads once more at
-// the join's address; a second miss ends it. A message given again is read past; the reads stop
-// at twice MAX_MAIL whatever comes.
-async function drainNow($: any, o: Options): Promise<string[]> {
-  const blocks = pending.splice(0, MAX_MAIL)
+// Reads the inbox until it is empty or `room` messages came, each read at the address the one
+// before it gave. A miss, or no address left, joins again and reads once more at the join's
+// address; a second miss ends it. A message given again is read past; the reads stop at twice
+// MAX_MAIL whatever comes. `more`: how many still wait when it stopped full.
+async function readInbox($: any, o: Options, room: number): Promise<{ mail: { message: Mail; uri: string | null }[]; more: number }> {
+  const mail: { message: Mail; uri: string | null }[] = []
+  let more = 0
   let rejoined = false
   try {
-    for (let reads = 0; blocks.length < MAX_MAIL && reads < 2 * MAX_MAIL; reads++) {
+    for (let reads = 0; mail.length < room && reads < 2 * MAX_MAIL; reads++) {
       const at = grant
       grant = undefined
       const n = at ? await readNext($, o, at) : 'miss'
@@ -249,28 +276,93 @@ async function drainNow($: any, o: Options): Promise<string[]> {
       grant = n.next ?? undefined
       if (!n.message) break
       if (!firstSight(n.message.id)) continue
-      blocks.push(wrapMail(n.message, n.uri))
-      if (blocks.length === MAX_MAIL && n.remaining > 0) blocks.push(moreLine(n.remaining))
+      mail.push({ message: n.message, uri: n.uri })
+      if (mail.length === room) more = n.remaining
     }
-    return blocks
+    return { mail, more }
   } finally {
     lastRead = await $.clock.now()
   }
 }
 
-// The mail waiting for this chat, as wrapped blocks. Only for a chat whose join succeeded; waits
-// for any read in flight, then reads.
-async function drain($: any, o: Options): Promise<string[]> {
+// The mail waiting for this chat as wrapped blocks: `pending` first, then the inbox, MAX_MAIL in
+// all and a line saying how many more wait.
+async function drainNow($: any, o: Options): Promise<string[]> {
+  const blocks = pending.splice(0, MAX_MAIL)
+  const room = MAX_MAIL - blocks.length
+  if (room <= 0) {
+    lastRead = await $.clock.now()
+    return blocks
+  }
+  const { mail, more } = await readInbox($, o, room)
+  blocks.push(...mail.map(m => wrapMail(m.message, m.uri)))
+  if (more > 0) blocks.push(moreLine(more))
+  return blocks
+}
+
+// One read at a time: waits for any read in flight, then reads. Only for a joined chat.
+async function exclusive<T>(read: () => Promise<T>, none: T): Promise<T> {
   // A loop, not a helper: with nothing in flight it must not yield before `reading` is set.
   while (reading) await reading.catch(() => undefined)
-  if (!member) return []
-  const mine = drainNow($, o)
+  if (!member) return none
+  const mine = read()
   reading = mine
   try {
     return await mine
   } finally {
     if (reading === mine) reading = undefined
   }
+}
+
+// The mail waiting for this chat, as wrapped blocks.
+async function drain($: any, o: Options): Promise<string[]> {
+  return await exclusive(() => drainNow($, o), [] as string[])
+}
+
+// The inbox's mail as channel events: each message's key, its line and its framed message.
+async function drainEvents($: any, o: Options): Promise<{ key: string; line: string; framed: string }[]> {
+  const { mail } = await readInbox($, o, MAX_MAIL)
+  return mail.map(({ message, uri }) => {
+    const key = `m:${message.id}`
+    const ok = isEventId(message.id)
+    return {
+      key,
+      line: ok ? previewLine(key, 'mail', message.from, message.text) : '',
+      framed: wrapMail(message, uri, EVENT_MAX),
+    }
+  })
+}
+
+// The poller: one loop per session, on the `$` of the prompt that armed the channel (S2). It
+// sleeps, then reads the inbox into the channel, backing off while idle. Mail the channel can't
+// take goes to `pending`. It ends when the channel is off or the session changed.
+function startPoller($: any, o: Options): void {
+  if (polling) return
+  polling = true
+  const mine = generation
+  void (async () => {
+    let ms = POLL_MIN_MS
+    try {
+      for (;;) {
+        await $.clock.sleep(ms)
+        if (mine !== generation || channelOff()) return
+        if (!channelArmed()) continue
+        const events = await exclusive(() => drainEvents($, o), [] as { key: string; line: string; framed: string }[])
+        if (mine !== generation) {
+          keepPending(events.map(ev => ev.framed))
+          return
+        }
+        const lined = events.filter(ev => ev.line)
+        if (lined.length && !(await writeEvents($, lined))) keepPending(lined.map(ev => ev.framed))
+        keepPending(events.filter(ev => !ev.line).map(ev => ev.framed))
+        ms = nextPoll(ms, events.length > 0)
+      }
+    } catch (err) {
+      await $.ui.log(`hotline: the events poller stopped: ${(err as Error).message}`, { to: 'debug' })
+    } finally {
+      if (mine === generation) polling = false
+    }
+  })()
 }
 
 // Hands a delivery on; if what lies beneath throws or drops the prompt, its mail is kept for the
@@ -444,6 +536,12 @@ export const register: Register = (on, options) => {
     member = undefined
     grant = undefined
     pending = []
+    delivered = new Recent(RECENT_MS, RECENT_MAX)
+    resetChannel()
+    generation++
+    polling = false
+    started = e
+    argv = await readArgv($)
     try {
       await $.tool.register({
         name: WRAPPER_NAME,
@@ -481,9 +579,20 @@ export const register: Register = (on, options) => {
   // doesn't see as typed (`isMeta`); anything else goes on unchanged, joined or not. It is passed
   // down as the prompt's context, each block on its own, so the user's words stay theirs.
   // A join ends every older read address, so it waits for the read in flight.
+  // The channel's own Monitor notices come first: an event goes on as its framed messages; an
+  // end re-arms (after its backoff, if it came quickly) and is dropped. Then, once joined, the
+  // channel is armed before the prompt goes on (S2).
   on('prompt.submit', async ($, e, next) => {
+    const notice = await onMonitorNotice($, e)
+    if (notice?.kind === 'event') return next(notice.e)
+    if (notice?.kind === 'drop') return { drop: 'hotline: events already delivered' }
+    if (notice?.kind === 'ended') {
+      await rearmChannel($, String(await $.session.id()), notice.expired)
+      return { drop: REARMED }
+    }
     while (reading) await reading.catch(() => undefined)
     await ensureJoined($, o)
+    if (member && channelWanted(started, argv) && (await armChannel($, member.sessionId))) startPoller($, o)
     if (!member || !mailOrigin(e.origin) || e.command || e.isMeta) return next(e)
     const blocks = await drain($, o)
     if (!blocks.length) return next(e)

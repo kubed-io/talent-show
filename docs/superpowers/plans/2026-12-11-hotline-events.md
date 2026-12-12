@@ -391,6 +391,21 @@ git commit -S -m "hotline tests: the engine answers Monitor, TaskStop, argv and 
 
 ### Task 4: The channel core: arm, the queue, expansion, re-arm
 
+> **Changed while implementing (2026-12-12).** The tests below as first written can't run: a test
+> file imports its own copy of `channel.ts`/`register.ts` (not the plugin's), a test's `$` has no
+> `fs`, `clock` or `process`, and the mod rules forbid keeping a `$` (only closures over one work).
+> So, per the house rule (test the property through the real entry points): **the minimal poller
+> moved here from Task 7** (`readInbox` split out of `drainNow`, `drainEvents`, `startPoller`: one
+> loop per session started when a prompt arms, sleeping `nextPoll`, reading through the `reading`
+> slot, a failed `writeEvents` to `pending`). Tests feed events by pushing to the engine's `inbox`
+> and advancing `POLL_MIN_MS`, and check behaviour only (Monitors, files, what `prompt.submit`
+> returns or passes on); `channelArmed()` is never called from a test. The queue's ordering under
+> concurrent writers alone is unit-tested on the test's own copy of `channel.ts` with a fake `$`
+> whose reads and writes take their own time. The backoff test checks each re-arm's delay after
+> its end notice (the `[0, 1000, 6000, 36000]` below was wrong arithmetic). `{ drop }` is checked on
+> `$.prompt.submit`'s answer. Eleven 0.3.2 mid-turn tests run with `start($, { channel: false })`.
+> Tasks 5–7 follow the same strategy.
+
 **Files:**
 - Create: `plugins/hotline/hooks/channel.ts`
 - Modify: `plugins/hotline/hooks/register.ts` (`prompt.submit`, `session.start` reads the argv)
@@ -732,6 +747,12 @@ git commit -S -m "hotline: a stopped or vanished Monitor hands mail back; files 
 ---
 
 ### Task 7: Mail through the channel, and the hand-off
+
+> **Moved to Task 4 (2026-12-12):** `drainEvents` (without the more-line event) and `startPoller`
+> (without `touchPoller`, `checkChannel` and writing `pending` as events). What is left here: the
+> more-line, `touchPoller`, `checkChannel` before each read, `pending` written on the first poll, and
+> the hand-off. Tests feed mail through the engine's `inbox`; `channelArmed()` below becomes a
+> behaviour check (e.g. a later poll writing to the file).
 
 **Files:**
 - Modify: `plugins/hotline/hooks/register.ts` (a poller; `prompt.submit` and the mid-turn

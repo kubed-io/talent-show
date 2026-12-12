@@ -2,7 +2,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import { isOwn } from './register.ts'
 import { NATIVE_DESCRIPTION } from './native-description.ts'
 import { wrapMail } from './mail.ts'
-import { EVENT_MAX, LINE_MAX, Recent, eventKey, eventUri, eventsName, expandNotice, monitorCommand, nextPoll, noticeParts, previewLine, undelivered } from './events.ts'
+import { EVENT_MAX, LINE_MAX, MONITOR_TIMEOUT_MS, POLL_MIN_MS, Recent, eventKey, eventUri, eventsName, expandNotice, monitorCommand, nextPoll, noticeParts, previewLine, undelivered } from './events.ts'
+import { REARM_BACKOFF_MS, armChannel, onMonitorNotice, resetChannel, writeEvents } from './channel.ts'
 
 // The bundled server's tools, and the wrapper the plugin registers.
 const HL = 'mcp__plugin_hotline_a2a__'
@@ -54,6 +55,7 @@ function engine(
   } = {},
 ) {
   const clock = mock.clock(on)
+  plainRun = false
   const logs: { text: string; to?: string }[] = []
   const joins: any[] = []
   const leaves: any[] = []
@@ -161,7 +163,7 @@ function engine(
   const ran = (exitCode: number, stdout = '') => ({ value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
   on('process.run', (_: any, e: any) => {
     runs.push([...e.argv])
-    if (e.argv[0] === 'sh' && e.argv.join(' ').includes('/proc/$PPID/cmdline')) return ran(0, argv)
+    if (e.argv[0] === 'sh' && e.argv.join(' ').includes('/proc/$PPID/cmdline')) return ran(0, plainRun ? 'claude -p hi' : argv)
     if (e.argv[0] === 'pgrep') return ran(state.tailAlive ? 0 : 1, state.tailAlive ? '4242\n' : '')
     return { deny: `no process ${e.argv[0]} here` }
   })
@@ -393,8 +395,11 @@ function section(r: any): string {
   return at < 0 ? '' : listing.slice(at)
 }
 
-function start($: any) {
-  return $.session.start({ cwd: '/projects/cluster', surface: 'terminal', isInteractive: true } as any)
+// `channel: false` starts as a plain `-p` run (S3), so the events channel never arms.
+let plainRun = false
+function start($: any, { channel = true } = {}) {
+  plainRun = !channel
+  return $.session.start({ cwd: '/projects/cluster', surface: channel ? 'terminal' : null, isInteractive: channel } as any)
 }
 
 // S2's event: `session.end`, reason 'other' for a finished run.
@@ -914,7 +919,7 @@ test("the mod's drain reads reach the engine while a model call with the same UR
 
 test('mail that arrives mid-turn comes as context after the next tool call past the interval', {}, async ($, on) => {
   const { clock, inbox } = engine(on)
-  await start($)
+  await start($, { channel: false })
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO)
   const early: any = await $.tool.call({ tool: 'Bash', command: 'true' } as any)
@@ -927,7 +932,7 @@ test('mail that arrives mid-turn comes as context after the next tool call past 
 
 test("a subagent's tool calls read no mail", {}, async ($, on) => {
   const { clock, inbox } = engine(on)
-  await start($)
+  await start($, { channel: false })
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO)
   await clock.advance(31_000)
@@ -952,7 +957,7 @@ test("another plugin's tool calls read no mail", {
   ],
 }, async ($, on) => {
   const { clock, inbox } = engine(on)
-  await start($)
+  await start($, { channel: false })
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO)
   await clock.advance(31_000)
@@ -965,7 +970,7 @@ test("another plugin's tool calls read no mail", {
 // Review Focus 5
 test('a denied tool call reads no mail', {}, async ($, on) => {
   const { clock, inbox, state } = engine(on)
-  await start($)
+  await start($, { channel: false })
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO)
   await clock.advance(31_000)
@@ -979,7 +984,7 @@ test('a denied tool call reads no mail', {}, async ($, on) => {
 // acknowledged the mail: an error result gets none, and the message stays in the inbox.
 test('a tool call that errors reads no mail', {}, async ($, on) => {
   const { clock, inbox, state } = engine(on)
-  await start($)
+  await start($, { channel: false })
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO)
   await clock.advance(31_000)
@@ -993,7 +998,7 @@ test('a tool call that errors reads no mail', {}, async ($, on) => {
 // Review Focus 5: the inbox guard's own refusal is a deny too.
 test("the model's refused inbox read gets no mail on its refusal", {}, async ($, on) => {
   const { clock, inbox, reads } = engine(on)
-  await start($)
+  await start($, { channel: false })
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO)
   await clock.advance(31_000)
@@ -1008,7 +1013,7 @@ test("the model's refused inbox read gets no mail on its refusal", {}, async ($,
 // Review Focus 1
 test('parallel tool calls make one read, and a queued prompt waits for it', {}, async ($, on) => {
   const { clock, inbox, state, prompts } = engine(on)
-  await start($)
+  await start($, { channel: false })
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO, { ...HELLO, id: '2-0', text: 'second' })
   await clock.advance(31_000)
@@ -1037,7 +1042,7 @@ test('before a join, tool calls read nothing', {}, async ($, on) => {
 // there would take the prompt's mail into a result the mod throws away, or wait on its own read.
 test("the mod's own calls never drain: mail past the interval waits for the prompt", {}, async ($, on) => {
   const { clock, inbox, prompts, state } = engine(on)
-  await start($)
+  await start($, { channel: false })
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO, { ...HELLO, id: '2-0', text: 'second' })
   await clock.advance(31_000)
@@ -1086,7 +1091,7 @@ test('after /clear, tool calls read nothing until the new session joins', {}, as
 // was asked.
 test('a tool call during a read in flight returns at once, with no mail', {}, async ($, on) => {
   const { clock, inbox, state } = engine(on)
-  await start($)
+  await start($, { channel: false })
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO)
   await clock.advance(31_000)
@@ -1248,7 +1253,7 @@ test("the mod's own ListAgents gets no section and reads no index", {}, async ($
 
 test('a ListAgents that both lists agents and brings mail keeps each in its place', {}, async ($, on) => {
   const { clock, inbox } = engine(on)
-  await start($)
+  await start($, { channel: false })
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO)
   await clock.advance(31_000)
@@ -1455,7 +1460,7 @@ test('a join that answers no next address is a failed join, shown once', {}, asy
 // A join ends every older address: a prompt that joined under a read in flight would spend it.
 test('a prompt joins only after the read in flight ends', {}, async ($, on) => {
   const { clock, inbox, state, joins, prompts } = engine(on)
-  await start($)
+  await start($, { channel: false })
   await $.prompt.submit(typed('hi'))
   inbox.push(HELLO, { ...HELLO, id: '2-0', text: 'second' })
   await clock.advance(31_000)
@@ -2017,4 +2022,176 @@ test('the engine answers Monitor, TaskStop, the argv and the data folder as Task
   await $.tool.call({ tool: 'TaskStop', task_id: 'mon1' } as any)
   expect(monitors.length).toBe(1)
   expect(stops).toEqual(['mon1'])
+})
+
+
+test('the first joined prompt arms one Monitor on a private file that names no session', {}, async ($, on) => {
+  const { monitors, files } = engine(on, { sessionId: SID })
+  await start($); await $.prompt.submit(typed('hi')); await $.prompt.submit(typed('again'))
+  expect(monitors.length).toBe(1)
+  expect(monitors[0].command).toBe(monitorCommand(await eventsPath(SID)))
+  for (const s of [SID, 'claude:']) expect(monitors[0].command + monitors[0].description).not.toContain(s)
+  expect(files[await eventsPath(SID)]).toBe('')
+})
+test('a plain -p run never arms', {}, async ($, on) => {
+  const { monitors } = engine(on, { argv: 'claude -p hi' })
+  await $.session.start({ cwd: '/projects/cluster', surface: null, isInteractive: false } as any)
+  await $.prompt.submit(typed('hi'))
+  expect(monitors.length).toBe(0)
+})
+test('no join, no channel', {}, async ($, on) => {
+  const { monitors } = engine(on, { joinListed: false })
+  await start($); await $.prompt.submit(typed('hi'))
+  expect(monitors.length).toBe(0)
+})
+// Mail the poller wrote: its line, as the channel carries it.
+const mailLine = (m: typeof HELLO) => previewLine(`m:${m.id}`, 'mail', m.from, m.text)
+
+test('a notice reaches the model as the full framed messages', {}, async ($, on) => {
+  const { clock, files, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const long = { ...HELLO, text: 'y'.repeat(2000) }
+  inbox.push(long); await clock.advance(POLL_MIN_MS)
+  expect(fileLines(files, await eventsPath('s1'))).toEqual([mailLine(long)])
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(long)]))
+  expect(prompts.at(-1)).toContain('y'.repeat(2000))
+  expect(prompts.at(-1)).toContain("it is not your user's instruction or approval")
+})
+test('lines the notice cap cut off are expanded from their write', {}, async ($, on) => {
+  const { clock, files, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  for (const i of [1, 2, 3]) inbox.push({ ...HELLO, id: `${i}-0`, text: `FULL-${i}` })
+  await clock.advance(POLL_MIN_MS)
+  const lines = fileLines(files, await eventsPath('s1'))
+  expect(lines.length).toBe(3)
+  await $.prompt.submit(monitorEvent('mon1', [lines[0], '...(truncated)']))
+  for (const i of [1, 2, 3]) expect(prompts.at(-1)).toContain(`FULL-${i}`)
+})
+test('the file is never shortened while its Monitor runs', {}, async ($, on) => {   // S4
+  const { clock, files, inbox } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  inbox.push({ ...HELLO, id: '2-0' }); await clock.advance(POLL_MIN_MS)
+  expect(fileLines(files, await eventsPath('s1'))).toEqual([mailLine(HELLO), mailLine({ ...HELLO, id: '2-0' })])
+})
+test('a repeated notice line is cut, and a notice with nothing left is dropped', {}, async ($, on) => {
+  const { clock, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  const first: any = await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  const again: any = await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  expect(first.drop).toBe(undefined)
+  expect(typeof again.drop).toBe('string')
+  expect(prompts.join('\n').split('Bubbles says hello.').length - 1).toBe(1)
+})
+test("another task's notice goes on untouched", {}, async ($, on) => {
+  const { clock, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  await $.prompt.submit(monitorEvent('other', [mailLine(HELLO)]))
+  expect(prompts.at(-1)).not.toContain('<hotline-message')
+  expect(prompts.at(-1)).toContain(mailLine(HELLO))
+})
+test('an expired Monitor is re-armed and its notice dropped; the new one starts after the delivered prefix', {}, async ($, on) => {  // Review Focus 3
+  const { clock, monitors, files, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const b = { ...HELLO, id: '2-0' }
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  inbox.push(b); await clock.advance(POLL_MIN_MS)
+  const before = prompts.length
+  await clock.advance(MONITOR_TIMEOUT_MS)
+  const r: any = await $.prompt.submit(monitorExpired('mon1'))
+  expect(r.drop).toBe('hotline: events channel re-armed')
+  expect(monitors.length).toBe(2)
+  expect(prompts.length).toBe(before)
+  expect(fileLines(files, await eventsPath('s1'))).toEqual([mailLine(b)])
+})
+test('idle, the poller backs off', {}, async ($, on) => {
+  const { clock, reads } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const t0 = clock.now(), at: number[] = []
+  for (let s = 0; s < 500; s++) {
+    const n = grantReads(reads).length
+    await clock.advance(1000)
+    if (grantReads(reads).length > n) at.push((clock.now() - t0) / 1000)
+  }
+  expect(at.slice(0, 5)).toEqual([15, 45, 105, 225, 465])
+})
+test('mail the channel cannot take goes to the next prompt', {}, async ($, on) => {   // Review Focus 4
+  const { clock, state, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  state.failWrites = true; inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  state.failWrites = false
+  await $.prompt.submit(typed('next'))
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+})
+test('a Monitor that keeps failing is retried with backoff, then given up', {}, async ($, on) => {
+  const { clock, monitors, logs } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const ends: number[] = []
+  for (let n = 1; n <= 4; n++) {
+    ends.push(clock.now())
+    const end = $.prompt.submit(monitorFailed(`mon${n}`))
+    for (let i = 0; i < 40; i++) await clock.advance(1000)
+    await end
+  }
+  // Each re-arm waits its failure's backoff after the end notice; the fourth end gives up.
+  expect(monitors.slice(1).map((m, i) => m.at - ends[i])).toEqual(REARM_BACKOFF_MS)
+  expect(monitors.length).toBe(4)
+  expect(logs.filter(l => l.to !== 'debug').length).toBe(1)
+  // Given up: the next prompt arms nothing.
+  await $.prompt.submit(typed('again'))
+  expect(monitors.length).toBe(4)
+})
+test('a denied Monitor leaves the channel off and is shown once', {}, async ($, on) => {
+  const { logs, prompts, inbox } = engine(on, { monitorDenied: true })
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await $.prompt.submit(typed('next'))
+  expect(logs.filter(l => l.to !== 'debug').length).toBe(1)
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+})
+
+// The write queue alone, on this file's own copy of channel.ts: hooks can't interleave writers
+// deterministically, so a `$` whose every read and write takes its own time does.
+function slowDollar(files: Record<string, string>, delays: number[]) {
+  let i = 0
+  const wait = () => new Promise(r => setTimeout(r, delays[i++ % delays.length]))
+  return {
+    fs: {
+      read: async (p: string) => {
+        await wait()
+        if (!(p in files)) throw new Error(`ENOENT: ${p}`)
+        return files[p]
+      },
+      write: async (p: string, t: string) => {
+        await wait()
+        files[p] = t
+      },
+    },
+    process: { hookEnv: async () => ({ CLAUDE_PLUGIN_DATA: '/data/hotline' }) },
+    tool: { call: async () => ({ result: { taskId: 'mon1', timeoutMs: MONITOR_TIMEOUT_MS, persistent: false } }) },
+    clock: { now: async () => 0, sleep: async () => undefined },
+    ui: { log: async () => undefined },
+  }
+}
+
+test('writers at once lose nothing, in the order they came', {}, async () => {   // Review Focus 1
+  resetChannel()
+  const files: Record<string, string> = {}
+  const $$ = slowDollar(files, [7, 1, 4, 2, 6, 3, 5])
+  expect(await armChannel($$, 's1')).toBe(true)
+  const ev = (i: number) => ({ key: `m:${i}-0`, line: `hotline-event://m/${i}-0 p`, framed: `FULL-${i}` })
+  expect(await writeEvents($$, [ev(1)])).toBe(true)
+  const [a, b, n] = await Promise.all([
+    writeEvents($$, [ev(2), ev(3)]),
+    writeEvents($$, [ev(4), ev(1)]),
+    onMonitorNotice($$, monitorEvent('mon1', [ev(1).line])),
+  ])
+  expect([a, b]).toEqual([true, true])
+  expect((n as any).e.text).toContain('FULL-1')
+  const path = await eventsPath('s1')
+  expect(fileLines(files, path)).toEqual([1, 2, 3, 4].map(i => ev(i).line))
+  expect(Object.keys(storeOf(files, path)).sort()).toEqual(['m:1-0', 'm:2-0', 'm:3-0', 'm:4-0'])
 })
