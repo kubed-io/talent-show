@@ -490,7 +490,8 @@ export async function rearmChannel($: any, sessionId: string, expired: boolean, 
       try {
         await $.clock.sleep(ms)
       } finally {
-        waiting = false
+        // A `/clear` meanwhile started another session, whose own backoff this must not end.
+        if (sessionOf === sessionId) waiting = false
       }
       if (sessionOf === sessionId && (await armChannel($, sessionId))) armed()
     })().catch(err => $.ui.log(`hotline: events re-arm failed: ${(err as Error).message}`, { to: 'debug' }))

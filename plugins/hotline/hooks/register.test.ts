@@ -3199,3 +3199,19 @@ test("a poll never reads while a prompt joins", {}, async ($, on) => {
   await p
   expect(state.readDuringJoin).toBe(false)
 })
+test("a /clear during a pending background re-arm leaves the new session's backoff intact", {}, async ($, on) => {
+  const { clock, state, monitors } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  await $.prompt.submit(monitorFailed('mon1')); await clock.advance(REARM_BACKOFF_MS[0])
+  await $.prompt.submit(monitorFailed('mon2'))          // the old session's 5 s backoff, pending
+  await clearChat($, state)
+  await $.prompt.submit(typed('fresh'))                 // mon3, the new session's
+  await $.prompt.submit(monitorFailed('mon3')); await clock.advance(REARM_BACKOFF_MS[0])
+  await $.prompt.submit(monitorFailed('mon4'))          // the new session's own 5 s backoff
+  expect(monitors.length).toBe(4)
+  await clock.advance(REARM_BACKOFF_MS[1] - REARM_BACKOFF_MS[0])   // the old timer fires
+  await $.prompt.submit(typed('during'))                // still in the new backoff: no arm
+  expect(monitors.length).toBe(4)
+  await clock.advance(REARM_BACKOFF_MS[0])
+  expect(monitors.length).toBe(5)
+})
