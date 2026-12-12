@@ -414,9 +414,9 @@ lists the events it hooks and every `$` call it makes; read that first.
 - **A test file gets its own module copy** of what it imports, and a test's `$` has no fs, clock or
   process: mock all three, or the module under test and the test see different state. **tested**
   2.1.345
-- **`session.start` does not fire on `/clear`** (the session id changes, the process and its
-  Monitor stay). Clean up per-chat state in `prompt.submit` by comparing `$.session.id()`.
-  **tested** 2.1.345
+- **`session.start` does not fire on `/clear`**; `session.end` does, with `reason: 'clear'` (the
+  session id changes, the process and its Monitor stay). Reset per-chat state in `session.end`, not
+  only in `session.start`. Per the 2.1.345 types; not yet seen live.
 - **`pgrep -f` takes an ERE, and `sh` strips quotes before the exec.** A pattern with `+` or `.` needs
   escaping, and a quoted command line reaches `pgrep` unquoted: match what `ps` shows, not what you
   wrote. **tested** 2.1.345
