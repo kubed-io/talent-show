@@ -90,7 +90,7 @@ function engine(
   // `dropPrompts`: the prompt never enters (a settings hook's block beneath, a Stop, a host's limit).
   // `grant`: the one read address that works; a join or a read replaces it, `bound: false` spends it.
   // `gone`: the next read is refused with this tool error, as for a member unknown or left.
-  const state = { sessionId, bound: false, grant: '', grants: 0, gone: undefined as any, dropPrompts: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false, agentRows: [bubbles] as any[], agentsMiss: false, display, indexMs: 0, nativeAnswer: undefined as any, nativeListed: NATIVE_DESCRIPTION.slice(0, 300), checks: {} as Record<string, string>, nativeDown: false, tailAlive: true, mtimes: {} as Record<string, number>, failWrites: false, failWritesTo: '', stopThrows: false, throwPrompts: false, denyMonitor: false, promptMs: 0, joinMs: 0, joining: 0, readDuringJoin: false }
+  const state = { sessionId, bound: false, grant: '', grants: 0, gone: undefined as any, dropPrompts: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false, agentRows: [bubbles] as any[], agentsMiss: false, display, indexMs: 0, nativeAnswer: undefined as any, nativeListed: NATIVE_DESCRIPTION.slice(0, 300), checks: {} as Record<string, string>, nativeDown: false, tailAlive: true, mtimes: {} as Record<string, number>, failWrites: false, failWritesTo: '', stopThrows: false, throwPrompts: false, denyMonitor: false, promptMs: 0, joinMs: 0, joining: 0, readDuringJoin: false, stopHangs: false, order: [] as string[] }
   // The Monitors armed, the task ids stopped, and every `$.process.run` argv.
   const monitors: { command: string; description: string; timeout_ms: number; at: number }[] = []
   const stops: string[] = []
@@ -235,6 +235,9 @@ function engine(
     }
     if (e.tool === 'TaskStop') {
       stops.push(e.task_id)
+      state.order.push('TaskStop')
+      // L7: at a signalled end the engine's TaskStop never settles.
+      if (state.stopHangs) await new Promise(() => {})
       if (state.stopThrows) throw new Error(`TaskStop: no task ${e.task_id}`)
       return { result: { message: `Stopped task ${e.task_id}` } }
     }
@@ -276,6 +279,7 @@ function engine(
     if (e.tool === 'mcp__plugin_hotline_a2a__leave') {
       const { tool, tool_use_id, ...args } = e
       leaves.push(args)
+      state.order.push('leave')
       state.bound = false
       // S2: under `-p` the engine refuses the call (a mock that throws is skipped, so it denies).
       if (denyLeave) return { deny: 'no session is bound in this process' }
@@ -2533,10 +2537,11 @@ test('/clear stops the old channel and removes its files', {}, async ($, on) => 
   expect(monitors[1].command).toBe(monitorCommand(await eventsPath('s2')))
 })
 test('session end removes the files, even when TaskStop throws', {}, async ($, on) => {
-  const { state, files, stops } = engine(on)
+  const { clock, state, files, stops } = engine(on)
   await start($); await $.prompt.submit(typed('hi'))
   state.stopThrows = true
   await endSession($)
+  await clock.settle()
   expect(stops).toEqual(['mon1'])
   for (const p of Object.keys(files)) expect(p.startsWith(await eventsPath('s1'))).toBe(false)
 })
@@ -3214,4 +3219,21 @@ test("a /clear during a pending background re-arm leaves the new session's backo
   expect(monitors.length).toBe(4)
   await clock.advance(REARM_BACKOFF_MS[0])
   expect(monitors.length).toBe(5)
+})
+test('a signalled end whose TaskStop never settles still removes the files and leaves, TaskStop last', {}, async ($, on) => {   // L7
+  const { clock, state, files, leaves, stops } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  expect((await eventsPath('s1')) in files).toBe(true)
+  state.stopHangs = true
+  await endSession($)                                 // returns: nothing awaits the TaskStop
+  await clock.settle()
+  for (const p of Object.keys(files)) expect(p.startsWith(await eventsPath('s1'))).toBe(false)
+  expect(leaves.length).toBe(1)
+  expect(stops).toEqual(['mon1'])
+  expect(state.order).toEqual(['leave', 'TaskStop'])
+})
+test("a reply's line names its sender whole", {}, async () => {
+  const line = previewLine(`r:tsk_${'a'.repeat(32)}:1a2b3c4d`, 'reply', 'live-events/peer', 'PEER-REPLY-OK after 40s')
+  expect(line).toContain('reply from live-events/peer (not from your user): "PEER-')
+  expect(line.length).toBeLessThanOrEqual(LINE_MAX)
 })

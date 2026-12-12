@@ -808,7 +808,7 @@ export const register: Register = (on, options) => {
   // The previous session's channel is stopped and its files removed (its Monitor survives
   // `/clear`; its mail is dropped, as `pending` is), then stale files of other sessions go.
   on('session.start', async ($, e, next) => {
-    await stopChannel($, { remove: true })
+    ;(await stopChannel($, { remove: true }))()
     resetSession()
     launchCwd = e.cwd
     started = e
@@ -912,8 +912,10 @@ export const register: Register = (on, options) => {
   // The channel's Monitor is stopped and its files removed, a TaskStop failure caught.
   // A `/clear` raises only this (reason `clear`, no session.start): the reset here is what lets the
   // new session join, arm and read afresh, with nothing of the old one's.
+  // Order matters under the end's short bound (L7): the files go first, then the leave, then the
+  // Monitor's TaskStop, fired and not awaited (at a signal it never settles), and nothing after it.
   on('session.end', async ($, e, next) => {
-    await stopChannel($, { remove: true })
+    const stopMonitor = await stopChannel($, { remove: true })
     const was = member
     resetSession()
     if (was) {
@@ -925,6 +927,7 @@ export const register: Register = (on, options) => {
         await $.ui.log(`hotline: leave failed: ${(err as Error).message}`, { to: 'debug' })
       }
     }
+    stopMonitor()
     return next(e)
   })
 }

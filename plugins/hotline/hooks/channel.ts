@@ -537,31 +537,40 @@ export async function disarm($: any, why: string, { hold = false }: { hold?: boo
   await fail($, why)
 }
 
-// The mod stops its Monitor (errors caught) and clears the channel; `remove` deletes the file and
-// what lies beside it.
-export async function stopChannel($: any, { remove }: { remove: boolean }): Promise<void> {
+// The mod retires its Monitor and clears the channel; `remove` deletes the file and what lies
+// beside it, behind any write in flight (the queue), so nothing writes them again. The Monitor's
+// own TaskStop is the returned call, never awaited here: at a signalled end it may never settle,
+// and the session end's bound would cut what follows it (L7). Its failure is debug only.
+export async function stopChannel($: any, { remove }: { remove: boolean }): Promise<() => void> {
   const id = taskId
   const at = path
   retire(id)
   stopped = true
-  stopping = true
-  try {
-    if (id) await ownCall($, { tool: 'TaskStop', task_id: id })
-  } catch (err) {
-    await $.ui.log(`hotline: TaskStop failed: ${(err as Error).message}`, { to: 'debug' })
-  } finally {
-    stopping = false
-  }
   taskId = undefined
   delivered = 0
   writes = []
   if (remove && at) {
     path = undefined
-    for (const p of [at, `${at}.msgs`, `${at}.json`]) {
-      try {
-        await $.fs.remove(p)
-      } catch {}
+    const gone = async () => {
+      for (const p of [at, `${at}.msgs`, `${at}.json`]) {
+        try {
+          await $.fs.remove(p)
+        } catch {}
+      }
     }
+    const run = queue.then(gone, gone)
+    queue = run.catch(() => undefined)
+    await run
+  }
+  return () => {
+    if (!id) return
+    stopping = true
+    void Promise.resolve()
+      .then(() => ownCall($, { tool: 'TaskStop', task_id: id }))
+      .catch(err => $.ui.log(`hotline: TaskStop failed: ${(err as Error).message}`, { to: 'debug' }))
+      .finally(() => {
+        stopping = false
+      })
   }
 }
 

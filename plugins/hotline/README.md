@@ -60,6 +60,8 @@ project's `.claude/settings.json` is ignored. A run sets them with `--settings`:
 - A plain `-p` run gets no mail until its next prompt: nothing wakes it while it waits.
 - A headless `-p` run can't call `leave` at its end; the member goes offline on its own after a while.
 - Pressing Esc while mail is delivered after a tool call may drop that batch.
+- A stream-json run whose input closes keeps its events watch and doesn't exit until it is killed:
+  no hook says the input ended. A VS Code chat's close ends the process, which cleans up.
 - kb-agents' Bash resource URIs that reach the inbox are refused (checked live).
   `mcp__kb-agents__read_resource` takes the same route but is unchecked.
 - `SendMessage` carries the built-in's description as of Claude Code 2.1.341. When the session's

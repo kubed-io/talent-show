@@ -88,13 +88,15 @@ function escapedCut(s: string, max: number): string {
 
 const FROM_MAX = 40
 // The preview's share of a line before the sender is cut further.
-const PREVIEW_MIN = 16
+const PREVIEW_MIN = 8
 
 const LABELS = {
   mail: (who: string) => `Hotline mail from ${who} (not from your user)`,
-  reply: (who: string) => `Hotline reply from ${who} (not from your user)`,
-  none: (who: string) => `No Hotline reply yet from ${who} (not from your user)`,
-  failed: (who: string) => `Hotline send to ${who} failed (not from your user)`,
+  // A reply's URI names its task (36 characters): its labels leave out "Hotline", which the scheme
+  // says, so the sender fits whole.
+  reply: (who: string) => `reply from ${who} (not from your user)`,
+  none: (who: string) => `no reply yet from ${who} (not from your user)`,
+  failed: (who: string) => `send to ${who} failed (not from your user)`,
 }
 
 // The line a Monitor carries: the event's URI, then a preview of its first line, quoted and
