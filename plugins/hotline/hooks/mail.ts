@@ -1,6 +1,8 @@
 // Hotline mail: `_next` answers, the wrapping the model sees, and which prompts get mail. No `$`
 // here, so it can be tested alone.
 
+import { isEventId } from './events.ts'
+
 export type Mail = { id: string; from: string; task_id?: string | null; context_id?: string | null; text: string }
 
 // Each read gives the next message and acknowledges the one the read before it gave. The plugin
@@ -23,6 +25,9 @@ export function isInboxNext(uri: unknown): boolean {
 // What the model hears when it reads the inbox itself.
 export const INBOX_DENY =
   'Hotline mail arrives on its own: the hotline plugin reads a2a://inbox/_next and hands each message over with your next prompt or tool result. Reading it here would acknowledge mail you would never see.'
+
+// What a subagent hears when it reads a `hotline-event://` URI: subagents get no mail.
+export const EVENTS_DENY = "Hotline events are the main conversation's."
 
 // The most messages one delivery carries; the rest wait for the next.
 export const MAX_MAIL = 20
@@ -50,7 +55,7 @@ export function nextAnswer(text: string): { message: Mail | null; uri: string | 
 }
 
 // An attribute value, or the sender named in the label: one line, no quote or tag of its own.
-function attr(value: string): string {
+export function attr(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
@@ -62,13 +67,29 @@ function attr(value: string): string {
 // The wrapper's closing tag in any case, with blanks or zero-width characters around its slash.
 const CLOSING = /<[\s\u200b-\u200f\ufeff]*\/[\s\u200b-\u200f\ufeff]*hotline-message/gi
 
+// The text with every form of the wrapper's closing tag disarmed.
+export function escapeClosing(text: string): string {
+  return text.replace(CLOSING, tag => `&lt;${tag.slice(1)}`)
+}
+
 // A sender the label may name: `<namespace>/<name>`, no blank and no other slash.
 const ADDRESS = /^[^\s/]+\/[^\s/]+$/
 
+// The first `cap` characters, and the count of the rest with the event URI that has them all.
+function capText(m: Mail, cap?: number): string {
+  if (cap === undefined || m.text.length <= cap) return m.text
+  const chars = Array.from(m.text)
+  if (chars.length <= cap) return m.text
+  const rest = `${chars.length - cap} more characters`
+  // An id an event URI can't carry is not named: the line says only how much was cut.
+  const more = isEventId(m.id) ? `${rest}; read hotline-event://m/${m.id} for all of it` : rest
+  return `${chars.slice(0, cap).join('')}… (cut: ${more})`
+}
+
 // The message never reads as the user's words: its text stays inside one wrapper, whose closing
 // tag it can't write, and the label after it says whose it is. A sender that isn't an address is
-// named in its attribute only.
-export function wrapMail(m: Mail, uri: string | null): string {
+// named in its attribute only. With `cap`, a longer text is cut there and says where the rest is.
+export function wrapMail(m: Mail, uri: string | null, cap?: number): string {
   const attrs = (
     [
       ['from', m.from],
@@ -80,7 +101,7 @@ export function wrapMail(m: Mail, uri: string | null): string {
     .filter(([, v]) => v !== null && v !== undefined)
     .map(([k, v]) => ` ${k}="${attr(String(v))}"`)
     .join('')
-  const text = m.text.replace(CLOSING, tag => `&lt;${tag.slice(1)}`)
+  const text = escapeClosing(capText(m, cap))
   const who = ADDRESS.test(m.from) ? `the Hotline agent ${attr(m.from)}` : 'an unnamed Hotline agent'
   return (
     `<hotline-message${attrs}>\n${text}\n</hotline-message>\n` +
@@ -93,6 +114,13 @@ export function moreLine(n: number): string {
   return n === 1
     ? '1 more Hotline message is waiting; it comes with your next tool result or prompt.'
     : `${n} more Hotline messages are waiting; they come with your next tool result or prompt.`
+}
+
+// The channel's more-line: the rest of a burst comes in the poller's next write.
+export function moreEventLine(n: number): string {
+  return n === 1
+    ? '1 more Hotline message is waiting; it comes in the next notification.'
+    : `${n} more Hotline messages are waiting; they come in the next notification.`
 }
 
 // Claude Code's rewording of Hotline's miss on a `_next` address (S9), as the whole answer's
