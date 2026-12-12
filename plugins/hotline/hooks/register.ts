@@ -108,6 +108,8 @@ let polling = false
 // poll has written `pending` into the channel; `refreshed`, when the poller last kept the files
 // fresh against another chat's sweep.
 let pollMs = POLL_MIN_MS
+// A touch since the poller's read began: the read's own backoff then doesn't overwrite it.
+let touched = false
 let wakeUp: AbortController | undefined
 let armSeen = 0
 let refreshed = 0
@@ -209,12 +211,19 @@ export function keepPending(items: Held[], { front = false }: { front?: boolean 
 }
 
 // Up to `max` held messages for a delivery, less any whose key was confirmed meanwhile.
+// Taken keys are in flight until their delivery confirms them or hands them back: a notice in
+// that gap counts them as delivered.
 async function takePending($: any, max: number): Promise<Held[]> {
   if (!pending.length) return []
   const done = await settled($, pending.flatMap(h => (h.key === undefined ? [] : [h.key])))
   pending = pending.filter(h => h.key === undefined || !done.has(h.key))
-  return pending.splice(0, max)
+  const taken = pending.splice(0, max)
+  for (const h of taken) if (h.key !== undefined) inFlight.add(h.key)
+  return taken
 }
+
+// Keys a delivery has taken from `pending` and not yet confirmed or handed back.
+export const inFlight = new Set<string>()
 
 // A message read from the inbox, held for delivery: its key, framed text and channel line.
 function held(message: Mail, uri: string | null, cap?: number): Held {
@@ -401,6 +410,7 @@ async function writeHeld($: any, items: Held[], more?: LineEvent): Promise<void>
 // A prompt, a model tool call or a send: the poller's next read is at most POLL_MIN_MS away.
 export function touchPoller(): void {
   pollMs = POLL_MIN_MS
+  touched = true
   wakeUp?.abort()
 }
 
@@ -452,11 +462,12 @@ function startPoller($: any, o: Options): void {
           refreshed = await $.clock.now()
           await refreshFiles($)
         }
+        touched = false
         const { events, more } = await exclusive(() => drainEvents($, o), { events: [] as Held[], more: undefined as LineEvent | undefined })
         // Read for a session that has ended: its mail is dropped, as 0.3.2 drops `pending`.
         if (mine !== generation) return
         await writeHeld($, events, more)
-        pollMs = nextPoll(pollMs, events.length > 0)
+        if (!touched) pollMs = nextPoll(pollMs, events.length > 0)
       }
     } catch (err) {
       await $.ui.log(`hotline: the events poller stopped: ${(err as Error).message}`, { to: 'debug' })
@@ -470,7 +481,12 @@ function startPoller($: any, o: Options): void {
 // beneath throws or drops the prompt, its mail is kept for the next delivery (the "N more" line
 // is not: the next read counts again).
 async function deliver<T>($: any, { items, extra }: Batch, send: (blocks: string[]) => Promise<T>): Promise<T> {
-  const keep = () => keepPending(items, { front: true })
+  const keys = items.flatMap(h => (h.key === undefined ? [] : [h.key]))
+  const release = () => keys.forEach(k => inFlight.delete(k))
+  const keep = () => {
+    release()
+    keepPending(items, { front: true })
+  }
   let r: T
   try {
     r = await send([...items.map(h => h.framed), ...extra])
@@ -479,7 +495,10 @@ async function deliver<T>($: any, { items, extra }: Batch, send: (blocks: string
     throw err
   }
   if ((r as any)?.drop !== undefined) keep()
-  else await confirmKeys($, items.flatMap(h => (h.key === undefined ? [] : [h.key])))
+  else {
+    await confirmKeys($, keys)
+    release()
+  }
   return r
 }
 
@@ -668,6 +687,7 @@ export const register: Register = (on, options) => {
     wakeUp?.abort()
     wakeUp = undefined
     armSeen = 0
+    inFlight.clear()
     started = e
     argv = await readArgv($)
     await sweepEvents($, String(await $.session.id()))

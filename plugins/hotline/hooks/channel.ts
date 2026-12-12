@@ -17,7 +17,7 @@ import {
   tailPattern,
   undelivered,
 } from './events.ts'
-import { delivered as confirmed, fail, keepPending, ownCall } from './register.ts'
+import { delivered as confirmed, fail, inFlight, keepPending, ownCall } from './register.ts'
 
 // An end this soon after arming is a failure; failures wait these long before re-arming, and the
 // one after the last turns the channel off for the session.
@@ -363,7 +363,8 @@ function retire(id: string | undefined): void {
   if (id !== undefined) retired.add(id)
 }
 
-// The lines of an `<event>` whose URI names a key already confirmed are cut.
+// The lines of an `<event>` whose URI names a key already confirmed, or taken from `pending` by a
+// delivery still in flight, are cut.
 function cutConfirmed(text: string, now: number, store: Store): string {
   const open = text.indexOf('<event>')
   const close = text.lastIndexOf('</event>')
@@ -374,7 +375,7 @@ function cutConfirmed(text: string, now: number, store: Store): string {
     .split('\n')
     .filter(line => {
       const key = eventKey(/^(\S+) /.exec(line)?.[1] ?? '')
-      return key === undefined || !isDone(key, now, store)
+      return key === undefined || !(isDone(key, now, store) || inFlight.has(key))
     })
   return text.slice(0, start) + kept.join('\n') + text.slice(close)
 }
@@ -398,7 +399,7 @@ export async function onMonitorNotice(
   const out = await mutate($, ({ store }) => {
     const first = eventKey(/^(\S+) /.exec(parts.body.split('\n')[0] ?? '')?.[1] ?? '')
     const write = first === undefined ? undefined : writes.find(w => w.keys.includes(first))
-    const extra = (write?.keys ?? []).filter(k => !isDone(k, now, store))
+    const extra = (write?.keys ?? []).filter(k => !isDone(k, now, store) && !inFlight.has(k))
     const x = expandNotice(cutConfirmed(e.text, now, store), k => store[k]?.framed, extra)
     return { value: { ...x, blocks: x.keys.map(k => store[k].framed) } }
   })

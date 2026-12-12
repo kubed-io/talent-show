@@ -89,7 +89,7 @@ function engine(
   // `dropPrompts`: the prompt never enters (a settings hook's block beneath, a Stop, a host's limit).
   // `grant`: the one read address that works; a join or a read replaces it, `bound: false` spends it.
   // `gone`: the next read is refused with this tool error, as for a member unknown or left.
-  const state = { sessionId, bound: false, grant: '', grants: 0, gone: undefined as any, dropPrompts: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false, agentRows: [bubbles] as any[], agentsMiss: false, display, indexMs: 0, nativeAnswer: undefined as any, nativeListed: NATIVE_DESCRIPTION.slice(0, 300), checks: {} as Record<string, string>, nativeDown: false, tailAlive: true, mtimes: {} as Record<string, number>, failWrites: false, failWritesTo: '', stopThrows: false, throwPrompts: false, denyMonitor: false }
+  const state = { sessionId, bound: false, grant: '', grants: 0, gone: undefined as any, dropPrompts: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false, agentRows: [bubbles] as any[], agentsMiss: false, display, indexMs: 0, nativeAnswer: undefined as any, nativeListed: NATIVE_DESCRIPTION.slice(0, 300), checks: {} as Record<string, string>, nativeDown: false, tailAlive: true, mtimes: {} as Record<string, number>, failWrites: false, failWritesTo: '', stopThrows: false, throwPrompts: false, denyMonitor: false, promptMs: 0 }
   // The Monitors armed, the task ids stopped, and every `$.process.run` argv.
   const monitors: { command: string; description: string; timeout_ms: number; at: number }[] = []
   const stops: string[] = []
@@ -114,7 +114,9 @@ function engine(
   const mcpError = (msg: string) => ({ result: `Error: ${msg}`, isError: true })
   on('session.id', () => ({ value: state.sessionId }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
-  on('prompt.submit', (_: any, e: any) => {
+  on('prompt.submit', async (_: any, e: any) => {
+    // `promptMs`: the prompt takes this long beneath, on the mock clock, before it enters or drops.
+    if (state.promptMs) await clock.sleep(state.promptMs)
     if (state.dropPrompts) return { drop: 'blocked' }
     if (state.throwPrompts) throw new Error('the prompt failed beneath')
     texts.push(e.text)
@@ -2734,4 +2736,85 @@ test("a live chat idle past a day keeps its files through another chat's sweep",
   }
   await sweepEvents(other, 's2')
   for (const p of [path, `${path}.msgs`, `${path}.json`]) expect(p in files).toBe(true)
+})
+
+// Task 7 review.
+test('a notice landing while a prompt is delivering the same handed-back mail is not delivered again', {}, async ($, on) => {
+  const { clock, state, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  state.dropPrompts = true
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  state.dropPrompts = false
+  state.promptMs = 10
+  const p = $.prompt.submit(typed('next'))          // takes HELLO from pending, not yet entered
+  await clock.advance(1)
+  const n = $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  await clock.advance(10); await clock.advance(10)
+  const r: any = await n
+  await p
+  expect(typeof r.drop).toBe('string')
+  expect(prompts.join('\n').split('Bubbles says hello.').length - 1).toBe(1)
+})
+test('a delivery dropped in that gap hands the mail back, so it is never lost', {}, async ($, on) => {
+  const { clock, state, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  state.dropPrompts = true
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  state.promptMs = 10
+  const p = $.prompt.submit(typed('next'))          // will be dropped beneath
+  await clock.advance(1)
+  const n = $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  await clock.advance(10); await clock.advance(10)
+  await n; await p
+  state.dropPrompts = false; state.promptMs = 0
+  await $.prompt.submit(typed('later'))
+  expect(prompts.join('\n').split('Bubbles says hello.').length - 1).toBe(1)
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+})
+test('channel on, /clear after a dropped delivery discards the mail it kept', {}, async ($, on) => {
+  const { clock, state, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  state.dropPrompts = true
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  await $.prompt.submit(typed('dropped too'))
+  state.dropPrompts = false
+  state.sessionId = 's2'; await start($)
+  await $.prompt.submit(typed('fresh'))
+  expect(prompts.join('\n')).not.toContain('Bubbles says hello.')
+})
+// Mail whose id no event URI can carry: it has no line, so it waits in `pending` for a prompt.
+const ODD = { ...HELLO, id: 'x'.repeat(41), text: 'Odd id mail.' }
+for (const how of ['dropped', 'throws'] as const) {
+  test(`channel on, mail with no line on a prompt that ${how} comes with the next prompt, once`, {}, async ($, on) => {
+    const { clock, state, inbox, prompts } = engine(on)
+    await start($); await $.prompt.submit(typed('hi'))
+    inbox.push(ODD); await clock.advance(POLL_MIN_MS)
+    if (how === 'dropped') state.dropPrompts = true
+    else state.throwPrompts = true
+    try {
+      await $.prompt.submit(typed('lost?'))
+    } catch {}
+    state.dropPrompts = false; state.throwPrompts = false
+    await $.prompt.submit(typed('next'))
+    expect(prompts.at(-1)).toContain('Odd id mail.')
+    await $.prompt.submit(typed('again'))
+    expect(prompts.join('\n').split('Odd id mail.').length - 1).toBe(1)
+  })
+}
+test('a touch during a poll read keeps the next poll at most POLL_MIN_MS away', {}, async ($, on) => {
+  const { clock, state, reads } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  for (let s = 0; s < 704; s++) await clock.advance(1000)   // idle: the poll at 705 s waits 240 s
+  state.readMs = 10
+  await clock.advance(1000)                                  // the 705 s poll's read is in flight
+  expect(state.inFlight).toBe(1)
+  await $.tool.call({ tool: 'Bash', command: 'true' } as any)
+  await clock.advance(10)
+  const n = grantReads(reads).length
+  state.readMs = 0
+  await clock.advance(POLL_MIN_MS)
+  expect(grantReads(reads).length).toBeGreaterThan(n)
 })
