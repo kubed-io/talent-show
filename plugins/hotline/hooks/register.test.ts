@@ -89,7 +89,7 @@ function engine(
   // `dropPrompts`: the prompt never enters (a settings hook's block beneath, a Stop, a host's limit).
   // `grant`: the one read address that works; a join or a read replaces it, `bound: false` spends it.
   // `gone`: the next read is refused with this tool error, as for a member unknown or left.
-  const state = { sessionId, bound: false, grant: '', grants: 0, gone: undefined as any, dropPrompts: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false, agentRows: [bubbles] as any[], agentsMiss: false, display, indexMs: 0, nativeAnswer: undefined as any, nativeListed: NATIVE_DESCRIPTION.slice(0, 300), checks: {} as Record<string, string>, nativeDown: false, tailAlive: true, mtimes: {} as Record<string, number>, failWrites: false, stopThrows: false, throwPrompts: false, denyMonitor: false }
+  const state = { sessionId, bound: false, grant: '', grants: 0, gone: undefined as any, dropPrompts: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false, agentRows: [bubbles] as any[], agentsMiss: false, display, indexMs: 0, nativeAnswer: undefined as any, nativeListed: NATIVE_DESCRIPTION.slice(0, 300), checks: {} as Record<string, string>, nativeDown: false, tailAlive: true, mtimes: {} as Record<string, number>, failWrites: false, failWritesTo: '', stopThrows: false, throwPrompts: false, denyMonitor: false }
   // The Monitors armed, the task ids stopped, and every `$.process.run` argv.
   const monitors: { command: string; description: string; timeout_ms: number; at: number }[] = []
   const stops: string[] = []
@@ -135,7 +135,7 @@ function engine(
   // The plugin's data folder (S10), over the same `files`.
   on('fs.write', async (_: any, e: any) => {
     if (fsMs) await clock.sleep(fsMs)
-    if (state.failWrites) return { deny: `EIO: cannot write ${e.path}` }
+    if (state.failWrites || (state.failWritesTo && e.path.endsWith(state.failWritesTo))) return { deny: `EIO: cannot write ${e.path}` }
     files[e.path] = e.text
     return { value: undefined }
   })
@@ -2254,4 +2254,109 @@ test('a re-arm that is denied hands the undelivered lines to the next prompt', {
   expect(monitors.length).toBe(1)
   await $.prompt.submit(typed('next'))
   expect(prompts.at(-1)).toContain('Bubbles says hello.')
+})
+
+// Task 5: the fallback read, the sidecar, and reload.
+const framedHello = () => wrapMail(HELLO, 'a2a://inbox/1-0', EVENT_MAX)
+
+test('an unexpanded event URI reads as its framed message, and counts as delivered', {}, async ($, on) => {   // Review Focus 3
+  const { clock, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'anything', uri: 'hotline-event://m/1-0' } as any)
+  expect(r.result.contents).toEqual([{ uri: 'hotline-event://m/1-0', mimeType: 'text/plain', text: framedHello() }])
+  expect(r.text).toBe(framedHello())
+  const again: any = await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  expect(typeof again.drop).toBe('string')
+  expect(prompts.join('\n')).not.toContain('Bubbles says hello.')
+})
+test('an event URI the store has not is a plain miss', {}, async ($, on) => {
+  const { reads } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  for (const uri of ['hotline-event://m/9-9', 'hotline-event://m/../x', 'HOTLINE-EVENT://m/1-0']) {
+    const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'x', uri } as any)
+    expect(r.text).toBe(`Resource not found: ${uri}`)
+  }
+  expect(reads.filter(u => /event/i.test(u))).toEqual([])
+})
+test('before any prompt an event URI is a plain miss', {}, async ($, on) => {
+  engine(on)
+  await start($)
+  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'x', uri: 'hotline-event://m/1-0' } as any)
+  expect(r.text).toBe('Resource not found: hotline-event://m/1-0')
+})
+test("a subagent can't read events", {}, async ($, on) => {
+  const { clock, inbox } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: 'x', uri: 'hotline-event://m/1-0', agentId: 'a1' } as any)
+  expect(r.deny).toBe("Hotline events are the main conversation's.")
+})
+test('a reload stops the old Monitor and delivers only the rest', {}, async ($, on) => {
+  const path = await eventsPath('s1')
+  const { monitors, stops, files } = engine(on, { files: { [path]: 'a\nb\nc\nd\ne\n', [`${path}.json`]: JSON.stringify({ taskId: 'mon9', delivered: 2, stopped: false }) } })
+  await start($); await $.prompt.submit(typed('hi'))
+  expect(stops).toEqual(['mon9'])
+  expect(files[path]).toBe('c\nd\ne\n')
+  expect(monitors.length).toBe(1)
+  expect(JSON.parse(files[`${path}.json`])).toEqual({ taskId: 'mon1', delivered: 0, stopped: false })
+})
+test('the sidecar follows the delivered count and an ended Monitor', {}, async ($, on) => {
+  const { clock, files, inbox } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const path = await eventsPath('s1')
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  expect(JSON.parse(files[`${path}.json`])).toEqual({ taskId: 'mon1', delivered: 1, stopped: false })
+  const end = $.prompt.submit(monitorFailed('mon1'))
+  for (let i = 0; i < 5; i++) await clock.advance(1000)
+  await end
+  expect(JSON.parse(files[`${path}.json`])).toEqual({ taskId: 'mon2', delivered: 0, stopped: false })
+})
+test('a saved stop holds across a reload of the same session', {}, async ($, on) => {
+  const path = await eventsPath('s1')
+  const { monitors, prompts, inbox } = engine(on, { files: { [path]: '', [`${path}.json`]: JSON.stringify({ taskId: 'mon9', delivered: 0, stopped: true }) } })
+  await start($); inbox.push(HELLO); await $.prompt.submit(typed('hi'))
+  expect(monitors.length).toBe(0)
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+})
+test('a store entry confirmed longer ago than the delivery window is pruned at the next arm', {}, async ($, on) => {
+  const { clock, files, inbox } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const path = await eventsPath('s1')
+  const m2 = { ...HELLO, id: '2-0' }
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  inbox.push(m2); await clock.advance(POLL_MIN_MS)
+  await clock.advance(MONITOR_TIMEOUT_MS)
+  await $.prompt.submit(monitorExpired('mon1'))
+  expect(Object.keys(storeOf(files, path))).toEqual(['m:2-0'])
+})
+test('a store write that fails leaves no line behind and hands the mail to the next prompt', {}, async ($, on) => {
+  const { clock, state, files, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const path = await eventsPath('s1')
+  state.failWritesTo = '.msgs'; inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  state.failWritesTo = ''
+  expect(fileLines(files, path)).toEqual([])
+  await $.prompt.submit(typed('next'))
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+  await clock.advance(MONITOR_TIMEOUT_MS)
+  await $.prompt.submit(monitorExpired('mon1'))
+  expect(prompts.join('\n').split('Bubbles says hello.').length - 1).toBe(1)
+})
+test('after a reload, a line the store marks delivered is not delivered again', {}, async ($, on) => {
+  const path = await eventsPath('s1')
+  const line = mailLine(HELLO)
+  const { prompts } = engine(on, {
+    files: {
+      [path]: `${line}\n`,
+      [`${path}.msgs`]: JSON.stringify({ 'm:1-0': { framed: framedHello(), at: 0, done: 0 } }),
+      [`${path}.json`]: JSON.stringify({ taskId: 'mon9', delivered: 0, stopped: false }),
+    },
+  })
+  await start($); await $.prompt.submit(typed('hi'))
+  const r: any = await $.prompt.submit(monitorEvent('mon1', [line]))
+  expect(typeof r.drop).toBe('string')
+  expect(prompts.join('\n')).not.toContain('Bubbles says hello.')
 })

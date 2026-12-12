@@ -6,6 +6,7 @@ import { scrubMember } from './hotline.ts'
 import {
   MONITOR_DESCRIPTION,
   MONITOR_TIMEOUT_MS,
+  RECENT_MS,
   eventKey,
   eventUri,
   eventsName,
@@ -25,8 +26,12 @@ export const EXPIRY_GRACE_MS = 5_000
 // What a dropped end notice prints under stream-json and `-p` (S1).
 export const REARMED = 'hotline: events channel re-armed'
 
-// The full framed message of each key, beside the events file.
-export type Store = Record<string, { framed: string; at: number }>
+// The full framed message of each key, beside the events file; `done`, when its delivery was
+// confirmed (kept across a reload, where the delivery rule's set is not).
+export type Store = Record<string, { framed: string; at: number; done?: number }>
+// The channel's state beside the events file (`<path>.json`), so a reload of the plugin picks up
+// where it left off: the Monitor to stop, the delivered prefix, a stop that holds.
+type Sidecar = { taskId: string | null; delivered: number; stopped: boolean }
 
 // The Monitor's task id while armed.
 let taskId: string | undefined
@@ -49,6 +54,11 @@ let failures = 0
 let waiting = false
 let arming: Promise<boolean> | undefined
 let queue: Promise<unknown> = Promise.resolve()
+// The sidecar as last written, so a step that changed nothing writes nothing. Nothing is saved
+// before the first arm has read it: a read of an event URI before then must not clobber it.
+let saved: string | undefined
+let sideRead = false
+
 async function readOr($: any, at: string): Promise<string> {
   try {
     return String(await $.fs.read(at))
@@ -66,22 +76,61 @@ function parseStore(raw: string): Store {
   }
 }
 
-// The queue over the events file and its store: each change reads both, then writes what it
-// gives back. A step that rejects never breaks the chain.
-// `after` runs once both writes landed, still inside the step.
+function parseSidecar(raw: string): Sidecar | undefined {
+  try {
+    const s = JSON.parse(raw)
+    if (!s || typeof s !== 'object') return undefined
+    return {
+      taskId: typeof s.taskId === 'string' ? s.taskId : null,
+      delivered: Number.isInteger(s.delivered) && s.delivered > 0 ? s.delivered : 0,
+      stopped: s.stopped === true,
+    }
+  } catch {
+    return undefined
+  }
+}
+
+// A key whose delivery was confirmed: in the delivery rule's set, or marked in the store.
+function isDone(key: string, now: number, store: Store): boolean {
+  return confirmed.has(key, now) || store[key]?.done !== undefined
+}
+
+// The queue over the events file, its store and sidecar: each change reads the file and the store
+// (and the sidecar, when `side`), then writes what it gives back, the store first: a line is
+// never written without its framed message, and a store write undone when the line's write
+// fails. A step that rejects never breaks the chain. `after` runs once both writes landed, still
+// inside the step; then the sidecar is saved if the state changed (a failed save is debug only).
 export function mutate<T>(
   $: any,
-  change: (f: { text: string; store: Store }) => { text?: string; store?: Store; value: T; after?: () => void },
+  change: (f: { text: string; store: Store; side?: Sidecar }) => { text?: string; store?: Store; value: T; after?: () => void },
+  { side = false }: { side?: boolean } = {},
 ): Promise<T> {
   const step = async (): Promise<T> => {
     const at = path
     if (!at) throw new Error('the events channel has no file')
     const text = await readOr($, at)
-    const store = parseStore(await readOr($, `${at}.msgs`))
-    const r = change({ text, store })
-    if (r.text !== undefined) await $.fs.write(at, r.text)
+    const raw = await readOr($, `${at}.msgs`)
+    const store = parseStore(raw)
+    const r = change({ text, store, side: side ? parseSidecar(await readOr($, `${at}.json`)) : undefined })
     if (r.store !== undefined) await $.fs.write(`${at}.msgs`, JSON.stringify(r.store))
+    if (r.text !== undefined) {
+      try {
+        await $.fs.write(at, r.text)
+      } catch (err) {
+        if (r.store !== undefined) await $.fs.write(`${at}.msgs`, raw || '{}').catch(() => undefined)
+        throw err
+      }
+    }
     r.after?.()
+    const now = JSON.stringify({ taskId: taskId ?? null, delivered, stopped } satisfies Sidecar)
+    if (sideRead && now !== saved && path === at) {
+      try {
+        await $.fs.write(`${at}.json`, now)
+        saved = now
+      } catch (err) {
+        await $.ui.log(`hotline: events sidecar not saved: ${(err as Error).message}`, { to: 'debug' })
+      }
+    }
     return r.value
   }
   const run = queue.then(step, step)
@@ -123,6 +172,8 @@ export function resetChannel(): void {
   failures = 0
   waiting = false
   arming = undefined
+  saved = undefined
+  sideRead = false
 }
 
 async function eventsPath($: any, sessionId: string): Promise<string | undefined> {
@@ -138,20 +189,68 @@ async function armOnce($: any, sessionId: string): Promise<boolean> {
     path ??= await eventsPath($, sessionId)
     if (!path) return !!(await fail($, 'events channel off: no plugin data folder'))
     sessionOf = sessionId
+    // A reload of the plugin in the same session: the sidecar holds what the last load knew. A
+    // stop holds; the Monitor it left is stopped before the file is shortened (S4).
+    if (!everArmed) {
+      const side = await mutate($, ({ side }) => ({ value: side }), { side: true })
+      if (side?.stopped) {
+        sideRead = true
+        stopped = true
+        await $.ui.log('hotline: events channel off: stopped earlier in this session', { to: 'debug' })
+        return false
+      }
+      if (side?.taskId) {
+        stopping = true
+        try {
+          await ownCall($, { tool: 'TaskStop', task_id: side.taskId })
+        } catch {
+        } finally {
+          stopping = false
+        }
+      }
+      if (side) delivered = Math.max(delivered, side.delivered)
+      sideRead = true
+    }
     // S4: the delivered prefix goes only here, before a new Monitor tails the file. The write
-    // creates the file 0600 in a 0700 `events/` (S10).
-    await mutate($, ({ text }) => ({ text: undelivered(text, delivered), value: undefined, after: () => (delivered = 0) }))
+    // creates the file 0600 in a 0700 `events/` (S10). Store entries confirmed longer than the
+    // delivery window ago go too, unless a line still left names them. Lines no write records
+    // (a reload's) count as one write each, so a notice's confirmation moves past them.
+    const now = await $.clock.now()
+    await mutate($, ({ text, store }) => {
+      const rest = undelivered(text, delivered)
+      const lines = rest.split('\n').filter(l => l !== '')
+      const named = new Set(lines.map(l => eventKey(/^(\S+) /.exec(l)?.[1] ?? '')))
+      const kept: Store = {}
+      for (const [k, v] of Object.entries(store)) if (v.done === undefined || now - v.done < RECENT_MS || named.has(k)) kept[k] = v
+      const tracked = writes.reduce((n, w) => n + w.lines, 0)
+      const untracked = lines.slice(0, Math.max(0, lines.length - tracked)).map(l => {
+        const k = eventKey(/^(\S+) /.exec(l)?.[1] ?? '')
+        return { at: now, keys: k === undefined ? [] : [k], lines: 1 }
+      })
+      const pruned = Object.keys(kept).length !== Object.keys(store).length
+      return {
+        text: rest,
+        ...(pruned ? { store: kept } : {}),
+        value: undefined,
+        after: () => {
+          delivered = 0
+          writes = [...untracked, ...writes]
+        },
+      }
+    })
     const r = await ownCall($, { tool: 'Monitor', description: MONITOR_DESCRIPTION, command: monitorCommand(path), timeout_ms: MONITOR_TIMEOUT_MS })
     const id = r?.result?.taskId
     if (r?.deny !== undefined || r?.isError || typeof id !== 'string') throw new Error(String(r?.deny ?? r?.text ?? r?.result ?? 'no task id'))
     taskId = id
     everArmed = true
     armedAt = await $.clock.now()
+    await save($)
     return true
   } catch (err) {
     const why = `events channel off: ${scrubMember((err as Error).message, sessionId)}`
-    // A re-arm that fails hands back what the file still holds; a first arm has nothing to give.
-    if (everArmed) await disarm($, why)
+    // A re-arm that fails hands back what the file still holds; so does a first arm after a
+    // reload left lines in it. Otherwise there is nothing to give.
+    if (everArmed || writes.length) await disarm($, why)
     else {
       stopped = true
       await fail($, why)
@@ -181,7 +280,7 @@ export async function writeEvents($: any, events: { key: string; line: string; f
   try {
     const now = await $.clock.now()
     await mutate($, ({ text, store }) => {
-      const fresh = events.filter(ev => !confirmed.has(ev.key, now) && !(ev.key in store))
+      const fresh = events.filter(ev => !isDone(ev.key, now, store) && !(ev.key in store))
       const keys = [...new Set(fresh.map(ev => ev.key))]
       const lines: string[] = []
       const next: Store = { ...store }
@@ -209,7 +308,7 @@ function isMonitorNotice(e: any, id: string | undefined): boolean {
 }
 
 // The lines of an `<event>` whose URI names a key already confirmed are cut.
-function cutConfirmed(text: string, now: number): string {
+function cutConfirmed(text: string, now: number, store: Store): string {
   const open = text.indexOf('<event>')
   const close = text.lastIndexOf('</event>')
   if (open < 0 || close < open) return text
@@ -219,7 +318,7 @@ function cutConfirmed(text: string, now: number): string {
     .split('\n')
     .filter(line => {
       const key = eventKey(/^(\S+) /.exec(line)?.[1] ?? '')
-      return key === undefined || !confirmed.has(key, now)
+      return key === undefined || !isDone(key, now, store)
     })
   return text.slice(0, start) + kept.join('\n') + text.slice(close)
 }
@@ -236,13 +335,14 @@ export async function onMonitorNotice(
   const now = await $.clock.now()
   if (parts.status !== undefined || parts.expired) {
     taskId = undefined
+    await save($)
     return { kind: 'ended', expired: parts.expired || now >= armedAt + MONITOR_TIMEOUT_MS }
   }
   const out = await mutate($, ({ store }) => {
     const first = eventKey(/^(\S+) /.exec(parts.body.split('\n')[0] ?? '')?.[1] ?? '')
     const write = first === undefined ? undefined : writes.find(w => w.keys.includes(first))
-    const extra = (write?.keys ?? []).filter(k => !confirmed.has(k, now))
-    const x = expandNotice(cutConfirmed(e.text, now), k => store[k]?.framed, extra)
+    const extra = (write?.keys ?? []).filter(k => !isDone(k, now, store))
+    const x = expandNotice(cutConfirmed(e.text, now, store), k => store[k]?.framed, extra)
     return { value: { ...x, blocks: x.keys.map(k => store[k].framed) } }
   })
   if (!out.keys.length && !out.missing.length) return { kind: 'drop' }
@@ -251,19 +351,41 @@ export async function onMonitorNotice(
   return { kind: 'event', e: expanded, keys: out.keys, blocks: out.blocks }
 }
 
-// The keys of a notice that was handed on (or whose messages went to `pending`): confirmed, and
-// each leading write whose every key is confirmed counts as delivered. In the queue, so an arm's
-// drop of the delivered prefix never misses it.
+// The keys of a notice that was handed on (or whose messages went to `pending`): confirmed (and
+// marked so in the store), and each leading write whose every key is confirmed counts as
+// delivered. In the queue, so an arm's drop of the delivered prefix never misses it.
 export async function confirmKeys($: any, keys: string[]): Promise<void> {
   const now = await $.clock.now()
   for (const k of keys) confirmed.add(k, now)
   if (!path) return
-  await mutate($, () => ({
+  await mutate($, ({ store }) => ({
     value: undefined,
+    ...(keys.some(k => store[k] && store[k].done === undefined)
+      ? { store: Object.fromEntries(Object.entries(store).map(([k, v]) => [k, keys.includes(k) && v.done === undefined ? { ...v, done: now } : v])) }
+      : {}),
     after: () => {
       while (writes.length && writes[0].keys.every(k => confirmed.has(k, now))) delivered += writes.shift()!.lines
     },
   })).catch(() => undefined)
+}
+
+// Saves the sidecar if the state changed; never throws.
+async function save($: any): Promise<void> {
+  if (path) await mutate($, () => ({ value: undefined })).catch(() => undefined)
+}
+
+// The framed message an event URI names, from the store; undefined when it isn't kept (or the URI
+// names no event). Reads before the first arm too: a reload's URIs still in the transcript.
+export async function readEvent($: any, uri: string): Promise<string | undefined> {
+  const key = eventKey(uri)
+  if (key === undefined) return undefined
+  try {
+    path ??= await eventsPath($, String(await $.session.id()))
+    if (!path) return undefined
+    return await mutate($, ({ store }) => ({ value: store[key]?.framed }))
+  } catch {
+    return undefined
+  }
 }
 
 // After an end notice: an expiry or a late end re-arms at once (an expiry resets the count); an
@@ -301,7 +423,7 @@ export async function disarm($: any, why: string): Promise<void> {
           value: undelivered(text, delivered)
             .split('\n')
             .map(line => eventKey(/^(\S+) /.exec(line)?.[1] ?? ''))
-            .filter((k): k is string => k !== undefined && !confirmed.has(k, now) && store[k] !== undefined)
+            .filter((k): k is string => k !== undefined && !isDone(k, now, store) && store[k] !== undefined)
             .map(k => store[k].framed),
         }),
       )

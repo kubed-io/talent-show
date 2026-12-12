@@ -31,9 +31,9 @@ import {
   wrapperDescription,
 } from './send.ts'
 import { NATIVE_DESCRIPTION } from './native-description.ts'
-import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, type Mail, isGone, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
-import { EVENT_MAX, POLL_MIN_MS, RECENT_MAX, RECENT_MS, Recent, isEventId, nextPoll, previewLine } from './events.ts'
-import { REARMED, armChannel, channelArmed, channelOff, channelWanted, confirmKeys, onMonitorNotice, rearmChannel, resetChannel, writeEvents } from './channel.ts'
+import { EVENTS_DENY, INBOX_DENY, INBOX_NEXT, MAX_MAIL, type Mail, isGone, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
+import { EVENT_MAX, EVENT_SCHEME, POLL_MIN_MS, RECENT_MAX, RECENT_MS, Recent, eventKey, isEventId, nextPoll, previewLine } from './events.ts'
+import { REARMED, armChannel, channelArmed, channelOff, channelWanted, confirmKeys, onMonitorNotice, readEvent, rearmChannel, resetChannel, writeEvents } from './channel.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5); an
 // installed plugin may carry its marketplace too (`hotline@<marketplace>`).
@@ -491,7 +491,22 @@ export const register: Register = (on, options) => {
   // acknowledges what the read before it gave, and spends the plugin's address, so a read here
   // would take mail the plugin never delivers. Main thread and subagents alike; the mod's own
   // reads (S5) pass. kb-agents' read_resource and Bash URIs arrive here as kb-agents' calls.
+  // A `hotline-event://` URI the notice expansion never swapped (any `server`) is answered here
+  // from the plugin's store, never by a server: the main thread's read gets the framed message,
+  // which then counts as delivered, or a plain miss; a subagent's is refused.
   on('tool.call', { tool: 'ReadMcpResourceTool' }, async ($, e, next) => {
+    const uri = String((e as any).uri ?? '')
+    if (new RegExp(`^\\s*${EVENT_SCHEME}:`, 'i').test(uri)) {
+      if (isSubagent(e)) return { deny: EVENTS_DENY }
+      const framed = await readEvent($, uri)
+      const key = eventKey(uri)
+      if (framed === undefined || key === undefined) {
+        const error = `Resource not found: ${uri}`
+        return { result: { contents: [], error }, text: error } as any
+      }
+      await confirmKeys($, [key])
+      return { result: { contents: [{ uri, mimeType: 'text/plain', text: framed }] }, text: framed } as any
+    }
     if (isInboxNext((e as any).uri) && !isOwn(e, next)) return { deny: INBOX_DENY }
     return next(e)
   })

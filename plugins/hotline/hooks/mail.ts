@@ -26,6 +26,9 @@ export function isInboxNext(uri: unknown): boolean {
 export const INBOX_DENY =
   'Hotline mail arrives on its own: the hotline plugin reads a2a://inbox/_next and hands each message over with your next prompt or tool result. Reading it here would acknowledge mail you would never see.'
 
+// What a subagent hears when it reads a `hotline-event://` URI: subagents get no mail.
+export const EVENTS_DENY = "Hotline events are the main conversation's."
+
 // The most messages one delivery carries; the rest wait for the next.
 export const MAX_MAIL = 20
 

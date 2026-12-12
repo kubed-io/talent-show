@@ -571,6 +571,18 @@ git commit -S -m "hotline: the events channel: one queue, notices expanded, re-a
 
 ### Task 5: The fallback read, the sidecar, and reload
 
+> **Changed while implementing (2026-12-12).** Tests follow Task 4's strategy: mail is fed through
+> the engine's `inbox` and the poller (`POLL_MIN_MS`), never `writeEvents`. Added: the store marks
+> a confirmed key `done` (in `confirmKeys`, a served read included), so the delivery rule holds
+> across a reload, whose `Recent` set is new, and pruning has a confirmation time to go by (an
+> entry a still-undelivered line names is kept); lines no write records (a reload's) count as one
+> write each at arm time. `mutate` writes the store before the file and puts the old store back if
+> the file's write fails, so a line never lands without its framed message (the Task 4 review's
+> minor: a failed store write left untracked lines); it saves the sidecar after any step that
+> changed the state, but only once the first arm has read it, so an event read before the first
+> prompt can't clobber a reload's sidecar. An ended Monitor saves `taskId: null`. A saved stop is
+> debug only (it was shown when it happened). `EVENTS_DENY` lives in `mail.ts`.
+
 **Files:**
 - Modify: `plugins/hotline/hooks/channel.ts`, `plugins/hotline/hooks/register.ts` (`tool.call` on
   `ReadMcpResourceTool`)
