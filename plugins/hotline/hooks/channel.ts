@@ -42,6 +42,8 @@ let stopped = false
 // A stop of the mod's own in flight (its TaskStop isn't the model's).
 let stopping = false
 let armedAt = 0
+// Whether a Monitor of this session ever ran: then the file may hold lines to hand back.
+let everArmed = false
 let failures = 0
 // A re-arm waiting out its backoff: prompts don't arm meanwhile.
 let waiting = false
@@ -66,7 +68,11 @@ function parseStore(raw: string): Store {
 
 // The queue over the events file and its store: each change reads both, then writes what it
 // gives back. A step that rejects never breaks the chain.
-export function mutate<T>($: any, change: (f: { text: string; store: Store }) => { text?: string; store?: Store; value: T }): Promise<T> {
+// `after` runs once both writes landed, still inside the step.
+export function mutate<T>(
+  $: any,
+  change: (f: { text: string; store: Store }) => { text?: string; store?: Store; value: T; after?: () => void },
+): Promise<T> {
   const step = async (): Promise<T> => {
     const at = path
     if (!at) throw new Error('the events channel has no file')
@@ -75,6 +81,7 @@ export function mutate<T>($: any, change: (f: { text: string; store: Store }) =>
     const r = change({ text, store })
     if (r.text !== undefined) await $.fs.write(at, r.text)
     if (r.store !== undefined) await $.fs.write(`${at}.msgs`, JSON.stringify(r.store))
+    r.after?.()
     return r.value
   }
   const run = queue.then(step, step)
@@ -112,6 +119,7 @@ export function resetChannel(): void {
   stopped = false
   stopping = false
   armedAt = 0
+  everArmed = false
   failures = 0
   waiting = false
   arming = undefined
@@ -132,17 +140,22 @@ async function armOnce($: any, sessionId: string): Promise<boolean> {
     sessionOf = sessionId
     // S4: the delivered prefix goes only here, before a new Monitor tails the file. The write
     // creates the file 0600 in a 0700 `events/` (S10).
-    await mutate($, ({ text }) => ({ text: undelivered(text, delivered), value: undefined }))
-    delivered = 0
+    await mutate($, ({ text }) => ({ text: undelivered(text, delivered), value: undefined, after: () => (delivered = 0) }))
     const r = await ownCall($, { tool: 'Monitor', description: MONITOR_DESCRIPTION, command: monitorCommand(path), timeout_ms: MONITOR_TIMEOUT_MS })
     const id = r?.result?.taskId
     if (r?.deny !== undefined || r?.isError || typeof id !== 'string') throw new Error(String(r?.deny ?? r?.text ?? r?.result ?? 'no task id'))
     taskId = id
+    everArmed = true
     armedAt = await $.clock.now()
     return true
   } catch (err) {
-    stopped = true
-    await fail($, `events channel off: ${scrubMember((err as Error).message, sessionId)}`)
+    const why = `events channel off: ${scrubMember((err as Error).message, sessionId)}`
+    // A re-arm that fails hands back what the file still holds; a first arm has nothing to give.
+    if (everArmed) await disarm($, why)
+    else {
+      stopped = true
+      await fail($, why)
+    }
     return false
   }
 }
@@ -179,8 +192,9 @@ export async function writeEvents($: any, events: { key: string; line: string; f
       }
       if (!lines.length) return { value: undefined }
       const base = text === '' || text.endsWith('\n') ? text : `${text}\n`
-      writes.push({ at: now, keys, lines: lines.length })
-      return { text: base + lines.map(l => `${l}\n`).join(''), store: next, value: undefined }
+      // Recorded only once both writes landed: a failed write leaves no write behind.
+      const after = () => void writes.push({ at: now, keys, lines: lines.length })
+      return { text: base + lines.map(l => `${l}\n`).join(''), store: next, value: undefined, after }
     })
     return true
   } catch (err) {
@@ -215,7 +229,7 @@ function cutConfirmed(text: string, now: number): string {
 export async function onMonitorNotice(
   $: any,
   e: any,
-): Promise<{ kind: 'event'; e: any } | { kind: 'drop' } | { kind: 'ended'; expired: boolean } | undefined> {
+): Promise<{ kind: 'event'; e: any; keys: string[]; blocks: string[] } | { kind: 'drop' } | { kind: 'ended'; expired: boolean } | undefined> {
   if (!isMonitorNotice(e, taskId)) return undefined
   const parts = noticeParts(e.text)
   if (!parts) return undefined
@@ -229,14 +243,27 @@ export async function onMonitorNotice(
     const write = first === undefined ? undefined : writes.find(w => w.keys.includes(first))
     const extra = (write?.keys ?? []).filter(k => !confirmed.has(k, now))
     const x = expandNotice(cutConfirmed(e.text, now), k => store[k]?.framed, extra)
-    for (const k of x.keys) confirmed.add(k, now)
-    // Each leading write whose every key is confirmed is delivered.
-    while (writes.length && writes[0].keys.every(k => confirmed.has(k, now))) delivered += writes.shift()!.lines
-    return { value: x }
+    return { value: { ...x, blocks: x.keys.map(k => store[k].framed) } }
   })
   if (!out.keys.length && !out.missing.length) return { kind: 'drop' }
   const notes = out.missing.map(k => `A Hotline event's text was not kept: ${eventUri(k)}`)
-  return { kind: 'event', e: { ...e, text: out.text, ...(notes.length ? { context: [...(e.context ?? []), ...notes] } : {}) } }
+  const expanded = { ...e, text: out.text, ...(notes.length ? { context: [...(e.context ?? []), ...notes] } : {}) }
+  return { kind: 'event', e: expanded, keys: out.keys, blocks: out.blocks }
+}
+
+// The keys of a notice that was handed on (or whose messages went to `pending`): confirmed, and
+// each leading write whose every key is confirmed counts as delivered. In the queue, so an arm's
+// drop of the delivered prefix never misses it.
+export async function confirmKeys($: any, keys: string[]): Promise<void> {
+  const now = await $.clock.now()
+  for (const k of keys) confirmed.add(k, now)
+  if (!path) return
+  await mutate($, () => ({
+    value: undefined,
+    after: () => {
+      while (writes.length && writes[0].keys.every(k => confirmed.has(k, now))) delivered += writes.shift()!.lines
+    },
+  })).catch(() => undefined)
 }
 
 // After an end notice: an expiry or a late end re-arms at once (an expiry resets the count); an

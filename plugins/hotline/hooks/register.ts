@@ -33,7 +33,7 @@ import {
 import { NATIVE_DESCRIPTION } from './native-description.ts'
 import { INBOX_DENY, INBOX_NEXT, MAX_MAIL, type Mail, isGone, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
 import { EVENT_MAX, POLL_MIN_MS, RECENT_MAX, RECENT_MS, Recent, isEventId, nextPoll, previewLine } from './events.ts'
-import { REARMED, armChannel, channelArmed, channelOff, channelWanted, onMonitorNotice, rearmChannel, resetChannel, writeEvents } from './channel.ts'
+import { REARMED, armChannel, channelArmed, channelOff, channelWanted, confirmKeys, onMonitorNotice, rearmChannel, resetChannel, writeEvents } from './channel.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5); an
 // installed plugin may carry its marketplace too (`hotline@<marketplace>`).
@@ -348,10 +348,8 @@ function startPoller($: any, o: Options): void {
         if (mine !== generation || channelOff()) return
         if (!channelArmed()) continue
         const events = await exclusive(() => drainEvents($, o), [] as { key: string; line: string; framed: string }[])
-        if (mine !== generation) {
-          keepPending(events.map(ev => ev.framed))
-          return
-        }
+        // Read for a session that has ended: its mail is dropped, as 0.3.2 drops `pending`.
+        if (mine !== generation) return
         const lined = events.filter(ev => ev.line)
         if (lined.length && !(await writeEvents($, lined))) keepPending(lined.map(ev => ev.framed))
         keepPending(events.filter(ev => !ev.line).map(ev => ev.framed))
@@ -584,7 +582,21 @@ export const register: Register = (on, options) => {
   // channel is armed before the prompt goes on (S2).
   on('prompt.submit', async ($, e, next) => {
     const notice = await onMonitorNotice($, e)
-    if (notice?.kind === 'event') return next(notice.e)
+    if (notice?.kind === 'event') {
+      // Confirmed once handed on; if what lies beneath throws or drops it, its messages go to
+      // `pending` (and are confirmed, so the channel never gives them again).
+      let r: any
+      try {
+        r = await next(notice.e)
+      } catch (err) {
+        keepPending(notice.blocks)
+        await confirmKeys($, notice.keys)
+        throw err
+      }
+      if (r?.drop !== undefined) keepPending(notice.blocks)
+      await confirmKeys($, notice.keys)
+      return r
+    }
     if (notice?.kind === 'drop') return { drop: 'hotline: events already delivered' }
     if (notice?.kind === 'ended') {
       await rearmChannel($, String(await $.session.id()), notice.expired)

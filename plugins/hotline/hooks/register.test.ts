@@ -89,7 +89,7 @@ function engine(
   // `dropPrompts`: the prompt never enters (a settings hook's block beneath, a Stop, a host's limit).
   // `grant`: the one read address that works; a join or a read replaces it, `bound: false` spends it.
   // `gone`: the next read is refused with this tool error, as for a member unknown or left.
-  const state = { sessionId, bound: false, grant: '', grants: 0, gone: undefined as any, dropPrompts: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false, agentRows: [bubbles] as any[], agentsMiss: false, display, indexMs: 0, nativeAnswer: undefined as any, nativeListed: NATIVE_DESCRIPTION.slice(0, 300), checks: {} as Record<string, string>, nativeDown: false, tailAlive: true, mtimes: {} as Record<string, number>, failWrites: false, stopThrows: false }
+  const state = { sessionId, bound: false, grant: '', grants: 0, gone: undefined as any, dropPrompts: false, refuseJoin, given: null as any, readMs: 0, inFlight: 0, maxInFlight: 0, nextReads: 0, denyTools: false, errorTools: false, agentRows: [bubbles] as any[], agentsMiss: false, display, indexMs: 0, nativeAnswer: undefined as any, nativeListed: NATIVE_DESCRIPTION.slice(0, 300), checks: {} as Record<string, string>, nativeDown: false, tailAlive: true, mtimes: {} as Record<string, number>, failWrites: false, stopThrows: false, throwPrompts: false, denyMonitor: false }
   // The Monitors armed, the task ids stopped, and every `$.process.run` argv.
   const monitors: { command: string; description: string; timeout_ms: number; at: number }[] = []
   const stops: string[] = []
@@ -116,6 +116,7 @@ function engine(
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('prompt.submit', (_: any, e: any) => {
     if (state.dropPrompts) return { drop: 'blocked' }
+    if (state.throwPrompts) throw new Error('the prompt failed beneath')
     texts.push(e.text)
     contexts.push([...(e.context ?? [])])
     prompts.push([e.text, ...(e.context ?? [])].join('\n\n'))
@@ -222,7 +223,7 @@ function engine(
     // S2's answer for an armed Monitor; S1: a stop sends no notice.
     if (e.tool === 'Monitor') {
       if (monitorThrows) throw new Error('Monitor: the engine could not start the task')
-      if (monitorDenied) return { deny: 'Monitor is not allowed here' }
+      if (monitorDenied || state.denyMonitor) return { deny: 'Monitor is not allowed here' }
       const taskId = `mon${monitors.length + 1}`
       monitors.push({ command: e.command, description: e.description, timeout_ms: e.timeout_ms, at: clock.now() })
       return { result: { taskId, timeoutMs: e.timeout_ms, persistent: false }, text: `Monitor started (task ${taskId}). You will be notified on each event.` }
@@ -2194,4 +2195,63 @@ test('writers at once lose nothing, in the order they came', {}, async () => {  
   const path = await eventsPath('s1')
   expect(fileLines(files, path)).toEqual([1, 2, 3, 4].map(i => ev(i).line))
   expect(Object.keys(storeOf(files, path)).sort()).toEqual(['m:1-0', 'm:2-0', 'm:3-0', 'm:4-0'])
+})
+
+test('a notice dropped beneath hands its mail to the next prompt, once', {}, async ($, on) => {
+  const { clock, state, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  state.dropPrompts = true
+  const r: any = await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  expect(r.drop).toBe('blocked')
+  state.dropPrompts = false
+  await $.prompt.submit(typed('next'))
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  expect(prompts.join('\n').split('Bubbles says hello.').length - 1).toBe(1)
+  expect(prompts.find(p => p.startsWith('next'))).toContain('Bubbles says hello.')
+})
+test('a notice that throws beneath hands its mail to the next prompt, once', {}, async ($, on) => {
+  const { clock, state, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  state.throwPrompts = true
+  let threw = false
+  try {
+    await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  } catch {
+    threw = true
+  }
+  state.throwPrompts = false
+  await $.prompt.submit(typed('next'))
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  expect(threw).toBe(true)
+  expect(prompts.join('\n').split('Bubbles says hello.').length - 1).toBe(1)
+  expect(prompts.find(p => p.startsWith('next'))).toContain('Bubbles says hello.')
+})
+test('a failed write leaves the delivered count alone, so a re-arm keeps every undelivered line', {}, async ($, on) => {
+  const { clock, state, files, inbox, prompts } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const [m2, m3] = [{ ...HELLO, id: '2-0' }, { ...HELLO, id: '3-0' }]
+  state.failWrites = true; inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  state.failWrites = false
+  inbox.push(m2); await clock.advance(POLL_MIN_MS)
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(m2)]))
+  inbox.push(m3); await clock.advance(POLL_MIN_MS)
+  await clock.advance(MONITOR_TIMEOUT_MS)
+  await $.prompt.submit(monitorExpired('mon1'))
+  expect(fileLines(files, await eventsPath('s1'))).toEqual([mailLine(m3)])
+  await $.prompt.submit(typed('next'))
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+})
+test('a re-arm that is denied hands the undelivered lines to the next prompt', {}, async ($, on) => {
+  const { clock, state, inbox, prompts, monitors } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  state.denyMonitor = true
+  await clock.advance(MONITOR_TIMEOUT_MS)
+  const r: any = await $.prompt.submit(monitorExpired('mon1'))
+  expect(r.drop).toBe('hotline: events channel re-armed')
+  expect(monitors.length).toBe(1)
+  await $.prompt.submit(typed('next'))
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
 })
