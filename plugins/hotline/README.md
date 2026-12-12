@@ -8,6 +8,11 @@ A mod that makes each chat a Hotline member. From its first prompt the chat is `
 named for the chat's title (a renamed chat takes its new name at the next prompt; a `-p` run gets
 Hotline's name), and the end of the session has it leave.
 
+In an interactive or stream-json chat, an idle chat wakes on Hotline mail and late replies: they
+arrive as notifications of one background task, "Hotline mail and replies for this chat", which you
+can stop (mail then comes with prompts until the next session). A reply slower than 10 seconds comes
+later the same way. A plain `-p` run delivers as before.
+
 Its mail arrives with the next prompt, and after a tool call at most every 30 seconds, wrapped and
 labelled as another agent's, never as the user's. Mail a failed or dropped prompt didn't deliver is
 kept for the next one. The model's own reads of `a2a://inbox/_next` and of the one-use
@@ -52,7 +57,7 @@ project's `.claude/settings.json` is ignored. A run sets them with `--settings`:
 
 ## Known gaps
 
-- An idle chat gets no mail until its next prompt: no hook runs while it waits.
+- A plain `-p` run gets no mail until its next prompt: nothing wakes it while it waits.
 - A headless `-p` run can't call `leave` at its end; the member goes offline on its own after a while.
 - Pressing Esc while mail is delivered after a tool call may drop that batch.
 - kb-agents' Bash resource URIs that reach the inbox are refused (checked live).
