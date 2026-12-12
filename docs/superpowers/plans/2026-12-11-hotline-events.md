@@ -663,6 +663,15 @@ git commit -S -m "hotline: event URIs read from the plugin's store; the sidecar 
 
 ### Task 6: Stops, liveness and cleanup
 
+> **Changed while implementing (2026-12-12).** The liveness pattern as written never matches:
+> `pgrep -f` takes an extended regex (`+` is special) and `sh` takes the quotes off before `exec`.
+> It is `tailPattern(path)` in `events.ts`, `pgrep -f -x -- 'tail -n \+1 -F <path, escaped>'`
+> (checked against a real `tail`); exit 1 is gone, anything else (no `pgrep`) counts as alive.
+> `checkChannel` is wired into Task 4's poller now. A notice of a Monitor this process ended,
+> stopped or gave up (any session) is dropped: its lines were handed back or are tailed again.
+> Tests feed mail through the inbox, as Tasks 4 and 5 do; the sweep keeps the current session's
+> own file, and a file goes by the newest of it and its store and sidecar.
+
 **Files:**
 - Modify: `plugins/hotline/hooks/channel.ts`, `plugins/hotline/hooks/register.ts` (`tool.call` on
   `TaskStop`, `session.start`, `session.end`)

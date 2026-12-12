@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { isOwn } from './register.ts'
 import { NATIVE_DESCRIPTION } from './native-description.ts'
 import { wrapMail } from './mail.ts'
-import { EVENT_MAX, LINE_MAX, MONITOR_TIMEOUT_MS, POLL_MIN_MS, Recent, eventKey, eventUri, eventsName, expandNotice, monitorCommand, nextPoll, noticeParts, previewLine, undelivered } from './events.ts'
+import { EVENTS_TTL_MS, EVENT_MAX, LINE_MAX, MONITOR_TIMEOUT_MS, POLL_MIN_MS, Recent, eventKey, eventUri, eventsName, expandNotice, monitorCommand, nextPoll, noticeParts, previewLine, tailPattern, undelivered } from './events.ts'
 import { REARM_BACKOFF_MS, armChannel, onMonitorNotice, resetChannel, writeEvents } from './channel.ts'
 
 // The bundled server's tools, and the wrapper the plugin registers.
@@ -2376,6 +2376,8 @@ async function reloadFiles(mails: (typeof HELLO)[], side: Record<string, unknown
   }
 }
 const M2 = { ...HELLO, id: '2-0', text: 'Second mail.' }
+// Longer than any idle poll interval: a poll surely ran.
+const POLL_MAX_WAIT = 241_000
 
 test('a denied first arm after a reload hands the leftover lines to the prompt', {}, async ($, on) => {
   const { files } = await reloadFiles([HELLO], {})
@@ -2414,4 +2416,114 @@ test('a given-up channel is off for this process only: a reload tries again', {}
   expect(JSON.parse(files[`${await eventsPath('s1')}.json`]).stopped).toBe(false)
   await start($); await $.prompt.submit(typed('hi'))
   expect(monitors.length).toBe(5)
+})
+
+// Task 6: stops, liveness and cleanup.
+const STOPPED = 'hotline: the events channel was stopped; Hotline mail comes with your prompts until the next session'
+
+test('the liveness pattern matches the Monitor\'s tail as ps shows it, and nothing else', {}, async () => {
+  for (const path of ['/data/hotline/events/0123456789abcdef', "/data/it's here/events/a.b+c"]) {
+    const re = new RegExp(`^${tailPattern(path)}$`)
+    expect(re.test(`tail -n +1 -F ${path}`)).toBe(true)
+    expect(re.test(`tail -n +1 -F ${path}x`)).toBe(false)
+    expect(re.test(`tail -n 1 -F ${path}`)).toBe(false)
+  }
+  expect(new RegExp(`^${tailPattern('/d/a.b')}$`).test('tail -n +1 -F /d/aXb')).toBe(false)
+})
+test("the model's TaskStop of the channel hands its undelivered mail to the next prompt", {}, async ($, on) => {  // Review Focus 4
+  const { clock, prompts, monitors, inbox, logs } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  await modelStop($, 'mon1')
+  expect(logs.filter(l => l.to !== 'debug').map(l => l.text)).toEqual([STOPPED])
+  await $.prompt.submit(typed('next'))
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+  await $.prompt.submit(typed('again'))
+  expect(monitors.length).toBe(1)
+  expect(prompts.join('\n').split('Bubbles says hello.').length - 1).toBe(1)
+})
+test('a stop holds across a reload; a TaskStop of another task changes nothing', {}, async ($, on) => {
+  const { files, monitors } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  await modelStop($, 'other')
+  expect(JSON.parse(files[`${await eventsPath('s1')}.json`]).stopped).toBe(false)
+  await modelStop($, 'mon1')
+  expect(JSON.parse(files[`${await eventsPath('s1')}.json`]).stopped).toBe(true)
+  expect(monitors.length).toBe(1)
+})
+test('a stop after a notice confirmed a line hands back only the rest, each once', {}, async ($, on) => {
+  const { clock, prompts, inbox } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))
+  inbox.push(M2); await clock.advance(POLL_MIN_MS)
+  await modelStop($, 'mon1')
+  await $.prompt.submit(typed('next'))
+  const all = prompts.join('\n')
+  expect(all.split('Bubbles says hello.').length - 1).toBe(1)
+  expect(all.split('Second mail.').length - 1).toBe(1)
+  expect(prompts.at(-1)).toContain('Second mail.')
+})
+test('a notice that lands after the stop handed its line back is not delivered again', {}, async ($, on) => {
+  const { clock, prompts, inbox } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  inbox.push(HELLO); await clock.advance(POLL_MIN_MS)
+  await modelStop($, 'mon1')
+  await $.prompt.submit(typed('next'))
+  const r: any = await $.prompt.submit(monitorEvent('mon1', [mailLine(HELLO)]))   // in flight at the stop
+  expect(typeof r.drop).toBe('string')
+  const all = prompts.join('\n')
+  expect(all.split('Bubbles says hello.').length - 1).toBe(1)
+  expect(all).not.toContain('hotline-event://')
+})
+test('a tail gone early is a stop', {}, async ($, on) => {
+  const { clock, state, monitors, prompts, inbox, files, runs } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  state.tailAlive = false
+  await clock.advance(POLL_MIN_MS)
+  expect(runs.filter(r => r[0] === 'pgrep').at(-1)).toEqual(['pgrep', '-f', '-x', '--', tailPattern(await eventsPath('s1'))])
+  inbox.push(HELLO); await clock.advance(POLL_MAX_WAIT)
+  expect(fileLines(files, await eventsPath('s1'))).toEqual([])
+  await $.prompt.submit(typed('next'))
+  expect(prompts.at(-1)).toContain('Bubbles says hello.')
+  expect(monitors.length).toBe(1)
+  expect(JSON.parse(files[`${await eventsPath('s1')}.json`]).stopped).toBe(true)
+})
+test('a tail gone at the timeout waits for the expiry notice', {}, async ($, on) => {
+  const { clock, state, monitors, inbox, files } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  await clock.advance(MONITOR_TIMEOUT_MS - 1000)
+  state.tailAlive = false
+  await clock.advance(POLL_MAX_WAIT)
+  state.tailAlive = true
+  inbox.push(HELLO); await clock.advance(POLL_MAX_WAIT)
+  expect(fileLines(files, await eventsPath('s1'))).toEqual([mailLine(HELLO)])
+  await $.prompt.submit(monitorExpired('mon1'))
+  expect(monitors.length).toBe(2)
+})
+test('/clear stops the old channel and removes its files', {}, async ($, on) => {
+  const { state, stops, files } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  const old = await eventsPath('s1')
+  expect(old in files).toBe(true)
+  state.sessionId = 's2'; await start($)
+  expect(stops).toEqual(['mon1'])
+  for (const p of [old, `${old}.msgs`, `${old}.json`]) expect(p in files).toBe(false)
+})
+test('session end removes the files, even when TaskStop throws', {}, async ($, on) => {
+  const { state, files, stops } = engine(on)
+  await start($); await $.prompt.submit(typed('hi'))
+  state.stopThrows = true
+  await endSession($)
+  expect(stops).toEqual(['mon1'])
+  for (const p of Object.keys(files)) expect(p.startsWith(await eventsPath('s1'))).toBe(false)
+})
+test('stale events files are removed at session start with what lies beside them, fresh ones kept', {}, async ($, on) => {
+  const { clock, state, files } = engine(on, { files: { '/data/hotline/events/old': 'x', '/data/hotline/events/old.msgs': '{}', '/data/hotline/events/old.json': '{}', '/data/hotline/events/fresh': 'y' } })
+  await clock.advance(EVENTS_TTL_MS + 10_000)
+  for (const p of ['old', 'old.msgs', 'old.json']) state.mtimes[`/data/hotline/events/${p}`] = 0
+  state.mtimes['/data/hotline/events/fresh'] = clock.now() - 1000
+  await start($)
+  for (const p of ['old', 'old.msgs', 'old.json']) expect(`/data/hotline/events/${p}` in files).toBe(false)
+  expect('/data/hotline/events/fresh' in files).toBe(true)
 })

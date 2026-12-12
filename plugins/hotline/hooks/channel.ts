@@ -4,6 +4,7 @@
 
 import { scrubMember } from './hotline.ts'
 import {
+  EVENTS_TTL_MS,
   MONITOR_DESCRIPTION,
   MONITOR_TIMEOUT_MS,
   RECENT_MS,
@@ -13,6 +14,7 @@ import {
   expandNotice,
   monitorCommand,
   noticeParts,
+  tailPattern,
   undelivered,
 } from './events.ts'
 import { delivered as confirmed, fail, keepPending, ownCall } from './register.ts'
@@ -25,6 +27,9 @@ export const REARM_BACKOFF_MS = [1_000, 5_000, 30_000]
 export const EXPIRY_GRACE_MS = 5_000
 // What a dropped end notice prints under stream-json and `-p` (S1).
 export const REARMED = 'hotline: events channel re-armed'
+// What a real stop shows: the person's or the model's TaskStop, or a `tail` gone early.
+export const STOPPED = 'the events channel was stopped; Hotline mail comes with your prompts until the next session'
+export const TAIL_GONE = "the events channel's watch ended early; Hotline mail comes with your prompts until the next session"
 
 // The full framed message of each key, beside the events file; `done`, when its delivery was
 // confirmed (kept across a reload, where the delivery rule's set is not).
@@ -63,6 +68,9 @@ let saved: string | undefined
 let sideRead = false
 // The first arm found a sidecar: the file may hold a reload's leftover lines.
 let reloaded = false
+// Every Monitor this process ended, stopped or gave up, of any session: a notice of one still in
+// flight is dropped, as its lines are handed back or tailed again by the next Monitor.
+const retired = new Set<string>()
 
 async function readOr($: any, at: string): Promise<string> {
   try {
@@ -318,6 +326,16 @@ function isMonitorNotice(e: any, id: string | undefined): boolean {
   return id !== undefined && e?.origin?.kind === 'task-notification' && typeof e?.text === 'string' && e.text.includes(`<task-id>${id}</task-id>`)
 }
 
+// A notice of a Monitor this process no longer runs.
+function isRetired(e: any): boolean {
+  const id = /<task-id>([^<]*)<\/task-id>/.exec(typeof e?.text === 'string' ? e.text : '')?.[1]
+  return e?.origin?.kind === 'task-notification' && id !== undefined && retired.has(id)
+}
+
+function retire(id: string | undefined): void {
+  if (id !== undefined) retired.add(id)
+}
+
 // The lines of an `<event>` whose URI names a key already confirmed are cut.
 function cutConfirmed(text: string, now: number, store: Store): string {
   const open = text.indexOf('<event>')
@@ -340,11 +358,12 @@ export async function onMonitorNotice(
   $: any,
   e: any,
 ): Promise<{ kind: 'event'; e: any; keys: string[]; blocks: string[] } | { kind: 'drop' } | { kind: 'ended'; expired: boolean } | undefined> {
-  if (!isMonitorNotice(e, taskId)) return undefined
+  if (!isMonitorNotice(e, taskId)) return isRetired(e) ? { kind: 'drop' } : undefined
   const parts = noticeParts(e.text)
   if (!parts) return undefined
   const now = await $.clock.now()
   if (parts.status !== undefined || parts.expired) {
+    retire(taskId)
     taskId = undefined
     await save($)
     return { kind: 'ended', expired: parts.expired || now >= armedAt + MONITOR_TIMEOUT_MS }
@@ -453,6 +472,7 @@ async function handBack($: any): Promise<void> {
 export async function disarm($: any, why: string, { hold = false }: { hold?: boolean } = {}): Promise<void> {
   stopped = true
   if (hold) held = true
+  retire(taskId)
   taskId = undefined
   await handBack($)
   writes = []
@@ -464,6 +484,8 @@ export async function disarm($: any, why: string, { hold = false }: { hold?: boo
 export async function stopChannel($: any, { remove }: { remove: boolean }): Promise<void> {
   const id = taskId
   const at = path
+  retire(id)
+  stopped = true
   stopping = true
   try {
     if (id) await ownCall($, { tool: 'TaskStop', task_id: id })
@@ -482,5 +504,64 @@ export async function stopChannel($: any, { remove }: { remove: boolean }): Prom
         await $.fs.remove(p)
       } catch {}
     }
+  }
+}
+
+// A TaskStop that isn't the mod's own (the model's, the person's): of the channel's Monitor, a
+// real stop, which holds for the session and hands the undelivered mail back.
+export async function onTaskStop($: any, id: string): Promise<void> {
+  if (!taskId || id !== taskId) return
+  await disarm($, STOPPED, { hold: true })
+}
+
+// Whether the Monitor's `tail` still runs (S1): `pgrep` exit 1 is gone; anything else (found, or
+// no `pgrep` to ask) counts as alive.
+export async function tailAlive($: any): Promise<boolean> {
+  if (!path) return false
+  try {
+    const r = await $.process.run(['pgrep', '-f', '-x', '--', tailPattern(path)])
+    return r?.exitCode !== 1
+  } catch {
+    return true
+  }
+}
+
+// Before each poll: a `tail` gone well before the Monitor's timeout is a stop (no notice comes
+// for one, S1); gone near it waits for the expiry notice. True while the channel is armed.
+export async function checkChannel($: any): Promise<boolean> {
+  const id = taskId
+  if (!id) return false
+  if (await tailAlive($)) return taskId !== undefined
+  if (taskId !== id) return channelArmed()
+  if ((await $.clock.now()) >= armedAt + MONITOR_TIMEOUT_MS - EXPIRY_GRACE_MS) return true
+  await disarm($, TAIL_GONE, { hold: true })
+  return false
+}
+
+// Session start: events files of other sessions untouched for EVENTS_TTL_MS go, with their store
+// and sidecar (a file and its siblings go by the newest of them). Never throws.
+export async function sweepEvents($: any, sessionId: string): Promise<void> {
+  try {
+    const own = await eventsPath($, sessionId)
+    if (!own) return
+    const dir = own.slice(0, own.lastIndexOf('/'))
+    const name = own.slice(dir.length + 1)
+    const now = await $.clock.now()
+    const newest = new Map<string, number>()
+    for (const f of await $.fs.list(dir)) {
+      if (f?.kind !== 'file') continue
+      const base = String(f.name).replace(/\.(?:msgs|json)$/, '')
+      newest.set(base, Math.max(newest.get(base) ?? 0, Number(f.mtimeMs) || 0))
+    }
+    for (const [base, at] of newest) {
+      if (base === name || now - at <= EVENTS_TTL_MS) continue
+      for (const p of [base, `${base}.msgs`, `${base}.json`]) {
+        try {
+          await $.fs.remove(`${dir}/${p}`)
+        } catch {}
+      }
+    }
+  } catch {
+    // No `events/` yet (nothing ever armed), or no data folder: nothing to sweep.
   }
 }

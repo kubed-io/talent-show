@@ -121,6 +121,12 @@ export function monitorCommand(path: string): string {
   return `exec tail -n +1 -F '${path.replace(/'/g, "'\\''")}' 2>/dev/null`
 }
 
+// `pgrep -f -x`'s pattern for that `tail` as `ps` shows it: `sh` has taken the quotes off, and
+// the pattern is an extended regex, so `+` and the path's own specials are escaped.
+export function tailPattern(path: string): string {
+  return `tail -n \\+1 -F ${path.replace(/[\\^$.|?*+()[\]{}]/g, '\\$&')}`
+}
+
 // The file's text after its first `delivered` lines.
 export function undelivered(text: string, delivered: number): string {
   const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? []

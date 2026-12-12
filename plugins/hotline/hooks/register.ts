@@ -33,7 +33,23 @@ import {
 import { NATIVE_DESCRIPTION } from './native-description.ts'
 import { EVENTS_DENY, INBOX_DENY, INBOX_NEXT, MAX_MAIL, type Mail, isGone, isInboxNext, isMiss, mailOrigin, moreLine, nextAnswer, wrapMail } from './mail.ts'
 import { EVENT_MAX, EVENT_SCHEME, POLL_MIN_MS, RECENT_MAX, RECENT_MS, Recent, eventKey, isEventId, nextPoll, previewLine } from './events.ts'
-import { REARMED, armChannel, channelArmed, channelOff, channelWanted, confirmKeys, onMonitorNotice, readEvent, rearmChannel, resetChannel, writeEvents } from './channel.ts'
+import {
+  REARMED,
+  armChannel,
+  channelArmed,
+  channelOff,
+  channelWanted,
+  checkChannel,
+  confirmKeys,
+  onMonitorNotice,
+  onTaskStop,
+  readEvent,
+  rearmChannel,
+  resetChannel,
+  stopChannel,
+  sweepEvents,
+  writeEvents,
+} from './channel.ts'
 
 // This plugin's name, as `next.origin.plugin` carries it on the calls the mod makes (S5); an
 // installed plugin may carry its marketplace too (`hotline@<marketplace>`).
@@ -346,7 +362,7 @@ function startPoller($: any, o: Options): void {
       for (;;) {
         await $.clock.sleep(ms)
         if (mine !== generation || channelOff()) return
-        if (!channelArmed()) continue
+        if (!channelArmed() || !(await checkChannel($))) continue
         const events = await exclusive(() => drainEvents($, o), [] as { key: string; line: string; framed: string }[])
         // Read for a session that has ended: its mail is dropped, as 0.3.2 drops `pending`.
         if (mine !== generation) return
@@ -544,7 +560,10 @@ export const register: Register = (on, options) => {
 
   // A `/clear` starts a new session: it joins afresh at its first prompt, and mail kept for the
   // old one never reaches it.
+  // The previous session's channel is stopped and its files removed (its Monitor survives
+  // `/clear`; its mail is dropped, as `pending` is), then stale files of other sessions go.
   on('session.start', async ($, e, next) => {
+    await stopChannel($, { remove: true })
     launchCwd = e.cwd
     member = undefined
     grant = undefined
@@ -555,6 +574,7 @@ export const register: Register = (on, options) => {
     polling = false
     started = e
     argv = await readArgv($)
+    await sweepEvents($, String(await $.session.id()))
     try {
       await $.tool.register({
         name: WRAPPER_NAME,
@@ -629,10 +649,21 @@ export const register: Register = (on, options) => {
     if (!blocks.length) return next(e)
     return deliver(blocks, () => next({ ...e, context: [...(e.context ?? []), ...blocks] }))
   })
+  // The person's or the model's TaskStop of the channel's Monitor is a stop for the session: its
+  // undelivered mail comes with the next prompt or tool result. The mod's own stops pass.
+  on('tool.call', { tool: 'TaskStop' }, async ($, e, next) => {
+    const r: any = await next(e)
+    if (isOwn(e, next) || r?.deny !== undefined || r?.isError) return r
+    const id = (e as any).task_id ?? (e as any).shell_id
+    if (typeof id === 'string') await onTaskStop($, id)
+    return r
+  })
   // Leaves Hotline when the chat ends (S5: subagents never raise session.end). Under `-p` the
   // event can't call MCP (S2), so the leave is tried and its failure kept to debug; the member
   // lapses offline on Hotline's side. The membership is cleared either way.
+  // The channel's Monitor is stopped and its files removed, a TaskStop failure caught.
   on('session.end', async ($, e, next) => {
+    await stopChannel($, { remove: true })
     const was = member
     member = undefined
     grant = undefined
