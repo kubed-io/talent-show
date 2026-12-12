@@ -1219,3 +1219,74 @@ is 0755. After `chmod 644`, a later `$.fs.write` kept **644 and the same inode**
 replaced). A file the Monitor's `touch` made is 0644 (umask 022). **Decision:** the Monitor
 command's `umask 077; touch …; chmod 600 …` holds; `mutate` needn't re-assert it. Creating the file
 with `$.fs.write` before arming gives 0600 and a 0700 `events/` without the shell.
+
+## Live check (Task 10)
+
+Run 2026-12-12 on the 2.1.345 binary (haiku), stream-json input held open (`tail -f` of a prompts
+file), against in-cluster Hotline (0.7.1.dev0) with a scratch copy of the plugin (`defaultEnabled`
+removed; `--settings` turning `hotline@talent-show` off, `hotline@inline` on, `base_url` in-cluster,
+`namespace` `live-events`), `--allowedTools 'mcp__hotline__SendMessage' 'mcp__plugin_hotline_a2a__*'`.
+Test member: a Python peer `live-events/peer` (`$SCRATCH/sdd-19/live/peer.py`), answering after
+40 s and sending what a command file asks. Runs, logs and scripts: `$SCRATCH/sdd-19/live/`
+(`logs/A2.*` for L1–L4 and the first L6, `logs/B.*` for L5 and L6, `logs/A.*` and `logs/C.*` for L7).
+No message went to anyone but the peer. **L7 fails (an armed chat's files outlive it); L1–L6 pass.**
+
+- [x] **L1 Armed: pass.** After the first prompt, one `task_started` "Hotline mail and replies for
+  this chat" (`bjh4tcd9x`, `local_bash`); the process is `tail -n +1 -F
+  /claude/plugins/data/hotline-inline/events/2fdd3dba19396359` (session `382560fd-…` appears
+  nowhere in it); `stat -c %a`: 700 `events/`, 600 the file and its `.json`.
+- [x] **L2 Late reply: pass.** SendMessage answered after 10.0 s: "Sent to live-events/peer. Its reply
+  will arrive as a Hotline notification; don't resend." The peer answered 42 s after the send; the
+  line was written at once and its notice expanded (`prompt.submit: text rewritten by a hook (412 ->
+  674 chars)`), starting a turn: "The reply from live-events/peer came back, verbatim: > PEER-REPLY-OK
+  after 40s: the quick brown fox (OK)". Minor: the line's preview cut the agent to `live-ev…`.
+- [x] **L3 Long mail: pass.** One 2,000-character mail (ends `END-L3-1`), written 113 s after the
+  send (the poll had backed off), its notice expanded 412 -> 2675 characters (the store's framed
+  entry, 2,393 characters, holds `END-L3-1`) and a turn ran. The next typed prompt: no rewrite, no
+  context, and the model: "No. This prompt has no Hotline message attached."
+- [x] **L4 Burst: pass.** 25 sent in 2 s: two notices, `2974 -> 12234` (20 lines and "5 more Hotline
+  messages are waiting; they come in the next notification.") and `936 -> 3251` (5 lines). The file:
+  25 distinct L4 URIs, no repeated line; sidecar `delivered: 28` (= every line written). The model:
+  "messages 1 through 20 of 25", then "Messages 21 through 25 are the last of the batch".
+- [x] **L5 Expiry: pass** (`hl60`, `MONITOR_TIMEOUT_MS = 60_000`). Re-armed at 01:15:54, 01:16:54,
+  01:17:54, … each with `prompt.submit: dropped (hotline: events channel re-armed)`; stream-json gave
+  a `result` "Prompt dropped by a hook: hotline: events channel re-armed" for each and no assistant
+  turn. The file, sampled every 4 s: 0 bytes, 133 bytes from the mail's write (01:16:09, its own
+  turn) until the next re-arm (01:16:54), then 0 again: trimmed only at a re-arm.
+- [x] **L6 Stop: pass.** (a) The model's TaskStop of the channel (A2): "hotline: the events channel
+  was stopped; Hotline mail comes with your prompts until the next session"; two later mails came
+  with the next prompt ("L6a …", "L6b …"), the prompt after it "none", no new `task_started`.
+  (b) With one undelivered line (B): the mail's line written 01:22:45, the model's TaskStop 01:22:48
+  (it was writing an essay), the notice that followed dropped (`hotline: events already delivered`);
+  that mail and one sent after came with the next prompt ("L6u …", "L6v …"), the next prompt "none",
+  no re-arm. (The model's `Bash sleep 40` for the first try was refused by this pod's own hook.)
+- [ ] **L7 Files: FAIL.** `grep -rc 'claude:'` over `events/` was 0 at each check during L2–L4
+  (and L5–L6). A session whose channel was stopped (A2, B) removes its three files when stdin closes.
+  **An armed session never does:** (1) with stdin closed it does not exit (C: re-armed every minute,
+  three Monitors, as S3's plain `-p`), so it only ends by a signal; (2) on SIGTERM, `session.end`'s
+  `stopChannel` makes `$.tool.call TaskStop`, which never settles, and the hook is cut
+  (`$.tool.call (hotline): TaskStop (task_id)` then 1.5 s later `[WARN] session.end (other): cut at
+  the SessionEnd bound, the session ends regardless`, A and C), so the file and its `.json` (and a
+  `.msgs` if any) stay until another session's 24 h sweep, and `leave` never runs. On a clean end
+  `$.tool.call` throws at once ("no session is bound in this process"), which is why A2 and B
+  cleaned up. Fix direction (not done): remove the files before (or without awaiting) the TaskStop at
+  `session.end`; and decide whether a stream-json chat whose stdin closed should stop re-arming.
+- [ ] **L8 Interactive (Dr K, with tranquility).** Not run here. Steps, about ten minutes:
+  1. Build 0.4.0 into your VS Code Claude Code (marketplace update, or `--plugin-dir` of this
+     branch's `plugins/hotline` with `defaultEnabled` dropped) and open a new chat. Send "hi".
+     The tasks list shows one "Hotline mail and replies for this chat".
+  2. "SendMessage tranquility/tranquilizer: reply OK", then leave the chat idle. Expected: "Sent …
+     its reply will arrive as a Hotline notification", then the reply wakes the chat on its own.
+  3. Stop "Hotline mail and replies for this chat" from the tasks list. Then, in a terminal:
+     `grep -E "TaskStop|channel was stopped|pgrep" ~/.claude/debug/<session>.txt | tail` (or the
+     chat's `--debug-file`): a `hotline: the events channel was stopped` line within a poll (≤ 4 min)
+     says the stop was seen; note whether a `tool.call` for TaskStop came first (the hook) or only the
+     poll's `pgrep` (the liveness check).
+  4. Have tranquility mail the chat (ask it in its own chat to message this one), then type any
+     prompt: the mail comes with it, once; the next prompt carries none; no new task appears.
+  5. Reload the window and send a prompt: one new task appears; nothing already shown comes again.
+  6. Close the chat (or quit VS Code), then `ls /claude/plugins/data/hotline-*/events/`: whether the
+     armed session's files are gone (L7 says headless they stay).
+  7. Also, from the same debug file: `session.start` with `isInteractive: true` (S3); whether a
+     `classic.Stop` event with `background_tasks` reaches the hotline mod; and S5's
+     `$.session.send` steps (`$SCRATCH/sdd-19/spike/S5-steps.md`).
