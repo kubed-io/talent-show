@@ -149,3 +149,6 @@ Claude Code as an MCP server: **tools only** (no resources, no prompts), and no
 model. `Bash`, `Read`, `Write` really run, with no approval prompt, so never
 expose it. `Skill` and `Agent` are stubs. To run an agent, use `claude -p`.
 (Tested 2.1.220.)
+- **A library address takes no query.** An inbox's `a2a://inbox/nxt_<grant>?wait=5` answered
+  "a library address takes no query" (the error quotes the grant); reads of the grant on an empty
+  inbox answered in about 40 ms, so poll with backoff. **tested** 2.1.345
