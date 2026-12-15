@@ -35,6 +35,7 @@ Load only the one you need.
 | Topic | Read |
 |---|---|
 | Subagents: agent files, every frontmatter field, tools vs MCP servers, `--agent` vs subagent, which agents an agent may call | [agents.md](references/agents.md) |
+| Writing a good agent: a description that routes, the body's parts, the output contract, briefing one, failure modes | [writing-agents.md](references/writing-agents.md) |
 | Prompts: plugin commands, MCP prompts, arguments, why one is missing from the slash menu | [prompts.md](references/prompts.md) |
 | MCP: where servers come from, `--strict-mcp-config`, instructions, resources vs tools, skills served over MCP | [mcp.md](references/mcp.md) |
 | Headless: `claude -p`, `--agents`/`--agent`, settings and hooks, channels, cost | [headless.md](references/headless.md) |
