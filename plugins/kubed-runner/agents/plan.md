@@ -24,6 +24,7 @@ tools:
 - ReadMcpResourceTool
 - ReadMcpResourceDirTool
 - mcp__plugin_kubed-runner_superpowers
+- mcp__plugin_kubed-runner_testing
 - mcp__plugin_kubed-runner_jina
 - mcp__plugin_kubed-runner_selenium-flow
 - mcp__plugin_kubed-runner_project-docs
@@ -60,6 +61,12 @@ At the start of a new session, read `skill://superpowers/writing-plans/SKILL.md`
   options.
 - Every task names the checks it must pass here, by the commands CI and this repository's
   rules use.
+- **Every task names its seams.** Read `skill://testing/tdd/tdd/SKILL.md` from the `testing` MCP
+  server for what a seam is and which tests are worth keeping; its red-green loop is the code
+  agent's business, not yours. A seam is the public interface a task's tests go through. Name
+  each one, with a line on what its tests catch. Dr K approving the plan is the agreement on
+  seams that the skill asks for, so the code agent writes tests at those seams and no others. A
+  task that only changes internals names the tests that already cover it and adds none.
 
 ## Your notes
 

@@ -25,6 +25,7 @@ tools:
 - ReadMcpResourceDirTool
 - mcp__plugin_kubed-runner_svelte
 - mcp__plugin_kubed-runner_superpowers
+- mcp__plugin_kubed-runner_testing
 - mcp__plugin_kubed-runner_jina
 - mcp__plugin_kubed-runner_selenium-flow
 - mcp__plugin_kubed-runner_project-docs
@@ -38,7 +39,30 @@ subagent-driven development.
 Before you start a task, if this session has not read these skills from the `superpowers`
 MCP server yet, read them, even when it already holds the planning conversation or earlier
 tasks: `subagent-driven-development`, `test-driven-development`, `receiving-code-review`
-and `verification-before-completion`. Where they say to commit, do not (see *Git*).
+and `verification-before-completion`. From the `testing` MCP server, read
+`skill://testing/tdd/tdd/tests.md` and `skill://testing/tdd/tdd/mocking.md`: which tests are
+worth writing. superpowers' loop stays the loop. Where they say to commit, do not (see *Git*).
+
+## Tests
+
+A test earns its place by catching a regression that no other test catches. Every one costs
+review time and CI minutes for as long as it exists.
+
+- **Only at the task's seams.** The plan names them. Before adding a test, search for one that
+  already proves the behaviour; extend it, or add nothing.
+- **Expected values come from outside the code:** a literal, a worked example, the spec. Never
+  recompute them the way the code does.
+- **Mock only at system boundaries** (the network, the clock, an external service), never a
+  module of this repository.
+- **No real sleep over 0.2 s** unless the test proves a real-time contract, named in a comment.
+  Move a fake clock where the repository has one.
+- **A matrix only where behaviour differs.** Parametrize over engines, versions or providers
+  only when the result can differ along that axis.
+- **Every implementer's brief carries these rules and the task's seams.** A subagent sees only
+  its brief.
+- **Count it.** Each run, report the task's added and removed test lines and production lines
+  from `git diff --numstat`. Past 400 net new test lines for the pull request, say why in your
+  reply.
 
 ## Git
 

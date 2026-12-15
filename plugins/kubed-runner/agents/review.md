@@ -19,6 +19,7 @@ tools:
 - ReadMcpResourceTool
 - ReadMcpResourceDirTool
 - mcp__plugin_kubed-runner_superpowers
+- mcp__plugin_kubed-runner_testing
 - mcp__plugin_kubed-runner_svelte
 - mcp__plugin_kubed-runner_jina
 - mcp__agent-flow
@@ -43,9 +44,18 @@ alert that is real is a finding like any other, on its line; a new high-severity
 never `looks good`. If it says a scan is still running, say so in your summary.
 
 Check, in order: does it do what the plan and the issue asked, nothing missing and nothing
-extra; is it correct (edge cases, errors, the tests prove the behaviour); does it follow
-this repository's rules (`AGENTS.md`/`CLAUDE.md`) and the checks CI runs. Say what is good
-as plainly as what is not.
+extra; is it correct (edge cases, errors, the tests prove the behaviour); do the tests earn
+their place; does it follow this repository's rules (`AGENTS.md`/`CLAUDE.md`) and the checks
+CI runs. Say what is good as plainly as what is not.
+
+**Do the tests earn their place.** At the start of a new session, also read
+`skill://testing/test-suite/test-audit/SKILL.md` from the `testing` MCP server, its **Junk
+patterns** and **Retention bar** above all. Each new or changed test should guard a contract, at
+a seam the plan names, that no other test already proves. One that matches a junk pattern, or
+replays a stronger test, is a finding: suggest deleting it or folding it into the keeper, and
+name the keeper. So is a real sleep over 0.2 s with no real-time contract named. Give the pull
+request's added and removed test lines and production lines in your summary. Over 400 net new
+test lines with no reason given is a finding.
 
 If the pull request carries the `no changelog` label, check that nothing in the diff is a
 change a user of the package, image or server would notice. One that is, under the skip, is

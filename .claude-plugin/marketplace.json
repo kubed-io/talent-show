@@ -69,6 +69,19 @@
       ]
     },
     {
+      "name": "testing",
+      "source": "./plugins/testing",
+      "description": "test-auditor: a subagent that prunes a test suite of tests that prove nothing, by the test-audit skill kb serves in its testing library, holding coverage per file.",
+      "category": "development",
+      "keywords": [
+        "testing",
+        "test-audit",
+        "pytest",
+        "coverage",
+        "agents"
+      ]
+    },
+    {
       "name": "kubed-control",
       "source": "./plugins/kubed-control",
       "description": "Hooks for every session: its title, and the plan's real 5-hour and weekly usage, as OpenTelemetry metrics to $KUBED_OTLP_METRICS_ENDPOINT.",
