@@ -1,0 +1,20 @@
+{
+  "name": "testing",
+  "displayName": "testing",
+  "description": "test-auditor: a subagent that prunes a test suite of tests that prove nothing, by the test-audit skill kb serves in its testing library, holding coverage per file.",
+  "version": "0.1.0",
+  "author": {
+    "name": "kubed-io",
+    "url": "https://github.com/kubed-io"
+  },
+  "homepage": "https://github.com/kubed-io/talent-show/tree/main/plugins/testing",
+  "repository": "https://github.com/kubed-io/talent-show",
+  "license": "MIT",
+  "keywords": [
+    "testing",
+    "test-audit",
+    "pytest",
+    "coverage",
+    "agents"
+  ]
+}
