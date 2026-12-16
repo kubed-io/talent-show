@@ -236,12 +236,57 @@ lists the events it hooks and every `$` call it makes; read that first.
   `--agent` main session or a subagent: an agent's own prompt replaces the default, and nothing is
   composed. To tell every session something, a mod answers `classic.SessionStart` (main sessions,
   `--agent` ones too) and `classic.SubagentStart` with `{ ...await next(e), additionalContext:
-  [text] }`. **tested** 2.1.317, each with its own code word. **No longer from a user plugin:**
-  on 2.1.332 the built-in `cc-plugin-sec-default` (tier `prepend`) skips a user-tier plugin's
-  `classic.SessionStart`, `classic.SubagentStart`, `prompt.context` and `prompt.section` hooks. The
-  debug log says "<plugin>: classic.SessionStart bypassed by cc-plugin-sec-default (tier user)", and
-  the model saw none of the text. **tested** 2.1.332
-- **What a user plugin can still put in front of the model** (each with its own code word, `-p`):
+  [text] }`. **tested** 2.1.317, each with its own code word. **Not from a user plugin where
+  sec-default is seated** (next item): there the built-in `cc-plugin-sec-default` (tier `prepend`)
+  skips a user-tier plugin's `classic.SessionStart`, `classic.SubagentStart`, `prompt.context` and
+  `prompt.section` hooks. The debug log says "<plugin>: classic.SessionStart bypassed by
+  cc-plugin-sec-default (tier user)", and the model saw none of the text. **tested** 2.1.332
+- **Whether sec-default is seated decides what a user plugin's context hooks can do.** The debug log
+  says which at startup:
+  - "cc-plugin-sec-default@builtin not seated: no managed settings and not a Team or Enterprise
+    organization (max)": a Max account, no `/etc/claude-code`. An API key's organization printed
+    `(none)`. A `/etc/claude-code/managed-settings.json` of `{}` still read "no managed settings".
+  - "seated outermost: this machine has managed settings": that file holding one real key. It
+    applied with `CLAUDE_CONFIG_DIR` and `HOME` pointed elsewhere: the path is the machine's.
+  - Not run, from the binary's strings: seated also for a managed MCP server file, a Team or
+    Enterprise organization, or managed `prependPlugins` naming it; a seat holds until the session
+    ends.
+
+  Seated, it hooks `classic.*`, `prompt.section`, `prompt.context`, `prompt.compose`,
+  `prompt.submit`, `agent.spawn`, `tool.call` and the `$` calls (`fs.*`, `process.*`, `env.*`) among
+  others, and passes a user plugin's context hooks by: the log says "<plugin>: classic.SessionStart
+  bypassed by cc-plugin-sec-default (tier user); beneath runs", and `-p` prints "<plugin>: its
+  classic.SessionStart hook was skipped" to stderr. **tested** 2.1.348. What reached the model, one
+  code word per route (`-p`, haiku; not seated also in stream-json, as the VS Code extension runs it):
+
+  | Route | Main, not seated | Subagent, not seated | Main, seated | Subagent, seated |
+  |---|---|---|---|---|
+  | `classic.SessionStart` `additionalContext` from a mod | yes | no | **skipped** | no |
+  | `SessionStart` command hook in `hooks.json` | yes | no | yes | no |
+  | `prompt.submit` `context` passed down | yes | none raised | yes | none raised |
+  | `prompt.context` `instructionFiles` added | yes | yes | **skipped** | **skipped** |
+  | `classic.SubagentStart` `additionalContext` from a mod | no | yes | no | **skipped** |
+  | `SubagentStart` command hook | no | yes | no | yes |
+  | `agent.spawn` `prompt` rewritten | no | yes, in its task | no | yes, in its task |
+  | `classic.PostToolUse` `additionalContext` from a mod | yes | yes | **skipped** | **skipped** |
+  | `PostToolUse` command hook | yes | yes | yes | yes |
+  | `tool.call` `context` | yes | yes | yes | yes |
+
+  The routes that hold either way are `prompt.submit` (main), `agent.spawn` (subagents), `tool.call`
+  (both) and command hooks. In a subagent, `tool.call`'s `e.agentId` is the subagent's id, seated or
+  not; `classic.PostToolUse`'s `e.agent_id` and `classic.SubagentStart`'s `agent_id` and `agent_type`
+  too, where they run. `agent.spawn` has `fork` and `background`; a background subagent got the same
+  routes as a foreground one. `prompt.context` fired once at startup with `instructionFiles: []`
+  under `-p`. `prompt.submit` fired again for a background subagent's finish (origin
+  `task-notification`), so context added there needs a guard to go in once. **tested** 2.1.348
+- **Testing as another account, without touching the session's own config:** `env -i PATH="$PATH"
+  HOME=<tmp> CLAUDE_CONFIG_DIR=<tmp> ANTHROPIC_API_KEY=… claude -p …` starts clean (none of the
+  parent session's `CLAUDE_CODE_*` variables, which tie a child run to it), and `--debug-file` says
+  how sec-default sat. Seating it takes the machine-wide `/etc/claude-code/managed-settings.json`
+  (above): every session that starts while it exists is seated too, so keep it to the run and
+  remove it after. **tested** 2.1.348
+- **What a user plugin can still put in front of the model where sec-default is seated**, first
+  found on 2.1.332 (each with its own code word, `-p`; 2.1.348 is the table above):
   - A plain `command` hook in the plugin's `hooks/hooks.json` (beside `"modules"`): a
     `UserPromptSubmit` hook's `additionalContext` reached the model. sec-default skips mod hooks
     that add context, not a plugin's command hooks. A command hook can't call MCP, though.

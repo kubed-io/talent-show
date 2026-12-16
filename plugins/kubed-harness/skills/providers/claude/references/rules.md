@@ -24,6 +24,8 @@ The feature request is anthropics/claude-code#14200 (open, `area:plugins`);
 | `paths` is the only key read; others are ignored without an error. It takes a YAML list (2.1.84) or a comma string. Bad YAML: the rule loads as if it had no `paths` | **docs** |
 | No `paths`: loads at launch with the same priority as `.claude/CLAUDE.md` | **docs** |
 | With `paths`: loads when Read, Write or Edit (2.1.288) touches a matching file, or a Bash command that counts as a read (`cat` of one file) | **docs**, changelog |
+| A `paths: ["**/workflows/**/*.json", …]` rule (with a `description:` beside it) loaded nothing at launch or on reading a file it doesn't match, then its whole body arrived in a system reminder right after a Read of `flows/workflows/sample.json` | **tested** 2.1.348 (`-p`, haiku) |
+| Nothing is loaded from a folder laid out like a session scratchpad (`…/claude-<uid>/…/scratchpad/…`): CLAUDE.md, AGENTS.md and `.claude/rules` there are skipped, the debug log saying "[CLAUDE.md] not loading …: it, or what it links to, is in a session's scratchpad". Test rules from a plain temp folder | **tested** 2.1.348 |
 | User rules load before project rules; neither overrides the other | **docs** |
 | `.claude/rules/` added in 2.0.64 | changelog |
 
@@ -51,11 +53,14 @@ on('prompt.context', async ($, e, next) => {
 ```
 
 Read from its source on 2026-12-02 (**docs**, not run here). When `e.instructionFiles` is
-undefined, pass `e` on unchanged. From a user-installed plugin it does nothing on 2.1.332: the
-built-in `cc-plugin-sec-default` skips the hook ("prompt.context bypassed by cc-plugin-sec-default
-(tier user)"). A skill's description reaches the model instead; `tool.describe`
-([hooks.md](hooks.md)) does only under `-p` or for deferred tools. **tested** 2.1.332 Mod basics (shipping, imports, `$` calls) are
-in [hooks.md](hooks.md).
+undefined, pass `e` on unchanged. Where the built-in `cc-plugin-sec-default` is seated, a
+user-installed plugin's hook does nothing: sec-default skips it ("prompt.context bypassed by
+cc-plugin-sec-default (tier user)"). A skill's description reaches the model instead;
+`tool.describe` ([hooks.md](hooks.md)) does only under `-p` or for deferred tools. **tested**
+2.1.332 and 2.1.348. Where it isn't seated (a Max account with no managed settings), a file a user plugin's
+hook appended, `{ path, kind: 'project', content }`, reached the main session and every subagent,
+foreground and background. **tested** 2.1.348. When it is seated: [hooks.md](hooks.md). Mod basics
+(shipping, imports, `$` calls) are in [hooks.md](hooks.md).
 
 ## What plugins ship anyway
 
