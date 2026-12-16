@@ -1,6 +1,6 @@
 ---
-trigger: model_decision
-description: Apply when reading, writing or reviewing an n8n workflow's JSON export, a file with top-level nodes and connections.
+paths: ["**/workflows/**/*.json", "**/workflow*.json"]
+description: n8n workflow JSON exports — stable node ids, connections by name, no secrets or instance data.
 ---
 # n8n workflow JSON
 

@@ -1,6 +1,6 @@
 ---
-trigger: manual
-description: Grafana dashboard JSON — portable datasources, stable uids, no instance details. Apply when asked to write or review a dashboard model.
+paths: ["**/dashboards/**/*.json", "**/grafana/**/*.json", "**/dashboard*.json", "**/dashboard*.yaml"]
+description: Grafana dashboard JSON — portable datasources, stable uids, no instance details.
 ---
 # Grafana dashboard JSON
 
