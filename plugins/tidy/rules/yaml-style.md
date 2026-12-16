@@ -1,6 +1,5 @@
 ---
-trigger: glob
-globs: ["**/*.yaml", "**/*.yml"]
+paths: ["**/*.yaml", "**/*.yml"]
 description: How YAML is written — indentation, keys, quotes, comments and long descriptions.
 ---
 # YAML style

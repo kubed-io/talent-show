@@ -1,5 +1,4 @@
 ---
-trigger: always_on
 description: House rules for every change — comments, READMEs, and what never goes in a public repository.
 ---
 # House rules

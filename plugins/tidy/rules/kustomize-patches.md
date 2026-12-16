@@ -1,6 +1,5 @@
 ---
-trigger: glob
-globs: ["**/kustomization.yaml"]
+paths: ["**/kustomization.yaml"]
 description: Kustomize patches are JSON6902 only — never a strategic merge patch.
 ---
 # Kustomize patches: JSON6902 only
