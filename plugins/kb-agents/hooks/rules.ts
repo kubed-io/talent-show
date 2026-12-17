@@ -112,3 +112,131 @@ export function rulesReport(rules: readonly Rule[], skipped: readonly string[]):
   if (skipped.length) lines.push(`skipped rules: ${skipped.join('; ')}`)
   return lines.join('\n')
 }
+
+// `{a,b}` lists, nested or not, become one glob per choice.
+function expandBraces(glob: string): string[] {
+  const open = glob.indexOf('{')
+  if (open < 0) return [glob]
+  let depth = 0
+  const commas: number[] = []
+  for (let i = open; i < glob.length; i++) {
+    const c = glob[i]
+    if (c === '{') depth++
+    else if (c === ',' && depth === 1) commas.push(i)
+    else if (c === '}' && --depth === 0) {
+      const head = glob.slice(0, open)
+      const tail = glob.slice(i + 1)
+      const cuts = [open, ...commas, i]
+      return cuts
+        .slice(1)
+        .flatMap((end, n) => expandBraces(head + glob.slice(cuts[n] + 1, end) + tail))
+    }
+  }
+  return [glob]
+}
+
+function globRegExp(glob: string): RegExp {
+  let re = ''
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i]
+    if (c === '*' && glob[i + 1] === '*') {
+      // `**/` is zero or more whole folders, so `**/*.yaml` matches a top-level `a.yaml`.
+      if (glob[i + 2] === '/') {
+        re += '(?:[^/]*/)*'
+        i += 2
+      } else {
+        re += '.*'
+        i += 1
+      }
+    } else if (c === '*') re += '[^/]*'
+    else if (c === '?') re += '[^/]'
+    else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+  }
+  return new RegExp(`^${re}$`)
+}
+
+export function globMatch(glob: string, path: string): boolean {
+  return expandBraces(glob).some((g) => globRegExp(g).test(path))
+}
+
+function resolve(cwd: string, path: string): string {
+  const segments: string[] = []
+  for (const s of (path.startsWith('/') ? path : `${cwd}/${path}`).split('/')) {
+    if (s === '..') segments.pop()
+    else if (s && s !== '.') segments.push(s)
+  }
+  return `/${segments.join('/')}`
+}
+
+// Words as the shell would split them, quotes removed; operators and redirections end a word.
+function words(command: string): string[] {
+  const out: string[] = []
+  let word = ''
+  let quote = ''
+  let started = false
+  const end = () => {
+    if (started) out.push(word)
+    word = ''
+    started = false
+  }
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i]
+    if (quote) {
+      if (c === quote) quote = ''
+      else if (c === '\\' && quote === '"' && i + 1 < command.length) word += command[++i]
+      else word += c
+    } else if (c === "'" || c === '"') {
+      quote = c
+      started = true
+    } else if (c === '\\' && i + 1 < command.length) {
+      word += command[++i]
+      started = true
+    } else if (/[\s|&;<>()]/.test(c)) end()
+    else {
+      word += c
+      started = true
+    }
+  }
+  end()
+  return out
+}
+
+// A word names a file when it holds a folder or ends in `name.ext`; flags, assignments and
+// URLs (`https://`, `skill://`) do not.
+function isPath(word: string): boolean {
+  if (!word || word === '.' || word === '..' || word.startsWith('-')) return false
+  if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word) || word.includes('://')) return false
+  return word.includes('/') || /[^/.]\.[^/.]+$/.test(word)
+}
+
+const PATH_KEYS: Record<string, string> = {
+  Read: 'file_path',
+  Write: 'file_path',
+  Edit: 'file_path',
+  MultiEdit: 'file_path',
+  NotebookEdit: 'notebook_path',
+}
+
+// Glob and Grep name patterns, not files, and Claude Code's own rules do not fire on them.
+export function touchedPaths(tool: string, input: Record<string, unknown>, cwd: string): string[] {
+  if (tool === 'Bash') {
+    const command = input.command
+    if (typeof command !== 'string') return []
+    return [...new Set(words(command).filter(isPath).map((w) => resolve(cwd, w)))]
+  }
+  const value = PATH_KEYS[tool] ? input[PATH_KEYS[tool]] : undefined
+  return typeof value === 'string' ? [resolve(cwd, value)] : []
+}
+
+// Claude Code matches a rule's globs relative to the project root.
+export function matchPath(root: string, path: string): string {
+  const prefix = `${root.replace(/\/+$/, '')}/`
+  return path.startsWith(prefix) ? path.slice(prefix.length) : path
+}
+
+export function matching(rules: readonly Rule[], root: string, paths: readonly string[]): Rule[] {
+  const relative = paths.map((p) => matchPath(root, p))
+  return rules
+    .filter((r) => r.kind === 'paths' && r.globs.some((g) => relative.some((p) => globMatch(g, p))))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+}

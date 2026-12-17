@@ -1,5 +1,17 @@
 import { expect, test } from 'claude-code/testing'
-import { alwaysBlocks, block, folderUris, ruleOf, ruleRows, rulesReport, type Rule } from './rules.ts'
+import {
+  alwaysBlocks,
+  block,
+  folderUris,
+  globMatch,
+  matching,
+  matchPath,
+  ruleOf,
+  ruleRows,
+  rulesReport,
+  touchedPaths,
+  type Rule,
+} from './rules.ts'
 
 // The live texts and index rows mcp-kb and the grafana server serve (read 2026-12-17). Later
 // tests build their rules from these, so they stay whole.
@@ -229,4 +241,36 @@ test('the report counts always-on and by-path rules, then lists what was skipped
   expect(rulesReport([], [])).toBe('0 rules')
   expect(rulesReport([], ['x: trigger manual'])).toBe('0 rules\nskipped rules: x: trigger manual')
   expect(rulesReport([HOUSE_RULE], [])).toBe('1 rules: 1 always on (superpowers_house), 0 by path')
+})
+
+test("kb's globs match as Claude Code matches them", () => {
+  expect(globMatch('**/*.yaml', 'a.yaml')).toBe(true) // top level, as the lab showed
+  expect(globMatch('**/*.yaml', 'apps/x/y.yaml')).toBe(true)
+  expect(globMatch('**/kustomization.yaml', 'apps/x/kustomization.yaml')).toBe(true)
+  expect(globMatch('**/dashboards/**/*.json', 'apps/grafana/dashboards/k8s/a.json')).toBe(true)
+  expect(globMatch('**/dashboard*.json', 'dashboard-k8s.json')).toBe(true)
+  expect(globMatch('**/workflows/**/*.json', 'n8n/workflows/a.json')).toBe(true)
+  expect(globMatch('docs/*.json', 'docs/d.json')).toBe(true)
+  expect(globMatch('docs/*.json', 'docs/sub/d.json')).toBe(false)
+  expect(globMatch('**/*.{txt,ini}', 'e.ini')).toBe(true)
+  expect(globMatch('?.yaml', 'a.yaml')).toBe(true)
+  expect(globMatch('**/*.yaml', 'a.yaml.bak')).toBe(false)
+})
+
+test('the paths a call touched', () => {
+  expect(touchedPaths('Read', { file_path: '/w/a.yaml' }, '/w')).toEqual(['/w/a.yaml'])
+  expect(touchedPaths('NotebookEdit', { notebook_path: 'n.ipynb' }, '/w')).toEqual(['/w/n.ipynb'])
+  expect(touchedPaths('Bash', { command: "cat 'a b.yaml' | jq ." }, '/w')).toEqual(['/w/a b.yaml'])
+  expect(touchedPaths('Bash', { command: 'FOO=1 head -1 sub/c.yaml>out' }, '/w')).toEqual(['/w/sub/c.yaml'])
+  expect(touchedPaths('Bash', { command: 'cat ../o/x.yaml' }, '/w/p')).toEqual(['/w/o/x.yaml'])
+  expect(touchedPaths('Bash', { command: 'curl https://example.com/a.json && cat skill://x/y.md' }, '/w')).toEqual([])
+  expect(touchedPaths('Glob', { pattern: '**/*.yaml' }, '/w')).toEqual([])
+})
+
+test('inside the root a path matches relative; outside, absolute', () => {
+  expect(matchPath('/w', '/w/apps/k.yaml')).toBe('apps/k.yaml')
+  expect(matchPath('/w', '/etc/x.yaml')).toBe('/etc/x.yaml')
+  expect(
+    matching([YAML_RULE, KUSTOMIZE_RULE, HOUSE_RULE], '/w', ['/w/apps/kustomization.yaml', '/w/b.yaml']).map((r) => r.key),
+  ).toEqual(['superpowers_kustomize-patches', 'superpowers_yaml-style'])
 })
