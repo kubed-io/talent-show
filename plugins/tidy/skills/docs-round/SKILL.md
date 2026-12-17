@@ -94,7 +94,8 @@ Run it before the writers start, give it to them as their check, and run it agai
 
 You read everything at the end. Do the cheap checks first: they say where to read closely.
 
-1. The link checker with the network on, and the repo's tests and generators.
+1. The link checker with the network on, and the repo's linter, tests and generators. Run them
+   again after your own fixes: a generator's template is code, and a long line fails CI.
 2. Each page's first sentence, side by side (`sed -n 3,4p`). A writer told to "open with what the
    reader can do" opens ten pages with the same four words.
 3. The diff's size per page. A small diff on a long page is a light pass: read that page.
