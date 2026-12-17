@@ -44,6 +44,12 @@
       "description": "A Bash command may name an MCP resource by its URI where a file path goes (skill://, prompt://, any scheme a connected server serves): the mod reads it into the session's scratchpad and runs the command on that copy.",
       "default": true
     },
+    "rules": {
+      "type": "boolean",
+      "title": "Rules",
+      "description": "Puts the rules the connected kubed servers serve (rule://) in front of the model when Claude Code would put its own there: always-on rules from the start, a paths rule when a tool touches a matching file.",
+      "default": true
+    },
     "timeout_ms": {
       "type": "number",
       "title": "Timeout (ms)",
