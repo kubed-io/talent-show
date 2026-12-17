@@ -50,9 +50,12 @@ export function settledAfter(earlier: Promise<unknown>, later: Promise<unknown>)
   return Promise.all([settled(earlier), settled(later)]).then(() => {})
 }
 
+// A field the server sent as something other than text is read as absent.
+const str = (value: unknown) => (typeof value === 'string' ? value : undefined)
+
 // A rule is known by its io.kubed/rule name, else its row's, whichever server serves it.
 export function ruleKey(row: Row): string {
-  return row._meta?.[RULE_META]?.name ?? row.name
+  return str(row._meta?.[RULE_META]?.name) ?? row.name
 }
 
 // A rule that applies everywhere (`always_on`) or to paths (`glob`). Any other trigger is a
@@ -70,7 +73,7 @@ export function ruleOf(row: Row, server: string, markdown: string): Rule | { ski
     uri: row.uri,
     server,
     globs,
-    description: meta.description ?? row.description ?? '',
+    description: str(meta.description) ?? str(row.description) ?? '',
     text: body(markdown),
   }
   if (meta.trigger === 'always_on') return { ...rule, kind: 'always' }
@@ -80,9 +83,10 @@ export function ruleOf(row: Row, server: string, markdown: string): Rule | { ski
   return { skipped: `${key}: trigger ${meta.trigger}` }
 }
 
-// What replaces a rule too big to carry: its address and what it is for.
+// What replaces a rule too big to carry: its address, what it is for, and when to read it.
 function pointer(rule: Rule): string {
-  return `${rule.uri}: ${rule.description.replace(/\.$/, '')}. Read it before you change a file it covers.`
+  const when = rule.kind === 'paths' ? 'Read it before you change a file it covers.' : 'Read it before you start.'
+  return `${rule.uri}: ${rule.description.replace(/\.$/, '')}. ${when}`
 }
 
 export function block(rule: Rule): string {

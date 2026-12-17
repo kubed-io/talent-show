@@ -199,6 +199,15 @@ test('the key and description fall back to the row when the meta has none', () =
   expect(ruleOf(row, 'kb', HOUSE_MD)).toMatchObject({ key: 'superpowers_house', description: HOUSE_ROW.description })
 })
 
+test('a name or description that is not a string falls back as if absent', () => {
+  const meta = { 'io.kubed/rule': { name: 7, trigger: 'always_on', description: { text: 'x' } } }
+  const rule = ruleOf({ ...HOUSE_ROW, _meta: meta } as any, 'kb', HOUSE_MD) as Rule
+  expect(rule).toMatchObject({ key: 'superpowers_house', description: HOUSE_ROW.description })
+  const bare = ruleOf({ ...HOUSE_ROW, description: 42, _meta: meta } as any, 'kb', HOUSE_MD) as Rule
+  expect(bare.description).toBe('')
+  expect(block({ ...bare, text: 'x'.repeat(16385) })).toStartWith('rule://superpowers/tidy/house.md: ')
+})
+
 test('a block is the rule text under its address, frontmatter stripped', () => {
   expect(block(HOUSE_RULE)).toBe(`Contents of rule://superpowers/tidy/house.md:\n\n${HOUSE_MD.split('---\n')[2].trim()}`)
   expect(block(HOUSE_RULE)).toContain('# House rules\n\n- A comment earns its line')
@@ -208,7 +217,10 @@ test('a block is the rule text under its address, frontmatter stripped', () => {
 test('past 16 KiB a rule goes in as a pointer line', () => {
   const big = { ...HOUSE_RULE, text: 'x'.repeat(16385) }
   expect(block(big)).toBe(
-    'rule://superpowers/tidy/house.md: House rules for every change — comments, READMEs, and what never goes in a public repository. Read it before you change a file it covers.',
+    'rule://superpowers/tidy/house.md: House rules for every change — comments, READMEs, and what never goes in a public repository. Read it before you start.',
+  )
+  expect(block({ ...YAML_RULE, text: 'x'.repeat(16385) })).toBe(
+    'rule://superpowers/tidy/yaml-style.md: How YAML is written — indentation, keys, quotes, comments and long descriptions. Read it before you change a file it covers.',
   )
   expect(block({ ...HOUSE_RULE, text: 'x'.repeat(16384) })).toStartWith('Contents of ')
 })
@@ -230,7 +242,7 @@ test('always-on blocks past a 16 KiB total become pointers, in name order', () =
   expect(blocks).toHaveLength(2)
   expect(blocks[0]).toStartWith('Contents of rule://superpowers/tidy/a.md:')
   expect(blocks[1]).toStartWith('rule://superpowers/tidy/b.md: ')
-  expect(blocks[1]).toEndWith('Read it before you change a file it covers.')
+  expect(blocks[1]).toEndWith('Read it before you start.')
 })
 
 test('the report counts always-on and by-path rules, then lists what was skipped', () => {
