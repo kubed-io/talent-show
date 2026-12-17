@@ -4,6 +4,7 @@ import {
   block,
   folderUris,
   globMatch,
+  inMessages,
   matching,
   matchPath,
   ruleOf,
@@ -274,6 +275,21 @@ test('inside the root a path matches relative; outside, absolute', () => {
   expect(
     matching([YAML_RULE, KUSTOMIZE_RULE, HOUSE_RULE], '/w', ['/w/apps/kustomization.yaml', '/w/b.yaml']).map((r) => r.key),
   ).toEqual(['superpowers_kustomize-patches', 'superpowers_yaml-style'])
+})
+
+// The engine keeps a context entry whole, after its own line, inside the messages it sends.
+const sentWith = (text: string) => [
+  { role: 'user', content: [{ type: 'tool_result', content: 'ok' }, { type: 'text', text: `tool.call hook additional context:\n${text}` }] },
+]
+
+test('a block is in the messages only as the whole block, however the serializer escapes it', () => {
+  const yaml = block(YAML_RULE)
+  expect(yaml).toContain('"1.10"')
+  expect(inMessages(sentWith(yaml), yaml)).toBe(true)
+  expect(inMessages(sentWith(block(KUSTOMIZE_RULE)), yaml)).toBe(false)
+  // A compaction summary that quotes the rule's words is not the rule.
+  expect(inMessages(sentWith(`The user follows these rules:\n${YAML_RULE.text}`), yaml)).toBe(false)
+  expect(inMessages([], yaml)).toBe(false)
 })
 
 // Loads overlap (a server connecting while the start's load runs): rules are loaded only once

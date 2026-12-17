@@ -245,6 +245,12 @@ export function matchPath(root: string, path: string): string {
   return path.startsWith(prefix) ? path.slice(prefix.length) : path
 }
 
+// The engine keeps a context entry whole, so a block is there only as its exact text, escaped as
+// the serializer escapes it. A compaction summary that quotes a rule's words has no header.
+export function inMessages(messages: unknown, block: string): boolean {
+  return JSON.stringify(messages ?? null).includes(JSON.stringify(block).slice(1, -1))
+}
+
 export function matching(rules: readonly Rule[], root: string, paths: readonly string[]): Rule[] {
   const relative = paths.map((p) => matchPath(root, p))
   return rules

@@ -32,7 +32,19 @@ import {
   topKey,
   under,
 } from './resourcefiles.ts'
-import { folderUris, type Rule, ruleKey, ruleOf, ruleRows, rulesReport, settledAfter } from './rules.ts'
+import {
+  block,
+  folderUris,
+  inMessages,
+  matching,
+  type Rule,
+  ruleKey,
+  ruleOf,
+  ruleRows,
+  rulesReport,
+  settledAfter,
+  touchedPaths,
+} from './rules.ts'
 
 // Agents come only through the session's own MCP connections, with the resource built-ins: each
 // server's sign-in is Claude Code's, and no URL is ever configured here.
@@ -63,6 +75,9 @@ const rulesByServer = new Map<string, Rule[]>()
 const skippedRules = new Map<string, string[]>()
 // Settles, never failing, when every load's rule walk begun so far has ended.
 let rulesLoaded: Promise<void> = Promise.resolve()
+// The rule blocks sent in each context, the main session or a subagent by its id: the messages
+// are read only when a rule sent before matches again.
+const sent = new Map<string, Set<string>>()
 // Which connected server answered for a resource's folder, top folder or scheme, learned from the
 // model's reads and the mod's own. Kept for the session only: server names are this session's config.
 const learned = new Map<string, string>()
@@ -359,6 +374,45 @@ async function load($: any, o: Options, servers: string[], waitMs: number) {
   return { unlisted: loaded.unlisted, registered }
 }
 
+// The tools whose input names the file they touched. Glob and Grep name patterns, and Claude
+// Code's own rules don't fire on them.
+const FILE_TOOLS = ['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit']
+
+// The blocks not in this context, each recorded as sent. One sent before may have gone with a
+// compaction, so the messages decide; a read refused or failed counts it as there, since a rule
+// repeated costs more than one a compaction dropped. New blocks are recorded before the read, so a
+// call alongside this one doesn't send them too.
+export async function fresh($: any, blocks: string[], agentId?: string): Promise<string[]> {
+  const key = agentId ?? 'main'
+  const had = sent.get(key) ?? new Set<string>()
+  sent.set(key, had)
+  const isNew = blocks.map(b => !had.has(b))
+  for (const b of blocks) had.add(b)
+  let present = (_: string) => true
+  if (isNew.includes(false)) {
+    present = await $.session.messages({ as: 'api', ...(agentId ? { agentId } : {}) }).then(
+      (m: any) => (m?.deny !== undefined ? present : (b: string) => inMessages(m, b)),
+      () => present,
+    )
+  }
+  return blocks.filter((b, i) => isNew[i] || !present(b))
+}
+
+// The model's own call that touched a file brings the paths rules that match it. Only the
+// model's: another plugin's `$.tool.call`, the mod's own reads among them, never reaches it.
+async function addPathRules($: any, o: Options, e: any, next: any, r: any) {
+  if (!o.rules || r?.deny || r?.isError || next?.origin?.plugin !== 'engine') return r
+  try {
+    const [root, cwd] = await Promise.all([$.session.root(), $.session.cwd()])
+    const rules = matching(currentRules(), root, touchedPaths(e.tool, e, cwd))
+    const blocks = rules.length ? await fresh($, rules.map(block), e.agentId) : []
+    return blocks.length ? { ...r, context: [...(r.context ?? []), ...blocks] } : r
+  } catch (err) {
+    $.ui.log(`kb-agents: no rules for ${e.tool}: ${(err as Error).message}`, { to: 'debug' })
+    return r
+  }
+}
+
 function report($: any, registered: Promise<string>) {
   registered.then(
     text => $.ui.log(`kb-agents: ${text}`, { to: 'debug' }),
@@ -579,7 +633,7 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const command = (e as any).command
     const uris = o.resourceUris && typeof command === 'string' ? resourceUris(command, schemes()) : []
-    if (uris.length === 0) return next(e)
+    if (uris.length === 0) return addPathRules($, o, e, next, await next(e))
     const root = await scratchRoot($)
     const paths = new Map<string, string>()
     const problems: string[] = []
@@ -594,10 +648,18 @@ export const register: Register = (on, options) => {
         problems.push(`kb-agents couldn't fetch ${uri}, so it ran as written: ${(err as Error).message}`)
       }
     }
-    // A URI that fetched nothing stays as written: the command still runs, and says why.
+    // A URI that fetched nothing stays as written: the command still runs, and says why. Its rules
+    // come from the command as written: a resource's copy is not a file the model named.
     const r: any = await next({ ...e, command: rewriteCommand(command, paths) } as any)
-    return problems.length && !r.deny ? { ...r, context: [...(r.context ?? []), ...problems] } : r
+    const told = problems.length && !r.deny ? { ...r, context: [...(r.context ?? []), ...problems] } : r
+    return addPathRules($, o, e, next, told)
   })
+
+  if (o.rules) {
+    for (const tool of FILE_TOOLS) {
+      on('tool.call', { tool }, async ($, e, next) => addPathRules($, o, e, next, await next(e)))
+    }
+  }
 
   // The tools these features change say so. sec-default lets this through, but an interactive
   // session describes its start-time tools (Bash, Agent) before the mod is up: only `-p` and
