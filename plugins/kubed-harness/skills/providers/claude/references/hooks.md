@@ -282,9 +282,8 @@ lists the events it hooks and every `$` call it makes; read that first.
 - **More routes, seated or not** (debug log, **tested** 2.1.348). `$.session.messages({ as: "api",
   agentId })` works either way, `prompt.attachment` (see or rewrite Claude Code's own reminders),
   `session.compact` and `classic.*` work where it isn't seated. Seated, a user-tier mod's
-  `prompt.context`, `prompt.attachment` and `session.compact` hooks are bypassed ("bypassed by
-  cc-plugin-sec-default (tier user)"); `tool.call`, `prompt.submit`, `agent.spawn` and
-  `$.session.messages` still work.
+  `prompt.attachment` and `session.compact` hooks are bypassed too ("bypassed by
+  cc-plugin-sec-default (tier user)"); `$.session.messages` still works.
 - **Several tool calls in one model message** stream as separate `tool_use` rows. Each call's
   `tool_result`, and the `context` a mod's `tool.call` hook returned for it (stored as a
   `hook_additional_context` attachment row), are appended before the next call of the batch runs. So
