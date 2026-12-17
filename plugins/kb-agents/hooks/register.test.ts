@@ -91,6 +91,7 @@ function engine(
     throws: false,
     reads: 0,
     marks: 0,
+    roots: 0,
   }
   // A prompt that enters lands in the main messages with its context, as a new row.
   on('prompt.submit', (_: any, e: any) => {
@@ -99,7 +100,10 @@ function engine(
     messages.newest.set('main', `row-${++rowIds}`)
     return { text: e.text, context: e.context, origin: e.origin }
   })
-  on('session.root', () => ({ value: '/w' }))
+  on('session.root', () => {
+    messages.roots++
+    return { value: '/w' }
+  })
   on('session.cwd', () => ({ value: '/w' }))
   on('session.messages', (_: any, e: any) => {
     if (messages.throws) throw new Error('transcript unreadable')
@@ -152,6 +156,9 @@ function engine(
     return { value: { agent: `kb-agents:${e.name}` } }
   })
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  // The kit has no core to bind another conversation: the swap is answered skipped, and the
+  // test sets the messages it would bring.
+  on('session.load', () => ({ skip: 'no core in the kit' }))
   on('agent.offer', () => ({ isOffered: true }))
   on('tool.offer', () => ({ isOffered: true }))
   on('tool.list', () => ({
@@ -639,8 +646,8 @@ test('a matching Read brings the rule once; a second matching file brings nothin
   const { call, messages } = await withRules($, on)
   const r1: any = await call({ tool: 'Read', file_path: '/w/apps/kustomization.yaml' })
   expect(r1.context).toEqual([KUSTOMIZE_BLOCK, YAML_BLOCK])
-  // A rule never sent goes out without reading the messages.
-  expect(messages.reads).toBe(0)
+  // A context's first call reads its messages once, for the blocks it already holds.
+  expect(messages.reads).toBe(1)
   const r2: any = await call({ tool: 'Read', file_path: '/w/b.yaml' })
   expect(r2.context ?? []).toEqual([])
 })
@@ -654,7 +661,9 @@ test('a relative path is matched from the working folder', OPTIONS, async ($, on
 // Calls in one assistant message run before any of their results is in the messages: the newest
 // row is still the one they came from.
 test('calls in one batch bring a rule once, before their results land', OPTIONS, async ($, on) => {
-  const { delivered } = await withRules($, on)
+  const { delivered, messages } = await withRules($, on)
+  // The assistant message the calls came in.
+  messages.newest.set('main', `row-${++rowIds}`)
   const read = (file_path: string) => $.tool.call({ tool: 'Read', file_path } as any)
   const both: any[] = await Promise.all([read('/w/b.yaml'), read('/w/c.yaml')])
   expect(both.flatMap((r) => r.context ?? [])).toEqual([YAML_BLOCK])
@@ -755,7 +764,7 @@ test('a refused messages read does not re-send a block already sent', OPTIONS, a
   messages.refuse = true
   const r: any = await call({ tool: 'Read', file_path: '/w/apps/kustomization.yaml' })
   expect(r.context).toEqual([KUSTOMIZE_BLOCK])
-  expect(messages.reads).toBe(1)
+  expect(messages.reads).toBe(2)
 })
 
 test("a summary that quotes a rule's words is not the rule", OPTIONS, async ($, on) => {
@@ -906,4 +915,72 @@ test('a prompt waits for rules no longer than the cap, and the next prompt bring
   expect((await first).context ?? []).toEqual([])
   await clock.advance(60_000)
   expect((await submit($, 'again')).context).toEqual([HOUSE_BLOCK])
+})
+
+// A load that hangs (every MCP call timing out) is time-boxed from its own start, not from each
+// prompt's: the prompts after it don't each wait out the cap.
+test("a load whose rule walk never ends holds prompts no longer than the cap from that load's start", OPTIONS, async ($, on) => {
+  const { clock, reload } = await lateRules($, on, 1e9)
+  await reload()
+  await clock.advance(4_000)
+  let done = false
+  submit($, 'hi').then(() => (done = true))
+  await clock.settle()
+  expect(done).toBe(true)
+})
+
+// `claude --continue` starts a new process on a conversation that already holds the rules.
+test('a resumed session whose messages hold rules gets none of them again', OPTIONS, async ($, on) => {
+  const { call, compact, messages } = await withRules($, on)
+  const text = `hi\n\n${HOUSE_BLOCK}\n\ntool.call hook additional context:\n${YAML_BLOCK}`
+  messages.byContext.set('main', [{ role: 'user', content: [{ type: 'text', text }] }])
+  messages.newest.set('main', `row-${++rowIds}`)
+  expect((await submit($, 'go on')).context ?? []).toEqual([])
+  expect(((await call({ tool: 'Read', file_path: '/w/b.yaml' })) as any).context ?? []).toEqual([])
+  compact()
+  expect((await submit($, 'and on')).context).toEqual([HOUSE_BLOCK])
+})
+
+// A fork's messages start as a copy of its parent's.
+test("a fork whose messages hold its parent's rules gets only the ones it lacks", OPTIONS, async ($, on) => {
+  const { call, messages } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  messages.byContext.set('f1', [...(messages.byContext.get('main') ?? [])])
+  messages.newest.set('f1', `row-${++rowIds}`)
+  const both: any[] = await Promise.all(
+    ['/w/c.yaml', '/w/apps/kustomization.yaml'].map(file_path => $.tool.call({ tool: 'Read', file_path, agentId: 'f1' } as any)),
+  )
+  expect(both.flatMap(r => r.context ?? [])).toEqual([KUSTOMIZE_BLOCK])
+  const fresh: any = await call({ tool: 'Read', file_path: '/w/c.yaml' }, 'a9')
+  expect(fresh.context).toEqual([YAML_BLOCK])
+})
+
+// /clear, a rewind to the start, or a first slash command that writes no row: the context is
+// empty again, as it was when the first prompt's rules went out.
+test('a context emptied after the first prompt gets the always-on rules again', OPTIONS, async ($, on) => {
+  const { messages } = await withRules($, on)
+  expect((await submit($, 'hi')).context).toEqual([HOUSE_BLOCK])
+  messages.byContext.set('main', [])
+  messages.newest.delete('main')
+  expect((await submit($, 'hi again')).context).toEqual([HOUSE_BLOCK])
+})
+
+test('a conversation /resume swaps in is read before rules go to it', OPTIONS, async ($, on) => {
+  const { call, messages } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  await $.session.load({ id: 's2' })
+  const text = `tool.call hook additional context:\n${KUSTOMIZE_BLOCK}`
+  messages.byContext.set('main', [{ role: 'user', content: [{ type: 'text', text }] }])
+  messages.newest.set('main', `row-${++rowIds}`)
+  const r: any = await call({ tool: 'Read', file_path: '/w/apps/kustomization.yaml' })
+  expect(r.context).toEqual([YAML_BLOCK])
+})
+
+test('with no paths rules loaded, a file call asks nothing of the session', OPTIONS, async ($, on) => {
+  const { clock, messages } = engine(on)
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  await $.tool.call({ tool: 'Read', file_path: '/w/b.yaml' } as any)
+  expect(messages.roots).toBe(0)
 })

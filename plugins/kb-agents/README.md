@@ -31,8 +31,9 @@ back once with the rewritten command, which the model sends again.
 
 The mod also applies the rules the servers serve (`rule://`), as Claude Code does its own: always-on
 rules from the first prompt and in each subagent's start, and a `paths:` rule with the call that
-touches a matching file, once per context and again after a compaction. `/kb-agents` lists them, and
-the `rules` option turns it off.
+touches a matching file, once per context and again after a compaction. A subagent that compacts
+loses the always-on rules until its next start. `/kb-agents` lists them, and the `rules` option
+turns it off; changing it takes a restart.
 
 The `kb-agents:resource-uris` skill tells every agent about both, in its description and in full.
 Bash, Agent and SendMessage also carry a line in their descriptions where Claude Code lets a mod

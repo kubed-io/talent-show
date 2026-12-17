@@ -82,8 +82,9 @@ let rulesLoaded: Promise<void> = Promise.resolve()
 const UNREAD = Symbol('unread')
 type Mark = string | undefined | typeof UNREAD
 // The rule blocks sent in each context, the main session or a subagent by its id, with their
-// marks: the messages are read only when a rule sent before matches again.
-const sent = new Map<string, Map<string, Promise<Mark>>>()
+// marks: the messages are read on a context's first call, then only when a rule sent before
+// matches again.
+const sent = new Map<string, Promise<Map<string, Promise<Mark>>>>()
 // Which connected server answered for a resource's folder, top folder or scheme, learned from the
 // model's reads and the mod's own. Kept for the session only: server names are this session's config.
 const learned = new Map<string, string>()
@@ -271,7 +272,7 @@ async function loadServers($: any, o: Options, servers: string[], waitMs: number
   const begun = await $.clock.now()
   const clock = { deadline: begun + waitMs, lastNew: begun }
   await Promise.all(wanted.map(server => pollServer($, o, server, clock, loaded, left)))
-  // In the order the servers were asked for, not the order they answered: the first one wins a key.
+  // Kept per server: currentRules decides which one wins a key, by the order they connected.
   for (const server of wanted) {
     const r = loaded.rules.get(server)
     if (!r) continue
@@ -368,12 +369,20 @@ async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> 
   return [`${now.length} agents: ${now.join(', ') || 'none'}`, rules, ...problems].join('\n')
 }
 
+// Ends with `p`, or REGISTER_WAIT_MS after it began if that is sooner: a walk that hangs holds
+// the prompts after it no longer than its own start's cap, not a fresh cap each.
+function timeBoxed($: any, p: Promise<unknown>): Promise<unknown> {
+  const stop = new AbortController()
+  const ended = p.finally(() => stop.abort())
+  return Promise.race([ended, $.clock.sleep(REGISTER_WAIT_MS, { signal: stop.signal }).catch(() => {})])
+}
+
 // Loads these servers, then queues their registering behind any under way. Resolves once the
 // loading is done, with `registered`, what the registering comes to: the start never waits on
 // Claude Code's own binding. (Wrapped: an async function returning a promise would wait on it.)
 async function load($: any, o: Options, servers: string[], waitMs: number) {
   const walking = loadServers($, o, servers, waitMs)
-  rulesLoaded = settledAfter(rulesLoaded, walking)
+  rulesLoaded = settledAfter(rulesLoaded, timeBoxed($, walking))
   const loaded = await walking
   const registered = registering.then(() => registerAll($, o, loaded))
   registering = registered.catch(() => {})
@@ -383,13 +392,15 @@ async function load($: any, o: Options, servers: string[], waitMs: number) {
 // The blocks not in this context, each recorded as sent with its mark. A block sent before that
 // the messages lack is in flight while its context's newest message is still its mark: calls in
 // one batch all run before any of their results lands. Under a newer message, a compaction
-// dropped it, and it goes again. A read refused or failed counts it as there, since a rule
-// repeated costs more than one a compaction dropped.
-export async function fresh($: any, blocks: string[], agentId?: string): Promise<string[]> {
+// dropped it, and it goes again; so it does in a context empty again, which no batch is in. A
+// read refused or failed counts it as there, since a rule repeated costs more than one a
+// compaction dropped. `known`: every block this context could hold, looked for on its first call.
+export async function fresh($: any, blocks: string[], agentId?: string, known: string[] = blocks): Promise<string[]> {
+  if (!blocks.length) return []
   const key = agentId ?? 'main'
-  const marks = sent.get(key) ?? new Map<string, Promise<Mark>>()
-  sent.set(key, marks)
   const scope = agentId ? { agentId } : {}
+  if (!sent.has(key)) sent.set(key, held($, scope, [...new Set([...known, ...blocks])]))
+  const marks = await sent.get(key)!
   let settle!: (mark: Mark) => void
   const mark = new Promise<Mark>(resolve => (settle = resolve))
   const before = new Map(blocks.filter(b => marks.has(b)).map(b => [b, marks.get(b)!]))
@@ -407,7 +418,8 @@ export async function fresh($: any, blocks: string[], agentId?: string): Promise
       const at = await Promise.all(absent.map(([, m]) => m))
       absent.forEach(([b, m], i) => {
         // A call alongside this one may have sent it again since this one looked.
-        if (newest === UNREAD || at[i] === UNREAD || at[i] === newest || marks.get(b) !== m) return
+        const inFlight = at[i] !== undefined && at[i] === newest
+        if (newest === UNREAD || at[i] === UNREAD || inFlight || marks.get(b) !== m) return
         marks.set(b, mark)
         out.add(b)
       })
@@ -417,6 +429,20 @@ export async function fresh($: any, blocks: string[], agentId?: string): Promise
     settle(newest)
   }
   return blocks.filter(b => out.has(b))
+}
+
+// A context's first look: the blocks it holds already, as a resumed conversation or a fork's copy
+// of its parent's does, each marked with the newest message then. A read refused or failed finds
+// none, so a new context still gets its blocks.
+async function held($: any, scope: object, known: string[]): Promise<Map<string, Promise<Mark>>> {
+  const marks = new Map<string, Promise<Mark>>()
+  const has = await apiMessages($, scope)
+  const found = has ? known.filter(has) : []
+  if (found.length) {
+    const newest = Promise.resolve(await newestRow($, scope))
+    for (const b of found) marks.set(b, newest)
+  }
+  return marks
 }
 
 // Whether a block is in the messages the context's next request is built from; undefined when
@@ -453,14 +479,21 @@ async function alwaysOn($: any): Promise<string[]> {
   return alwaysBlocks(currentRules())
 }
 
+// Every block a context could hold: what a resumed conversation or a fork may have already.
+function ruleBlocks(rules: Rule[]): string[] {
+  return [...alwaysBlocks(rules), ...rules.filter(r => r.kind === 'paths').map(block)]
+}
+
 // The model's own call that touched a file brings the paths rules that match it. Only the
 // model's: another plugin's `$.tool.call`, the mod's own reads among them, never reaches it.
 async function addPathRules($: any, o: Options, e: any, next: any, r: any) {
   if (!o.rules || r?.deny || r?.isError || next?.origin?.plugin !== 'engine') return r
   try {
+    const rules = currentRules()
+    if (!rules.some(rule => rule.kind === 'paths')) return r
     const [root, cwd] = await Promise.all([$.session.root(), $.session.cwd()])
-    const rules = matching(currentRules(), root, touchedPaths(e.tool, e, cwd))
-    const blocks = rules.length ? await fresh($, rules.map(block), e.agentId) : []
+    const hits = matching(rules, root, touchedPaths(e.tool, e, cwd))
+    const blocks = hits.length ? await fresh($, hits.map(block), e.agentId, ruleBlocks(rules)) : []
     return blocks.length ? { ...r, context: [...(r.context ?? []), ...blocks] } : r
   } catch (err) {
     $.ui.log(`kb-agents: no rules for ${e.tool}: ${(err as Error).message}`, { to: 'debug' })
@@ -562,6 +595,7 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     launchCwd = e.cwd
     started = true
+    sent.clear()
     await $.command.register({
       name: 'kb-agents',
       description: "Loads the agents the connected MCP servers serve again, and lists them",
@@ -662,7 +696,14 @@ export const register: Register = (on, options) => {
         return { deny: `kb-agents couldn't read ${ref.uri}: ${(err as Error).message}` }
       }
     }
-    const blocks = o.rules && !e.fork && !e.resume ? await alwaysOn($) : []
+    let blocks: string[] = []
+    if (o.rules && !e.fork && !e.resume) {
+      try {
+        blocks = await alwaysOn($)
+      } catch (err) {
+        $.ui.log(`kb-agents: no rules for ${e.subagentType}: ${(err as Error).message}`, { to: 'debug' })
+      }
+    }
     if (blocks.length) prompt = [prompt, ...blocks].join('\n\n')
     return prompt === e.prompt ? next(e) : next({ ...e, prompt })
   })
@@ -719,8 +760,18 @@ export const register: Register = (on, options) => {
     // Each prompt brings the always-on blocks this session's messages lack: the first prompt,
     // the first after a compaction, and one after rules that loaded late.
     on('prompt.submit', async ($, e, next) => {
-      const blocks = await fresh($, await alwaysOn($))
+      let blocks: string[] = []
+      try {
+        blocks = await fresh($, await alwaysOn($), undefined, ruleBlocks(currentRules()))
+      } catch (err) {
+        $.ui.log(`kb-agents: no rules for this prompt: ${(err as Error).message}`, { to: 'debug' })
+      }
       return next(blocks.length ? { ...e, context: [...(e.context ?? []), ...blocks] } : e)
+    })
+    // /clear, /resume and a rewind swap the conversation: every context is looked at afresh.
+    on('session.load', async ($, e, next) => {
+      sent.clear()
+      return next(e)
     })
     for (const tool of FILE_TOOLS) {
       on('tool.call', { tool }, async ($, e, next) => addPathRules($, o, e, next, await next(e)))
