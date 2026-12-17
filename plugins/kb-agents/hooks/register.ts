@@ -34,6 +34,7 @@ import {
 } from './resourcefiles.ts'
 import {
   block,
+  FILE_TOOLS,
   folderUris,
   inMessages,
   matching,
@@ -75,9 +76,13 @@ const rulesByServer = new Map<string, Rule[]>()
 const skippedRules = new Map<string, string[]>()
 // Settles, never failing, when every load's rule walk begun so far has ended.
 let rulesLoaded: Promise<void> = Promise.resolve()
-// The rule blocks sent in each context, the main session or a subagent by its id: the messages
-// are read only when a rule sent before matches again.
-const sent = new Map<string, Set<string>>()
+// A sent block's mark: the uuid of its context's newest message when it went out, or UNREAD when
+// that read was refused or failed. It settles once the call that sent the block has read it.
+const UNREAD = Symbol('unread')
+type Mark = string | undefined | typeof UNREAD
+// The rule blocks sent in each context, the main session or a subagent by its id, with their
+// marks: the messages are read only when a rule sent before matches again.
+const sent = new Map<string, Map<string, Promise<Mark>>>()
 // Which connected server answered for a resource's folder, top folder or scheme, learned from the
 // model's reads and the mod's own. Kept for the session only: server names are this session's config.
 const learned = new Map<string, string>()
@@ -374,28 +379,63 @@ async function load($: any, o: Options, servers: string[], waitMs: number) {
   return { unlisted: loaded.unlisted, registered }
 }
 
-// The tools whose input names the file they touched. Glob and Grep name patterns, and Claude
-// Code's own rules don't fire on them.
-const FILE_TOOLS = ['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit']
-
-// The blocks not in this context, each recorded as sent. One sent before may have gone with a
-// compaction, so the messages decide; a read refused or failed counts it as there, since a rule
-// repeated costs more than one a compaction dropped. New blocks are recorded before the read, so a
-// call alongside this one doesn't send them too.
+// The blocks not in this context, each recorded as sent with its mark. A block sent before that
+// the messages lack is in flight while its context's newest message is still its mark: calls in
+// one batch all run before any of their results lands. Under a newer message, a compaction
+// dropped it, and it goes again. A read refused or failed counts it as there, since a rule
+// repeated costs more than one a compaction dropped.
 export async function fresh($: any, blocks: string[], agentId?: string): Promise<string[]> {
   const key = agentId ?? 'main'
-  const had = sent.get(key) ?? new Set<string>()
-  sent.set(key, had)
-  const isNew = blocks.map(b => !had.has(b))
-  for (const b of blocks) had.add(b)
-  let present = (_: string) => true
-  if (isNew.includes(false)) {
-    present = await $.session.messages({ as: 'api', ...(agentId ? { agentId } : {}) }).then(
-      (m: any) => (m?.deny !== undefined ? present : (b: string) => inMessages(m, b)),
-      () => present,
-    )
+  const marks = sent.get(key) ?? new Map<string, Promise<Mark>>()
+  sent.set(key, marks)
+  const scope = agentId ? { agentId } : {}
+  let settle!: (mark: Mark) => void
+  const mark = new Promise<Mark>(resolve => (settle = resolve))
+  const before = new Map(blocks.filter(b => marks.has(b)).map(b => [b, marks.get(b)!]))
+  const out = new Set(blocks.filter(b => !before.has(b)))
+  // Recorded before any await, so a call alongside this one finds them sent.
+  for (const b of out) marks.set(b, mark)
+  let newest: Mark = UNREAD
+  let read = false
+  try {
+    const has = before.size ? await apiMessages($, scope) : undefined
+    const absent = has ? [...before].filter(([b]) => !has(b)) : []
+    if (absent.length) {
+      newest = await newestRow($, scope)
+      read = true
+      const at = await Promise.all(absent.map(([, m]) => m))
+      absent.forEach(([b, m], i) => {
+        // A call alongside this one may have sent it again since this one looked.
+        if (newest === UNREAD || at[i] === UNREAD || at[i] === newest || marks.get(b) !== m) return
+        marks.set(b, mark)
+        out.add(b)
+      })
+    }
+    if (out.size && !read) newest = await newestRow($, scope)
+  } finally {
+    settle(newest)
   }
-  return blocks.filter((b, i) => isNew[i] || !present(b))
+  return blocks.filter(b => out.has(b))
+}
+
+// Whether a block is in the messages the context's next request is built from; undefined when
+// the read is refused or fails, before it is made or after.
+async function apiMessages($: any, scope: object): Promise<((block: string) => boolean) | undefined> {
+  try {
+    const m = await $.session.messages({ as: 'api', ...scope })
+    return m?.deny !== undefined ? undefined : inMessages(m)
+  } catch {
+    return undefined
+  }
+}
+
+async function newestRow($: any, scope: object): Promise<Mark> {
+  try {
+    const m = await $.session.messages({ last: 1, ...scope })
+    return Array.isArray(m) ? m.at(-1)?.uuid : UNREAD
+  } catch {
+    return UNREAD
+  }
 }
 
 // The model's own call that touched a file brings the paths rules that match it. Only the

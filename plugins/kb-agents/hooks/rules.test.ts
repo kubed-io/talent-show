@@ -285,11 +285,19 @@ const sentWith = (text: string) => [
 test('a block is in the messages only as the whole block, however the serializer escapes it', () => {
   const yaml = block(YAML_RULE)
   expect(yaml).toContain('"1.10"')
-  expect(inMessages(sentWith(yaml), yaml)).toBe(true)
-  expect(inMessages(sentWith(block(KUSTOMIZE_RULE)), yaml)).toBe(false)
+  expect(inMessages(sentWith(yaml))(yaml)).toBe(true)
+  expect(inMessages(sentWith(block(KUSTOMIZE_RULE)))(yaml)).toBe(false)
   // A compaction summary that quotes the rule's words is not the rule.
-  expect(inMessages(sentWith(`The user follows these rules:\n${YAML_RULE.text}`), yaml)).toBe(false)
-  expect(inMessages([], yaml)).toBe(false)
+  expect(inMessages(sentWith(`The user follows these rules:\n${YAML_RULE.text}`))(yaml)).toBe(false)
+  expect(inMessages([])(yaml)).toBe(false)
+})
+
+test('the messages are serialized once, however many blocks are looked for', () => {
+  let serialized = 0
+  const messages = { toJSON: () => (serialized++, sentWith(block(YAML_RULE))) }
+  const has = inMessages(messages)
+  expect([YAML_RULE, KUSTOMIZE_RULE, HOUSE_RULE].map((r) => has(block(r)))).toEqual([true, false, false])
+  expect(serialized).toBe(1)
 })
 
 // Loads overlap (a server connecting while the start's load runs): rules are loaded only once

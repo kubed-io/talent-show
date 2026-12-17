@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { fresh } from './register.ts'
 
 const OPTIONS = { options: { timeout_ms: 5000 } }
 
@@ -47,6 +48,9 @@ const SERVED: Record<string, Served> = {
 
 const FILE_TOOLS = ['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit']
 
+// Row ids, unique across tests.
+let rowIds = 0
+
 const NONE = 'No resources found. MCP servers may still provide tools even if they have no resources.'
 
 // The engine beneath the plugin. `listsAt` holds a server's listing back until that time, as a
@@ -71,13 +75,30 @@ function engine(
   })
   on('mcp.connect', (_: any, e: any) => ({ value: { isConnected: true, server: e.server } }))
   // What the next request is built from, by context: the main session, or a subagent's id.
-  const messages = { byContext: new Map<string, unknown[]>(), refuse: false, reads: 0 }
+  // `newest` is each context's newest row's uuid; `reads` counts whole reads, `marks` newest-row
+  // reads. `refuse` answers every read `{ deny }`; `throws` throws as the read is made.
+  const messages = {
+    byContext: new Map<string, unknown[]>(),
+    newest: new Map<string, string>(),
+    refuse: false,
+    throws: false,
+    reads: 0,
+    marks: 0,
+  }
   on('session.root', () => ({ value: '/w' }))
   on('session.cwd', () => ({ value: '/w' }))
   on('session.messages', (_: any, e: any) => {
+    if (messages.throws) throw new Error('transcript unreadable')
+    const key = e.agentId ?? 'main'
+    if (e.last !== undefined) {
+      messages.marks++
+      if (messages.refuse) return { deny: 'no transcript' }
+      const uuid = messages.newest.get(key)
+      return { value: uuid ? [{ role: 'user', text: '', toolUses: [], uuid }] : [] }
+    }
     messages.reads++
     if (messages.refuse) return { deny: 'no transcript' }
-    return { value: messages.byContext.get(e.agentId ?? 'main') ?? [] }
+    return { value: messages.byContext.get(key) ?? [] }
   })
   on('tool.call', async (_: any, e: any) => {
     const s = served[e.server]
@@ -572,24 +593,31 @@ test('with resource_uris off, Bash is neither rewritten nor described as taking 
 const KUSTOMIZE_BLOCK = 'Contents of rule://superpowers/tidy/kustomize-patches.md:\n\n# JSON6902 only'
 const YAML_BLOCK = 'Contents of rule://superpowers/tidy/yaml-style.md:\n\n# YAML style'
 
-// A session with kb's rules loaded, its root and cwd `/w`. `delivered` keeps a result's context
-// in the messages of the context that made the call, as the engine does.
+// A session with kb's rules loaded, its root and cwd `/w`. `delivered` lands a result in the
+// messages of the context that made the call, as a new row, as the engine does once the batch
+// ends; `call` delivers at once. `compact` drops a context's messages for a summary row.
 async function withRules($: any, on: any, served: Record<string, Served> = WITH_RULES) {
   const handles = engine(on, { served })
   const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
   await handles.clock.advance(4_000)
   await started
   await handles.clock.settle()
-  const { byContext } = handles.messages
+  const { byContext, newest } = handles.messages
   const delivered = (r: any, agentId?: string) => {
     const key = agentId ?? 'main'
     const text = ['tool.call hook additional context:', ...(r.context ?? [])].join('\n')
     byContext.set(key, [...(byContext.get(key) ?? []), { role: 'user', content: [{ type: 'text', text }] }])
+    newest.set(key, `row-${++rowIds}`)
     return r
+  }
+  const compact = (agentId?: string) => {
+    const key = agentId ?? 'main'
+    byContext.set(key, [{ role: 'user', content: 'Summary: we read some YAML.' }])
+    newest.set(key, `row-${++rowIds}`)
   }
   const call = async (input: Record<string, unknown>, agentId?: string) =>
     delivered(await $.tool.call({ ...input, ...(agentId ? { agentId } : {}) } as any), agentId)
-  return { ...handles, call }
+  return { ...handles, call, delivered, compact }
 }
 
 test('a matching Read brings the rule once; a second matching file brings nothing', OPTIONS, async ($, on) => {
@@ -600,8 +628,62 @@ test('a matching Read brings the rule once; a second matching file brings nothin
   expect(messages.reads).toBe(0)
   const r2: any = await call({ tool: 'Read', file_path: '/w/b.yaml' })
   expect(r2.context ?? []).toEqual([])
-  const r3: any = await call({ tool: 'Edit', file_path: 'apps/kustomization.yaml' })
-  expect(r3.context ?? []).toEqual([])
+})
+
+test('a relative path is matched from the working folder', OPTIONS, async ($, on) => {
+  const { call } = await withRules($, on)
+  const r: any = await call({ tool: 'Edit', file_path: 'apps/kustomization.yaml' }, 'rel')
+  expect(r.context).toEqual([KUSTOMIZE_BLOCK, YAML_BLOCK])
+})
+
+// Calls in one assistant message run before any of their results is in the messages: the newest
+// row is still the one they came from.
+test('calls in one batch bring a rule once, before their results land', OPTIONS, async ($, on) => {
+  const { delivered } = await withRules($, on)
+  const read = (file_path: string) => $.tool.call({ tool: 'Read', file_path } as any)
+  const both: any[] = await Promise.all([read('/w/b.yaml'), read('/w/c.yaml')])
+  expect(both.flatMap((r) => r.context ?? [])).toEqual([YAML_BLOCK])
+  const third: any = await read('/w/d.yaml')
+  expect(third.context ?? []).toEqual([])
+  for (const r of [...both, third]) delivered(r)
+  const after: any = await read('/w/e.yaml')
+  expect(after.context ?? []).toEqual([])
+})
+
+test('a rule its batch delivered comes back once after a compaction', OPTIONS, async ($, on) => {
+  const { call, compact } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  compact()
+  const again: any = await call({ tool: 'Read', file_path: '/w/c.yaml' })
+  expect(again.context).toEqual([YAML_BLOCK])
+  compact()
+  const read = (file_path: string) => $.tool.call({ tool: 'Read', file_path } as any)
+  const both: any[] = await Promise.all([read('/w/d.yaml'), read('/w/e.yaml')])
+  expect(both.flatMap((r) => r.context ?? [])).toEqual([YAML_BLOCK])
+})
+
+// A read that throws counts a rule sent before as there, and never holds back a new one.
+test('a messages read that throws still sends new rules, and repeats none', OPTIONS, async ($, on) => {
+  const { call, compact, messages } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  compact()
+  messages.throws = true
+  const r: any = await call({ tool: 'Read', file_path: '/w/apps/kustomization.yaml' })
+  expect(r.context).toEqual([KUSTOMIZE_BLOCK])
+})
+
+// The kit's `$` is frozen, so a read that throws as it is made, rather than rejecting, is played
+// on `fresh` itself.
+test('a messages read that throws as it is made still sends new blocks', async () => {
+  const throwing = {
+    session: {
+      messages: () => {
+        throw new Error('transcript unreadable')
+      },
+    },
+  }
+  expect(await fresh(throwing, ['A'], 'throws-at-once')).toEqual(['A'])
+  expect(await fresh(throwing, ['A', 'B'], 'throws-at-once')).toEqual(['B'])
 })
 
 test('after a compaction the next matching read brings the rule again', OPTIONS, async ($, on) => {

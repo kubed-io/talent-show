@@ -228,6 +228,9 @@ const PATH_KEYS: Record<string, string> = {
   NotebookEdit: 'notebook_path',
 }
 
+// The tools whose input names the file they touched, the ones the rules hooks watch.
+export const FILE_TOOLS = Object.keys(PATH_KEYS)
+
 // Glob and Grep name patterns, not files, and Claude Code's own rules do not fire on them.
 export function touchedPaths(tool: string, input: Record<string, unknown>, cwd: string): string[] {
   if (tool === 'Bash') {
@@ -247,8 +250,9 @@ export function matchPath(root: string, path: string): string {
 
 // The engine keeps a context entry whole, so a block is there only as its exact text, escaped as
 // the serializer escapes it. A compaction summary that quotes a rule's words has no header.
-export function inMessages(messages: unknown, block: string): boolean {
-  return JSON.stringify(messages ?? null).includes(JSON.stringify(block).slice(1, -1))
+export function inMessages(messages: unknown): (block: string) => boolean {
+  const text = JSON.stringify(messages ?? null)
+  return (block) => text.includes(JSON.stringify(block).slice(1, -1))
 }
 
 export function matching(rules: readonly Rule[], root: string, paths: readonly string[]): Rule[] {
