@@ -73,6 +73,30 @@ of its own: a label, a push, a review, red checks.
 
 ---
 
+## 🧹 tidy
+
+Cleanup for what an agent wrote: the code, the comments, and the face a project shows a stranger.
+
+- **`natural-writing`**: comments, docstrings, commit messages, pull requests, READMEs and specs
+  written for the person who reads them. It leaves the catalogue of machine habits to
+  [humanizer](https://github.com/blader/humanizer) and keeps the ones only developer text has.
+- **`python-refactor`**: restructuring Python without changing what it does, with a script that
+  proves the code is the same.
+- **`docs-round`**: a pass over a project's one-line description, README, wiki and CONTRIBUTING.
+  It starts by running every command the docs show, in a clean environment, so a broken example
+  isn't rewritten into a better sentence. It ships a link checker that finds dead links, pages
+  nothing reaches and brands nobody linked.
+- **Three subagents for a round.** `tidy:doc-tester` runs the commands and writes the ledger,
+  `tidy:docs-lead` writes the README and reshapes the wiki, `tidy:wiki-writer` rewrites the guides
+  page by page.
+- **Prompts.** `/tidy:docs-round`, `test-doc-commands`, `one-liner` and `check-links`.
+- **Rules.** House rules for every change, and rules that load with the file they are about:
+  YAML, kustomize patches, a README, a package's description, a wiki page.
+
+[`plugins/tidy`](plugins/tidy/skills)
+
+---
+
 ## 🛠️ kubed-harness
 
 Field notes for agents, verified against the live tools and grown as we test. Three skills, each a

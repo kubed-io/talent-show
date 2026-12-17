@@ -1,7 +1,7 @@
 {
   "name": "tidy",
   "displayName": "tidy",
-  "description": "Cleanup and docs skills for work an agent wrote. natural-writing: comments, docstrings, commit messages, pull requests, READMEs and specs that read like a careful engineer wrote them. python-refactor: restructuring Python without changing what it does. docs-round: a project's one-liner, README, wiki and commands, tested and rewritten as one pass, with the doc-tester agent and a link checker. Rules: house rules, YAML style, and JSON6902-only kustomize patches.",
+  "description": "Cleanup and docs skills for work an agent wrote. natural-writing: comments, docstrings, commit messages, pull requests, READMEs and specs that read like a careful engineer wrote them. python-refactor: restructuring Python without changing what it does. docs-round: a project's one-liner, README, wiki and commands, tested and rewritten as one pass, with three subagents (doc-tester, docs-lead, wiki-writer), four prompts and a link checker. Rules: house rules, and rules by file for YAML, kustomize patches, READMEs, package descriptions and wiki pages.",
   "version": "0.3.0",
   "author": {
     "name": "kubed-io",
