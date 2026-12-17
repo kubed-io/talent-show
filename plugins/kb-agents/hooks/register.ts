@@ -33,6 +33,7 @@ import {
   under,
 } from './resourcefiles.ts'
 import {
+  alwaysBlocks,
   block,
   FILE_TOOLS,
   folderUris,
@@ -438,6 +439,20 @@ async function newestRow($: any, scope: object): Promise<Mark> {
   }
 }
 
+// Waits for `p`, but no longer than REGISTER_WAIT_MS.
+async function capped($: any, p: Promise<unknown>) {
+  const stop = new AbortController()
+  await Promise.race([p.catch(() => {}), $.clock.sleep(REGISTER_WAIT_MS, { signal: stop.signal }).catch(() => {})])
+  stop.abort()
+}
+
+// The always-on blocks once the rule walks under way have ended: a prompt or a subagent that
+// comes while a server is still loading gets its rules, but waits no longer than the start does.
+async function alwaysOn($: any): Promise<string[]> {
+  await capped($, rulesLoaded)
+  return alwaysBlocks(currentRules())
+}
+
 // The model's own call that touched a file brings the paths rules that match it. Only the
 // model's: another plugin's `$.tool.call`, the mod's own reads among them, never reaches it.
 async function addPathRules($: any, o: Options, e: any, next: any, r: any) {
@@ -582,9 +597,7 @@ export const register: Register = (on, options) => {
       // The first turn takes the agent types there when the start ends: one registered a moment
       // later waits for the second. Claude Code may answer a register only once the session
       // binds, which a busy interactive start delays, so the wait is capped.
-      const stop = new AbortController()
-      await Promise.race([registered.catch(() => {}), $.clock.sleep(REGISTER_WAIT_MS, { signal: stop.signal }).catch(() => {})])
-      stop.abort()
+      await capped($, registered)
     } catch (err) {
       $.ui.log(`kb-agents: no agents loaded: ${(err as Error).message}`)
     }
@@ -637,14 +650,21 @@ export const register: Register = (on, options) => {
   // A message whose first line is a prompt:// URI reaches its agent as the prompt's text: a new
   // subagent's task, or a SendMessage to a running one. Both are rewritten after the call was
   // reviewed, as it was written: the caller never reads the prompt into its own context.
+  // A new subagent's task ends with the always-on rules: its context starts empty. A fork's
+  // copies its parent's, rules and all, and a resume's rewrite is ignored.
   on('agent.spawn', async ($, e, next) => {
     const ref = promptRef(e.prompt)
-    if (!ref) return next(e)
-    try {
-      return next({ ...e, prompt: expandedPrompt(ref.uri, await readPrompt($, ref), ref.rest) })
-    } catch (err) {
-      return { deny: `kb-agents couldn't read ${ref.uri}: ${(err as Error).message}` }
+    let prompt = e.prompt
+    if (ref) {
+      try {
+        prompt = expandedPrompt(ref.uri, await readPrompt($, ref), ref.rest)
+      } catch (err) {
+        return { deny: `kb-agents couldn't read ${ref.uri}: ${(err as Error).message}` }
+      }
     }
+    const blocks = o.rules && !e.fork && !e.resume ? await alwaysOn($) : []
+    if (blocks.length) prompt = [prompt, ...blocks].join('\n\n')
+    return prompt === e.prompt ? next(e) : next({ ...e, prompt })
   })
   on('session.send', async ($, e, next) => {
     const ref = promptRef(e.text)
@@ -696,6 +716,12 @@ export const register: Register = (on, options) => {
   })
 
   if (o.rules) {
+    // Each prompt brings the always-on blocks this session's messages lack: the first prompt,
+    // the first after a compaction, and one after rules that loaded late.
+    on('prompt.submit', async ($, e, next) => {
+      const blocks = await fresh($, await alwaysOn($))
+      return next(blocks.length ? { ...e, context: [...(e.context ?? []), ...blocks] } : e)
+    })
     for (const tool of FILE_TOOLS) {
       on('tool.call', { tool }, async ($, e, next) => addPathRules($, o, e, next, await next(e)))
     }

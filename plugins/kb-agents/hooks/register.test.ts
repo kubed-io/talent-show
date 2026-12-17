@@ -55,10 +55,17 @@ const NONE = 'No resources found. MCP servers may still provide tools even if th
 
 // The engine beneath the plugin. `listsAt` holds a server's listing back until that time, as a
 // gateway's is for a moment after it connects. `toolsAt` holds back the resource tools
-// themselves, which arrive with the first server that serves resources.
+// themselves, which arrive with the first server that serves resources. `readsTake` holds back
+// a URI's read by that long.
 function engine(
   on: any,
-  { listsAt = {} as Record<string, number>, served = SERVED, registerAfter = 0, toolsAt = 0 } = {},
+  {
+    listsAt = {} as Record<string, number>,
+    served = SERVED,
+    registerAfter = 0,
+    toolsAt = 0,
+    readsTake = {} as Record<string, number>,
+  } = {},
 ) {
   const clock = mock.clock(on)
   const logs: string[] = []
@@ -85,6 +92,13 @@ function engine(
     reads: 0,
     marks: 0,
   }
+  // A prompt that enters lands in the main messages with its context, as a new row.
+  on('prompt.submit', (_: any, e: any) => {
+    const text = [e.text, ...(e.context ?? [])].join('\n\n')
+    messages.byContext.set('main', [...(messages.byContext.get('main') ?? []), { role: 'user', content: [{ type: 'text', text }] }])
+    messages.newest.set('main', `row-${++rowIds}`)
+    return { text: e.text, context: e.context, origin: e.origin }
+  })
   on('session.root', () => ({ value: '/w' }))
   on('session.cwd', () => ({ value: '/w' }))
   on('session.messages', (_: any, e: any) => {
@@ -112,6 +126,7 @@ function engine(
       return { result: rows.length ? rows : NONE }
     }
     if (e.tool === 'ReadMcpResourceTool') {
+      if (readsTake[e.uri]) await clock.sleep(readsTake[e.uri])
       reads.push(`${e.server} ${e.uri}`)
       const text = s?.read[e.uri]
       if (text === undefined) return { isError: true, result: undefined, text: `Resource not found: ${e.uri}` }
@@ -774,4 +789,121 @@ test('a Bash command that names a resource URI still runs on its copy, and bring
   const missing: any = await call({ tool: 'Bash', command: 'cat skill://kb/drawio/nope.yaml apps/kustomization.yaml' })
   expect(missing.context[0]).toContain("kb-agents couldn't fetch skill://kb/drawio/nope.yaml")
   expect(missing.context.slice(1)).toEqual([KUSTOMIZE_BLOCK])
+})
+
+const HOUSE_BLOCK = 'Contents of rule://superpowers/tidy/house.md:\n\n# House rules'
+const submit = ($: any, text: string, kind = 'sdk') => $.prompt.submit({ text, origin: { kind } } as any) as Promise<any>
+const spawnWith = ($: any, prompt: string, extra: Record<string, unknown> = {}) =>
+  $.agent.spawn({
+    tool_use_id: 't1',
+    prompt,
+    description: 'd',
+    subagentType: 'general-purpose',
+    provider: { plugin: 'engine' },
+    fork: false,
+    ...extra,
+  } as any) as Promise<any>
+// The prompts the engine started subagents with.
+function spawns(on: any): string[] {
+  const prompts: string[] = []
+  on('agent.spawn', (_: any, e: any) => {
+    prompts.push(e.prompt)
+    return { model: 'sonnet', agentId: `a${prompts.length}` }
+  })
+  return prompts
+}
+
+test('the first prompt carries the always-on rules, and later prompts do not', OPTIONS, async ($, on) => {
+  await withRules($, on)
+  const first = await submit($, 'hi')
+  expect(first.context).toEqual([HOUSE_BLOCK])
+  const second = await submit($, 'again', 'task-notification')
+  expect(second.context ?? []).toEqual([])
+})
+
+test('after a compaction the next prompt carries them again', OPTIONS, async ($, on) => {
+  const { compact } = await withRules($, on)
+  await submit($, 'hi')
+  compact()
+  expect((await submit($, 'go on')).context).toEqual([HOUSE_BLOCK])
+  expect((await submit($, 'and on')).context ?? []).toEqual([])
+})
+
+test("a subagent's prompt ends with the always-on rules; a fork's does not", OPTIONS, async ($, on) => {
+  const prompts = spawns(on)
+  await withRules($, on)
+  await spawnWith($, 'Do the task.')
+  await spawnWith($, 'Do another.')
+  await spawnWith($, 'Carry on.', { fork: true, subagentType: 'fork' })
+  await spawnWith($, 'prompt://selenium-flow/build_flow.md\nTask: x')
+  expect(prompts).toEqual([
+    `Do the task.\n\n${HOUSE_BLOCK}`,
+    `Do another.\n\n${HOUSE_BLOCK}`,
+    'Carry on.',
+    `kb-agents read this prompt from prompt://selenium-flow/build_flow.md:\n\nBuild a selenium-flow flow.\n\nTask: x\n\n${HOUSE_BLOCK}`,
+  ])
+  expect((await spawnWith($, 'prompt://selenium-flow/nope.md')).deny).toContain("kb-agents couldn't read")
+})
+
+test('with rules off, prompts and subagents are passed on as they came', { options: { rules: false } }, async ($, on) => {
+  const prompts = spawns(on)
+  await withRules($, on)
+  expect((await submit($, 'hi')).context).toBe(undefined)
+  await spawnWith($, 'Do the task.')
+  expect(prompts).toEqual(['Do the task.'])
+})
+
+// kb's rules arrive after the start, its always-on rule slow to read, through /kb-agents: the kit
+// has no `$.mcp`, and a server connecting mid-session goes through the same load. No jina, whose
+// empty listing would hold every load for QUIET_MS.
+async function lateRules($: any, on: any, houseTakes: number) {
+  const served = copied(WITH_RULES)
+  delete served.jina
+  const index = served.kb.read['rule://superpowers/_index.json']
+  delete served.kb.read['rule://superpowers/_index.json']
+  const handles = engine(on, { served, readsTake: { 'rule://superpowers/tidy/house.md': houseTakes } })
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await handles.clock.advance(4_000)
+  await started
+  await handles.clock.settle()
+  served.kb.read['rule://superpowers/_index.json'] = index
+  // Starts a load and lets it run as far as it goes without the clock moving.
+  const reload = async () => {
+    $.command.run({ command: 'kb-agents', args: '' })
+    await handles.clock.settle()
+  }
+  return { ...handles, served, reload }
+}
+
+// The earlier load is the slower and the only one that finds the rule: a wait on the latest load
+// alone would let the prompt through at once, bare.
+test('a prompt or a subagent while two loads overlap waits for both rule walks', OPTIONS, async ($, on) => {
+  const prompts = spawns(on)
+  const { clock, served, reload } = await lateRules($, on, 2_000)
+  await reload()
+  delete served.kb.read['rule://superpowers/_index.json']
+  await reload()
+  let done = false
+  const first = submit($, 'hi').then(r => ((done = true), r))
+  const spawned = spawnWith($, 'Do the task.')
+  await clock.advance(1_000)
+  expect(done).toBe(false)
+  expect(prompts).toEqual([])
+  await clock.advance(1_500)
+  expect(done).toBe(true)
+  expect((await first).context).toEqual([HOUSE_BLOCK])
+  await spawned
+  expect(prompts).toEqual([`Do the task.\n\n${HOUSE_BLOCK}`])
+})
+
+test('a prompt waits for rules no longer than the cap, and the next prompt brings them', OPTIONS, async ($, on) => {
+  const { clock, reload } = await lateRules($, on, 60_000)
+  await reload()
+  let done = false
+  const first = submit($, 'hi').then(r => ((done = true), r))
+  await clock.advance(3_000)
+  expect(done).toBe(true)
+  expect((await first).context ?? []).toEqual([])
+  await clock.advance(60_000)
+  expect((await submit($, 'again')).context).toEqual([HOUSE_BLOCK])
 })
