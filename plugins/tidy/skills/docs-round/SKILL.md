@@ -90,6 +90,20 @@ the brands your projects name.
 
 Run it before the writers start, give it to them as their check, and run it again yourself.
 
+## The review
+
+You read everything at the end. Do the cheap checks first: they say where to read closely.
+
+1. The link checker with the network on, and the repo's tests and generators.
+2. Each page's first sentence, side by side (`sed -n 3,4p`). A writer told to "open with what the
+   reader can do" opens ten pages with the same four words.
+3. The diff's size per page. A small diff on a long page is a light pass: read that page.
+4. A count of what the writing skills rule out: em dashes, bold inside prose, flow-style YAML.
+5. The claims ledger, then the README in full, as a stranger.
+6. Every example that needs something running: does the sentence before it say so?
+
+Fix a sentence yourself. Send a page back only when its shape is wrong.
+
 ## Common mistakes
 
 | Mistake | What happens | Instead |
@@ -106,4 +120,5 @@ Run it before the writers start, give it to them as their check, and run it agai
 | Moving a sentence a test looks for | a docs change turns the suite red | search the tests for the README's and the wiki's file names; point the test at the page the sentence moved to |
 | Patching a generated page | the next generation undoes it | the notes fragment, the generator's template, or a report |
 | Assuming every repo wants a changelog line | CI fails, or the changelog fills with noise | read CONTRIBUTING: a docs change may need a label instead |
+| A brief that says how a page should open | every page opens with the same words | give two examples and name the formula to avoid ("On this page") |
 | An example that needs a server, shown before the quick start | the reader pastes it and gets "connection refused" | say what must be running, in the sentence before it |

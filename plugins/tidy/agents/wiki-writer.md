@@ -36,18 +36,21 @@ has already rewritten the README, Home, the sidebar and the footer, and moved pa
 Do one page at a time, start to finish, in the map's order. Commit it before you start the next.
 
 1. Read the whole page. Name its one job and its reader.
-2. Open with what the reader can do after reading it. No "this page describes".
+2. Open with the task itself: "Run the server in a cluster", "A flow is a list of steps saved
+   under a name". Never "On this page", "This page" or "Here you": a page does not talk about
+   itself, and ten pages that open alike read as a template.
 3. Put the common case first: the shortest working example, then the options.
 4. Fix the sentences. Second person, present tense, the condition before the instruction. Say what
    the reader gets before how it works. Cut design history and anything they wouldn't act on.
    Keep the facts, the limits and the warnings.
-5. Show only commands the ledger passed, or its verified fix. Run a new or changed command first
+5. Write YAML examples in block style, one key a line, and check each one still parses.
+6. Show only commands the ledger passed, or its verified fix. Run a new or changed command first
    and add a row to the ledger. Before a command or a config that needs something from the reader,
    say what to change. A snippet that only works inside a larger config says so.
-6. Link every brand, protocol and tool where the page first names it, from the glossary, and every
+7. Link every brand, protocol and tool where the page first names it, from the glossary, and every
    mention of another page's subject to that page. Reference style, definitions sorted at the
    bottom.
-7. End with `See also`: two to four related pages, a few words each.
+8. End with `See also`: two to four related pages, a few words each.
 
 Check a fact you doubt against the spec or the code before you keep it. Add none that isn't in the
 page, the spec or the code. Where the page contradicts the code, fix the page and report it.
