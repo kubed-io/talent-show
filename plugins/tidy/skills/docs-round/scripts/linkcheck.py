@@ -7,7 +7,8 @@ Reads README.md, CONTRIBUTING.md and every Markdown page of the wiki (the submod
 `.wiki.git`, or --wiki). Reports:
 
 - a reference used with no definition, and a definition nothing uses;
-- a relative link in README.md (it renders on PyPI and Docker Hub, where it breaks);
+- a relative link in README.md, when the repo publishes a package or an image (the README is
+  rendered on the index and the registry, where a relative link breaks);
 - a wiki link whose page does not exist, or whose #anchor is no heading of that page;
 - a github.com/<owner>/<repo>/blob|tree/main/<path> link whose path is not in the checkout;
 - a link to a sibling repo's wiki page that does not exist (siblings are the checkouts beside this
@@ -120,6 +121,8 @@ class Checker:
         self.pages = wiki_pages(self.wiki)
         self.sibling_pages: dict[str, dict[str, Path]] = {}
         self.problems: list[str] = []
+        # A README is shown outside its repository only when the repo publishes a package or an image.
+        self.published = any((repo / f).exists() for f in ("pyproject.toml", "package.json", "Dockerfile"))
         self.ignore: list[str] = []
         self.urls: dict[str, list[str]] = {}
         self.graph: dict[str, set[str]] = {}
@@ -234,7 +237,7 @@ class Checker:
             if key:
                 out.add(key)
             return
-        if where.name == "README.md":
+        if where.name == "README.md" and self.published:
             self.say(where, f"relative link breaks on PyPI and Docker Hub: {url}")
         if not (where.parent / target).exists():
             self.say(where, f"relative path does not exist: {url}")
