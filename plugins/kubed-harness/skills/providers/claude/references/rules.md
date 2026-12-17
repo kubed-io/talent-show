@@ -23,7 +23,15 @@ The feature request is anthropics/claude-code#14200 (open, `area:plugins`);
 | `.claude/rules/**/*.md` (project, recursive) and `~/.claude/rules/` (user) | **docs** (`memory`) |
 | `paths` is the only key read; others are ignored without an error. It takes a YAML list (2.1.84) or a comma string. Bad YAML: the rule loads as if it had no `paths` | **docs** |
 | No `paths`: loads at launch with the same priority as `.claude/CLAUDE.md` | **docs** |
-| With `paths`: loads when Read, Write or Edit (2.1.288) touches a matching file, or a Bash command that counts as a read (`cat` of one file) | **docs**, changelog |
+| With `paths`: loads when Read, Write or Edit (2.1.288; only ever after a Read, 2.1.348) touches a matching file, or a Bash command that counts as a read (`cat` of one file) | **docs**, changelog |
+| What fires a `paths` rule: Read, Write, and Bash commands that read a file (`cat`, `head`, `grep` did; `wc -l` did not). The Glob and Grep tools never fire one | **tested** 2.1.348 |
+| An always-on rule is loaded at session start into the `claudeMd` context block of the first message | **tested** 2.1.348 |
+| A `paths` rule reaches the model as a `nested_memory` system reminder after the tool result, `Contents of <path>:` then the body with the frontmatter stripped, the whole body | **tested** 2.1.348 |
+| Once per rule per context: a second matching file, or the same file again, adds nothing | **tested** 2.1.348 |
+| Each subagent starts with the always-on rules and loads `paths` rules for itself, even ones the main session already has | **tested** 2.1.348 |
+| After a compaction, every `paths` rule loaded before is attached again, in full, after the summary | **tested** 2.1.348 |
+| Globs are relative to the project root and take `**`, `*` and braces (`**/*.{txt,ini}` expanded to two globs) | **tested** 2.1.348 |
+| `$CLAUDE_CONFIG_DIR/rules` loads as user rules. Managed: `/etc/claude-code/CLAUDE.md` and `/etc/claude-code/.claude/rules/` load, `/etc/claude-code/rules/` does not. The managed ones are machine-wide and need root | **tested** 2.1.348 |
 | A `paths: ["**/workflows/**/*.json", …]` rule (with a `description:` beside it) loaded nothing at launch or on reading a file it doesn't match, then its whole body arrived in a system reminder right after a Read of `flows/workflows/sample.json` | **tested** 2.1.348 (`-p`, haiku) |
 | Nothing is loaded from a folder laid out like a session scratchpad (`…/claude-<uid>/…/scratchpad/…`): CLAUDE.md, AGENTS.md and `.claude/rules` there are skipped, the debug log saying "[CLAUDE.md] not loading …: it, or what it links to, is in a session's scratchpad". Test rules from a plain temp folder | **tested** 2.1.348 |
 | User rules load before project rules; neither overrides the other | **docs** |
@@ -61,6 +69,12 @@ cc-plugin-sec-default (tier user)"). A skill's description reaches the model ins
 hook appended, `{ path, kind: 'project', content }`, reached the main session and every subagent,
 foreground and background. **tested** 2.1.348. When it is seated: [hooks.md](hooks.md). Mod basics
 (shipping, imports, `$` calls) are in [hooks.md](hooks.md).
+
+No mod API registers a `paths` rule for Claude Code to match itself: it reads them only from
+its rules folders on disk. `prompt.context`'s `instructionFiles` is the only instruction-file route,
+and it is skipped for a user plugin where sec-default is seated, so a mod that wants a `paths` rule
+matches the globs itself and puts the body in through a tool call's `context`
+([hooks.md](hooks.md)). **tested** 2.1.348
 
 ## What plugins ship anyway
 

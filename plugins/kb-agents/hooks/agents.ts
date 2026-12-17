@@ -37,6 +37,8 @@ export type Options = {
   agents: string[]
   // A Bash command may name an MCP resource by its URI where a file path goes.
   resourceUris: boolean
+  // The rules the servers serve (rule://) go in front of the model as Claude Code's own would.
+  rules: boolean
   timeoutMs: number
 }
 
@@ -69,6 +71,7 @@ export function readOptions(options: Readonly<Record<string, unknown>>): Options
     namespaces: many(options.namespaces),
     agents: many(options.agents),
     resourceUris: options.resource_uris !== false && options.resource_uris !== 'false',
+    rules: options.rules !== false && options.rules !== 'false',
     timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 5000,
   }
 }
@@ -91,17 +94,18 @@ export function listedUris(text: string): string[] {
   return rows.map((r: any) => r?.uri).filter((u: unknown): u is string => typeof u === 'string')
 }
 
-const ADDRESS = /^(?:([a-z][a-z0-9.-]*)\+)?(skill|agent):\/\/([^?#]+)$/
+const ADDRESS = /^(?:([a-z][a-z0-9.-]*)\+)?(skill|agent|rule):\/\/([^?#]+)$/
 
-// The namespace an agent index sits in: `kb+agent://drawio/_index.json` is in `drawio`.
+// The namespace an agent or rule index sits in: `kb+agent://drawio/_index.json` is in `drawio`.
 export function namespaceOf(index: string): string {
   return (ADDRESS.exec(index)?.[3] ?? '').split('/')[0] ?? ''
 }
 
-// Every agent index the listed URIs could point at. A skill or agent URI names its namespace
-// first; a gateway's skill URI names its target first and the namespace second, so a skill
-// four segments deep may be either, and both are tried. A miss costs one read.
-export function indexUris(uris: readonly string[]): string[] {
+// Every agent index (or rule index, for `kind` rule) the listed URIs could point at. A skill,
+// agent or rule URI names its namespace first; a gateway's skill URI names its target first and
+// the namespace second, so a skill four segments deep may be either, and both are tried. A miss
+// costs one read.
+export function indexUris(uris: readonly string[], kind: 'agent' | 'rule' = 'agent'): string[] {
   const out = new Set<string>()
   for (const uri of uris) {
     const m = ADDRESS.exec(uri)
@@ -109,8 +113,8 @@ export function indexUris(uris: readonly string[]): string[] {
     const [, target, scheme, path = ''] = m
     const parts = path.split('/')
     if (parts.length < 2 || parts.some(p => !p || p === '.' || p === '..')) continue
-    out.add(`${target ? `${target}+` : ''}agent://${parts[0]}/_index.json`)
-    if (!target && scheme === 'skill' && parts.length >= 4) out.add(`${parts[0]}+agent://${parts[1]}/_index.json`)
+    out.add(`${target ? `${target}+` : ''}${kind}://${parts[0]}/_index.json`)
+    if (!target && scheme === 'skill' && parts.length >= 4) out.add(`${parts[0]}+${kind}://${parts[1]}/_index.json`)
   }
   return [...out]
 }

@@ -195,3 +195,15 @@ test('a listed URI serves a namespace in its own spelling, direct or through a g
   expect(servesNamespace('skill://kb/drawio/drawio/SKILL.md', direct)).toBe(false)
   expect(servesNamespace('grafana+grafana://drawio/x', { namespace: 'drawio' })).toBe(false)
 })
+
+test('rule indexes come from the same listed skills as agent indexes', () => {
+  expect(indexUris(['skill://superpowers/brainstorming/SKILL.md'], 'rule')).toEqual(['rule://superpowers/_index.json'])
+  expect(indexUris(['skill://kb/grafana/grafana-house/SKILL.md'], 'rule'))
+    .toEqual(['rule://kb/_index.json', 'kb+rule://grafana/_index.json'])
+  expect(namespaceOf('kb+rule://grafana/_index.json')).toBe('grafana')
+})
+test('the rules option is on unless set off', () => {
+  expect(readOptions({}).rules).toBe(true)
+  expect(readOptions({ rules: false }).rules).toBe(false)
+  expect(readOptions({ rules: 'false' }).rules).toBe(false)
+})

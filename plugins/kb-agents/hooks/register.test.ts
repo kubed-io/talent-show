@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { fresh } from './register.ts'
 
 const OPTIONS = { options: { timeout_ms: 5000 } }
 
@@ -45,14 +46,26 @@ const SERVED: Record<string, Served> = {
   jina: { list: [], read: {} },
 }
 
+const FILE_TOOLS = ['Read', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit']
+
+// Row ids, unique across tests.
+let rowIds = 0
+
 const NONE = 'No resources found. MCP servers may still provide tools even if they have no resources.'
 
 // The engine beneath the plugin. `listsAt` holds a server's listing back until that time, as a
 // gateway's is for a moment after it connects. `toolsAt` holds back the resource tools
-// themselves, which arrive with the first server that serves resources.
+// themselves, which arrive with the first server that serves resources. `readsTake` holds back
+// a URI's read by that long.
 function engine(
   on: any,
-  { listsAt = {} as Record<string, number>, served = SERVED, registerAfter = 0, toolsAt = 0 } = {},
+  {
+    listsAt = {} as Record<string, number>,
+    served = SERVED,
+    registerAfter = 0,
+    toolsAt = 0,
+    readsTake = {} as Record<string, number>,
+  } = {},
 ) {
   const clock = mock.clock(on)
   const logs: string[] = []
@@ -68,6 +81,43 @@ function engine(
     return { value: undefined }
   })
   on('mcp.connect', (_: any, e: any) => ({ value: { isConnected: true, server: e.server } }))
+  // What the next request is built from, by context: the main session, or a subagent's id.
+  // `newest` is each context's newest row's uuid; `reads` counts whole reads, `marks` newest-row
+  // reads. `refuse` answers every read `{ deny }`; `throws` throws as the read is made.
+  const messages = {
+    byContext: new Map<string, unknown[]>(),
+    newest: new Map<string, string>(),
+    refuse: false,
+    throws: false,
+    reads: 0,
+    marks: 0,
+    roots: 0,
+  }
+  // A prompt that enters lands in the main messages with its context, as a new row.
+  on('prompt.submit', (_: any, e: any) => {
+    const text = [e.text, ...(e.context ?? [])].join('\n\n')
+    messages.byContext.set('main', [...(messages.byContext.get('main') ?? []), { role: 'user', content: [{ type: 'text', text }] }])
+    messages.newest.set('main', `row-${++rowIds}`)
+    return { text: e.text, context: e.context, origin: e.origin }
+  })
+  on('session.root', () => {
+    messages.roots++
+    return { value: '/w' }
+  })
+  on('session.cwd', () => ({ value: '/w' }))
+  on('session.messages', (_: any, e: any) => {
+    if (messages.throws) throw new Error('transcript unreadable')
+    const key = e.agentId ?? 'main'
+    if (e.last !== undefined) {
+      messages.marks++
+      if (messages.refuse) return { deny: 'no transcript' }
+      const uuid = messages.newest.get(key)
+      return { value: uuid ? [{ role: 'user', text: '', toolUses: [], uuid }] : [] }
+    }
+    messages.reads++
+    if (messages.refuse) return { deny: 'no transcript' }
+    return { value: messages.byContext.get(key) ?? [] }
+  })
   on('tool.call', async (_: any, e: any) => {
     const s = served[e.server]
     if (/McpResource/.test(e.tool) && clock.now() < toolsAt) {
@@ -80,6 +130,7 @@ function engine(
       return { result: rows.length ? rows : NONE }
     }
     if (e.tool === 'ReadMcpResourceTool') {
+      if (readsTake[e.uri]) await clock.sleep(readsTake[e.uri])
       reads.push(`${e.server} ${e.uri}`)
       const text = s?.read[e.uri]
       if (text === undefined) return { isError: true, result: undefined, text: `Resource not found: ${e.uri}` }
@@ -89,6 +140,13 @@ function engine(
       ran.push(e.command)
       return { result: 'ok' }
     }
+    if (FILE_TOOLS.includes(e.tool)) {
+      const path = e.file_path ?? e.notebook_path ?? ''
+      if (path.includes('denied')) return { deny: 'Permission to read denied' }
+      if (path.includes('missing')) return { isError: true, result: undefined, text: 'File does not exist.' }
+      return { result: 'ok' }
+    }
+    if (e.tool === 'Glob' || e.tool === 'Grep') return { result: 'No files found' }
     return { deny: `no ${e.tool} here` }
   })
   on('agent.register', async (_: any, e: any) => {
@@ -98,6 +156,9 @@ function engine(
     return { value: { agent: `kb-agents:${e.name}` } }
   })
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  // The kit has no core to bind another conversation: the swap is answered skipped, and the
+  // test sets the messages it would bring.
+  on('session.load', () => ({ skip: 'no core in the kit' }))
   on('agent.offer', () => ({ isOffered: true }))
   on('tool.offer', () => ({ isOffered: true }))
   on('tool.list', () => ({
@@ -107,7 +168,7 @@ function engine(
       ...(clock.now() >= toolsAt ? [{ name: 'ListMcpResourcesTool' }, { name: 'ReadMcpResourceTool' }] : []),
     ],
   }))
-  return { clock, logs, specs, reads, ran }
+  return { clock, logs, specs, reads, ran, messages }
 }
 
 test('the start loads every connected server through its resources, and no URL is involved', OPTIONS, async ($, on) => {
@@ -146,7 +207,7 @@ test("a server that hadn't listed at the start is found by /kb-agents", OPTIONS,
   const ran = $.command.run({ command: 'kb-agents', args: '' })
   await clock.advance(2_000)
   expect((await ran).text).toBe(
-    '2 agents: kb-agents:drawio_diagrammer (drawio), kb-agents:explorer (selenium-flow)',
+    '2 agents: kb-agents:drawio_diagrammer (drawio), kb-agents:explorer (selenium-flow)\n0 rules',
   )
 })
 
@@ -167,7 +228,7 @@ test('/kb-agents loads again and reports what it registered', { options: { serve
   await started
   const ran = $.command.run({ command: 'kb-agents', args: '' })
   await clock.advance(2_000)
-  expect((await ran).text).toBe('1 agents: kb-agents:explorer (selenium-flow)')
+  expect((await ran).text).toBe('1 agents: kb-agents:explorer (selenium-flow)\n0 rules')
 })
 
 test('an agent a server stops serving is withheld after a reload', OPTIONS, async ($, on) => {
@@ -375,6 +436,131 @@ const WITH_N8N: Record<string, Served> = {
   n8n: { list: ['n8n://instance/context'], read: { 'n8n://instance/context': '{"workflows":3}' } },
 }
 
+// kb serves superpowers' rules a folder down; grafana, a gateway, serves its own the same way.
+const ruleRow = (name: string, uri: string, trigger: string, globs: string[]) => ({
+  name,
+  uri,
+  description: `${name} rules.`,
+  mimeType: 'text/markdown',
+  _meta: { 'io.kubed/rule': { name, trigger, globs, description: `${name} rules.` } },
+})
+const folderRow = (name: string, uri: string) => ({ name, uri, description: `A folder of rules in ${name}`, mimeType: 'inode/directory' })
+const DASHBOARD_GLOBS = ['**/dashboards/**/*.json', '**/grafana/**/*.json', '**/dashboard*.json', '**/dashboard*.yaml']
+const KB: Served = {
+  list: ['skill://superpowers/brainstorming/SKILL.md'],
+  read: {
+    'rule://superpowers/_index.json': JSON.stringify([folderRow('superpowers/tidy', 'rule://superpowers/tidy')]),
+    'rule://superpowers/tidy/_index.json': JSON.stringify([
+      ruleRow('superpowers_house', 'rule://superpowers/tidy/house.md', 'always_on', []),
+      ruleRow('superpowers_kustomize-patches', 'rule://superpowers/tidy/kustomize-patches.md', 'glob', ['**/kustomization.yaml']),
+      ruleRow('superpowers_yaml-style', 'rule://superpowers/tidy/yaml-style.md', 'glob', ['**/*.yaml', '**/*.yml']),
+    ]),
+    'rule://superpowers/tidy/house.md': '---\ndescription: House rules.\n---\n# House rules',
+    'rule://superpowers/tidy/kustomize-patches.md': '---\npaths: ["**/kustomization.yaml"]\n---\n# JSON6902 only',
+    'rule://superpowers/tidy/yaml-style.md': '---\npaths: ["**/*.yaml", "**/*.yml"]\n---\n# YAML style',
+  },
+}
+const GRAFANA: Served = {
+  list: ['skill://kb/grafana/grafana-house/SKILL.md'],
+  read: {
+    'kb+rule://grafana/_index.json': JSON.stringify([folderRow('grafana/grafana-rules', 'kb+rule://grafana/grafana-rules')]),
+    'kb+rule://grafana/grafana-rules/_index.json': JSON.stringify([
+      ruleRow('grafana_dashboard-json', 'kb+rule://grafana/grafana-rules/dashboard-json.md', 'glob', DASHBOARD_GLOBS),
+    ]),
+    'kb+rule://grafana/grafana-rules/dashboard-json.md': '---\npaths: ["**/dashboards/**/*.json"]\n---\n# Grafana dashboard JSON',
+  },
+}
+const WITH_RULES: Record<string, Served> = { ...SERVED, kb: KB, grafana: GRAFANA }
+const copied = (served: Record<string, Served>) =>
+  Object.fromEntries(Object.entries(served).map(([n, s]) => [n, { list: [...s.list], read: { ...s.read } }]))
+
+// Starts the session, then reports through /kb-agents.
+async function rulesReported($: any, on: any, served: Record<string, Served>) {
+  const { clock, reads } = engine(on, { served })
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(4_000)
+  await started
+  await clock.settle()
+  const kbAgents = async () => {
+    const ran = $.command.run({ command: 'kb-agents', args: '' })
+    await clock.advance(4_000)
+    return (await ran).text as string
+  }
+  return { reads, kbAgents }
+}
+
+test('the start loads the rules every connected server serves, walking folders', OPTIONS, async ($, on) => {
+  const { reads, kbAgents } = await rulesReported($, on, WITH_RULES)
+  expect(reads).toContain('kb rule://superpowers/tidy/_index.json')
+  expect(reads).toContain('grafana kb+rule://grafana/grafana-rules/dashboard-json.md')
+  const text = await kbAgents()
+  expect(text).toContain('4 rules: 1 always on (superpowers_house), 3 by path')
+  expect(text).toContain(`grafana_dashboard-json [${DASHBOARD_GLOBS.join(', ')}]`)
+  // A namespace that serves no rules is a miss, not a problem.
+  expect(text).not.toContain('Resource not found')
+})
+
+test('the same rule from a second server is skipped: the first server wins', OPTIONS, async ($, on) => {
+  const second: Served = {
+    list: ['skill://kb/grafana/grafana-house/SKILL.md'],
+    read: {
+      ...GRAFANA.read,
+      'kb+rule://grafana/grafana-rules/_index.json': JSON.stringify([
+        ruleRow('grafana_dashboard-json', 'kb+rule://grafana/grafana-rules/dashboard-json.md', 'glob', ['**/other.json']),
+      ]),
+    },
+  }
+  const { reads, kbAgents } = await rulesReported($, on, { ...WITH_RULES, 'grafana-too': second })
+  expect(reads).toContain('grafana-too kb+rule://grafana/grafana-rules/dashboard-json.md')
+  const text = await kbAgents()
+  expect(text).toContain('4 rules:')
+  expect(text).toContain(`grafana_dashboard-json [${DASHBOARD_GLOBS.join(', ')}]`)
+  expect(text).not.toContain('**/other.json')
+})
+
+test("a reload whose rule index read fails keeps that server's rules", OPTIONS, async ($, on) => {
+  const served = copied(WITH_RULES)
+  const { kbAgents } = await rulesReported($, on, served)
+  delete served.kb.read['rule://superpowers/_index.json']
+  const text = await kbAgents()
+  expect(text).toContain('4 rules: 1 always on (superpowers_house), 3 by path')
+})
+
+// A folder an index listed must be there: its index failing is a read failure, not an empty folder.
+test("a reload whose folder index fails keeps that server's rules, and names the folder", OPTIONS, async ($, on) => {
+  const served = copied(WITH_RULES)
+  const { kbAgents } = await rulesReported($, on, served)
+  delete served.kb.read['rule://superpowers/tidy/_index.json']
+  const text = await kbAgents()
+  expect(text).toContain('4 rules: 1 always on (superpowers_house), 3 by path')
+  expect(text).toContain('rule://superpowers/tidy (kb): ')
+})
+
+test("a reload whose rule index answers something that isn't a list keeps that server's rules", OPTIONS, async ($, on) => {
+  const served = copied(WITH_RULES)
+  const { kbAgents } = await rulesReported($, on, served)
+  served.kb.read['rule://superpowers/_index.json'] = 'Internal Server Error'
+  const text = await kbAgents()
+  expect(text).toContain('4 rules: 1 always on (superpowers_house), 3 by path')
+})
+
+test('a rule file that fails to read is a problem, named by its rule', OPTIONS, async ($, on) => {
+  const served = copied(WITH_RULES)
+  delete served.kb.read['rule://superpowers/tidy/yaml-style.md']
+  const { kbAgents } = await rulesReported($, on, served)
+  const text = await kbAgents()
+  expect(text).toContain('3 rules:')
+  expect(text).toContain('superpowers_yaml-style (kb): ')
+})
+
+test('with rules off nothing rule:// is read and /kb-agents says rules are off', { options: { rules: false } }, async ($, on) => {
+  const { reads, kbAgents } = await rulesReported($, on, WITH_RULES)
+  const text = await kbAgents()
+  expect(reads.filter(r => r.includes('rule://'))).toEqual([])
+  expect(text).toContain('rules: off')
+  expect(text).toContain('agents:')
+})
+
 test('Bash runs on local copies of the resources it names, and leaves other schemes alone', OPTIONS, async ($, on) => {
   const { clock, reads, ran } = engine(on, { served: WITH_N8N })
   const files = new Map<string, string>()
@@ -424,4 +610,377 @@ test('with resource_uris off, Bash is neither rewritten nor described as taking 
   expect(ran).toEqual(['cat n8n://instance/context'])
   const d: any = await $.tool.describe({ tool: 'Bash', description: 'Bash.', provider: { plugin: 'engine' } } as any)
   expect(d.description).toBe('Bash.')
+})
+
+const KUSTOMIZE_BLOCK = 'Contents of rule://superpowers/tidy/kustomize-patches.md:\n\n# JSON6902 only'
+const YAML_BLOCK = 'Contents of rule://superpowers/tidy/yaml-style.md:\n\n# YAML style'
+
+// A session with kb's rules loaded, its root and cwd `/w`. `delivered` lands a result in the
+// messages of the context that made the call, as a new row, as the engine does once the batch
+// ends; `call` delivers at once. `compact` drops a context's messages for a summary row.
+async function withRules($: any, on: any, served: Record<string, Served> = WITH_RULES) {
+  const handles = engine(on, { served })
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await handles.clock.advance(4_000)
+  await started
+  await handles.clock.settle()
+  const { byContext, newest } = handles.messages
+  const delivered = (r: any, agentId?: string) => {
+    const key = agentId ?? 'main'
+    const text = ['tool.call hook additional context:', ...(r.context ?? [])].join('\n')
+    byContext.set(key, [...(byContext.get(key) ?? []), { role: 'user', content: [{ type: 'text', text }] }])
+    newest.set(key, `row-${++rowIds}`)
+    return r
+  }
+  const compact = (agentId?: string) => {
+    const key = agentId ?? 'main'
+    byContext.set(key, [{ role: 'user', content: 'Summary: we read some YAML.' }])
+    newest.set(key, `row-${++rowIds}`)
+  }
+  const call = async (input: Record<string, unknown>, agentId?: string) =>
+    delivered(await $.tool.call({ ...input, ...(agentId ? { agentId } : {}) } as any), agentId)
+  return { ...handles, call, delivered, compact }
+}
+
+test('a matching Read brings the rule once; a second matching file brings nothing', OPTIONS, async ($, on) => {
+  const { call, messages } = await withRules($, on)
+  const r1: any = await call({ tool: 'Read', file_path: '/w/apps/kustomization.yaml' })
+  expect(r1.context).toEqual([KUSTOMIZE_BLOCK, YAML_BLOCK])
+  // A context's first call reads its messages once, for the blocks it already holds.
+  expect(messages.reads).toBe(1)
+  const r2: any = await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  expect(r2.context ?? []).toEqual([])
+})
+
+test('a relative path is matched from the working folder', OPTIONS, async ($, on) => {
+  const { call } = await withRules($, on)
+  const r: any = await call({ tool: 'Edit', file_path: 'apps/kustomization.yaml' }, 'rel')
+  expect(r.context).toEqual([KUSTOMIZE_BLOCK, YAML_BLOCK])
+})
+
+// Calls in one assistant message run before any of their results is in the messages: the newest
+// row is still the one they came from.
+test('calls in one batch bring a rule once, before their results land', OPTIONS, async ($, on) => {
+  const { delivered, messages } = await withRules($, on)
+  // The assistant message the calls came in.
+  messages.newest.set('main', `row-${++rowIds}`)
+  const read = (file_path: string) => $.tool.call({ tool: 'Read', file_path } as any)
+  const both: any[] = await Promise.all([read('/w/b.yaml'), read('/w/c.yaml')])
+  expect(both.flatMap((r) => r.context ?? [])).toEqual([YAML_BLOCK])
+  const third: any = await read('/w/d.yaml')
+  expect(third.context ?? []).toEqual([])
+  for (const r of [...both, third]) delivered(r)
+  const after: any = await read('/w/e.yaml')
+  expect(after.context ?? []).toEqual([])
+})
+
+test('a rule its batch delivered comes back once after a compaction', OPTIONS, async ($, on) => {
+  const { call, compact } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  compact()
+  const again: any = await call({ tool: 'Read', file_path: '/w/c.yaml' })
+  expect(again.context).toEqual([YAML_BLOCK])
+  compact()
+  const read = (file_path: string) => $.tool.call({ tool: 'Read', file_path } as any)
+  const both: any[] = await Promise.all([read('/w/d.yaml'), read('/w/e.yaml')])
+  expect(both.flatMap((r) => r.context ?? [])).toEqual([YAML_BLOCK])
+})
+
+// A read that throws counts a rule sent before as there, and never holds back a new one.
+test('a messages read that throws still sends new rules, and repeats none', OPTIONS, async ($, on) => {
+  const { call, compact, messages } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  compact()
+  messages.throws = true
+  const r: any = await call({ tool: 'Read', file_path: '/w/apps/kustomization.yaml' })
+  expect(r.context).toEqual([KUSTOMIZE_BLOCK])
+})
+
+// The kit's `$` is frozen, so a read that throws as it is made, rather than rejecting, is played
+// on `fresh` itself.
+test('a messages read that throws as it is made still sends new blocks', async () => {
+  const throwing = {
+    session: {
+      messages: () => {
+        throw new Error('transcript unreadable')
+      },
+    },
+  }
+  expect(await fresh(throwing, ['A'], 'throws-at-once')).toEqual(['A'])
+  expect(await fresh(throwing, ['A', 'B'], 'throws-at-once')).toEqual(['B'])
+})
+
+test('after a compaction the next matching read brings the rule again', OPTIONS, async ($, on) => {
+  const { call, messages } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/apps/kustomization.yaml' })
+  messages.byContext.set('main', [])
+  const r: any = await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  expect(r.context).toEqual([YAML_BLOCK])
+})
+
+test('a subagent gets its own copy, once', OPTIONS, async ($, on) => {
+  const { call } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  const first: any = await call({ tool: 'Read', file_path: '/w/c.yaml' }, 'a1')
+  expect(first.context).toEqual([YAML_BLOCK])
+  const again: any = await call({ tool: 'Read', file_path: '/w/d.yaml' }, 'a1')
+  expect(again.context ?? []).toEqual([])
+  const other: any = await call({ tool: 'Read', file_path: '/w/d.yaml' }, 'a2')
+  expect(other.context).toEqual([YAML_BLOCK])
+  const main: any = await call({ tool: 'Read', file_path: '/w/e.yaml' })
+  expect(main.context ?? []).toEqual([])
+})
+
+test('Write and a Bash cat bring rules; Glob, Grep and misses do not', OPTIONS, async ($, on) => {
+  const { call } = await withRules($, on)
+  expect(((await call({ tool: 'Glob', pattern: '**/*.yaml' })) as any).context ?? []).toEqual([])
+  expect(((await call({ tool: 'Grep', pattern: 'kind', path: '/w/apps/kustomization.yaml' })) as any).context ?? []).toEqual([])
+  expect(((await call({ tool: 'Bash', command: 'ls /w/apps && echo done' })) as any).context ?? []).toEqual([])
+  expect(((await call({ tool: 'Read', file_path: '/w/README.md' })) as any).context ?? []).toEqual([])
+  expect(((await call({ tool: 'Write', file_path: '/w/b.yml', content: 'a: 1' })) as any).context).toEqual([YAML_BLOCK])
+  expect(((await call({ tool: 'Bash', command: 'cat apps/kustomization.yaml | head' })) as any).context).toEqual([KUSTOMIZE_BLOCK])
+  expect(((await call({ tool: 'NotebookEdit', notebook_path: '/w/dashboards/x/n.json' })) as any).context).toEqual([
+    'Contents of kb+rule://grafana/grafana-rules/dashboard-json.md:\n\n# Grafana dashboard JSON',
+  ])
+})
+
+test('a denied or failed call brings nothing, and the rule waits for one that works', OPTIONS, async ($, on) => {
+  const { call } = await withRules($, on)
+  const denied: any = await call({ tool: 'Read', file_path: '/w/denied.yaml' })
+  expect(denied.deny).toBeDefined()
+  expect(denied.context ?? []).toEqual([])
+  const failed: any = await call({ tool: 'Edit', file_path: '/w/missing.yaml' })
+  expect(failed.isError).toBe(true)
+  expect(failed.context ?? []).toEqual([])
+  const r: any = await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  expect(r.context).toEqual([YAML_BLOCK])
+})
+
+// Repeating a rule is worse than missing one compaction: a read that is refused counts as present.
+test('a refused messages read does not re-send a block already sent', OPTIONS, async ($, on) => {
+  const { call, messages } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  messages.byContext.set('main', [])
+  messages.refuse = true
+  const r: any = await call({ tool: 'Read', file_path: '/w/apps/kustomization.yaml' })
+  expect(r.context).toEqual([KUSTOMIZE_BLOCK])
+  expect(messages.reads).toBe(2)
+})
+
+test("a summary that quotes a rule's words is not the rule", OPTIONS, async ($, on) => {
+  const { call, messages } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  messages.byContext.set('main', [{ role: 'user', content: 'Summary: the YAML rule said\n\n# YAML style' }])
+  const r: any = await call({ tool: 'Read', file_path: '/w/c.yaml' })
+  expect(r.context).toEqual([YAML_BLOCK])
+})
+
+test('with rules off a matching call brings nothing', { options: { rules: false } }, async ($, on) => {
+  const { call, messages } = await withRules($, on)
+  const r: any = await call({ tool: 'Read', file_path: '/w/apps/kustomization.yaml' })
+  expect(r).toEqual({ result: 'ok' })
+  expect(messages.reads).toBe(0)
+})
+
+// The command is judged as the model wrote it: a resource's local copy is not a file it named.
+test('a Bash command that names a resource URI still runs on its copy, and brings rules', OPTIONS, async ($, on) => {
+  const drawio = { ...SERVED.drawio, read: { ...SERVED.drawio.read, 'skill://kb/drawio/drawio/assets/kustomization.yaml': 'a: 1' } }
+  on('fs.write', () => ({ value: undefined }))
+  on('fs.list', () => ({ value: [] }))
+  on('fs.stat', () => ({ value: undefined }))
+  const { call, ran } = await withRules($, on, { ...WITH_RULES, drawio })
+  const copy: any = await call({ tool: 'Bash', command: 'cat skill://kb/drawio/drawio/assets/kustomization.yaml' })
+  expect(ran.at(-1)).toEndWith('/skill/kb/drawio/drawio/assets/kustomization.yaml')
+  expect(copy.context ?? []).toEqual([])
+  const both: any = await call({ tool: 'Bash', command: 'diff skill://kb/drawio/drawio/assets/kustomization.yaml b.yaml' })
+  expect(ran.at(-1)).toEndWith(' b.yaml')
+  expect(both.context).toEqual([YAML_BLOCK])
+  const missing: any = await call({ tool: 'Bash', command: 'cat skill://kb/drawio/nope.yaml apps/kustomization.yaml' })
+  expect(missing.context[0]).toContain("kb-agents couldn't fetch skill://kb/drawio/nope.yaml")
+  expect(missing.context.slice(1)).toEqual([KUSTOMIZE_BLOCK])
+})
+
+const HOUSE_BLOCK = 'Contents of rule://superpowers/tidy/house.md:\n\n# House rules'
+const submit = ($: any, text: string, kind = 'sdk') => $.prompt.submit({ text, origin: { kind } } as any) as Promise<any>
+const spawnWith = ($: any, prompt: string, extra: Record<string, unknown> = {}) =>
+  $.agent.spawn({
+    tool_use_id: 't1',
+    prompt,
+    description: 'd',
+    subagentType: 'general-purpose',
+    provider: { plugin: 'engine' },
+    fork: false,
+    ...extra,
+  } as any) as Promise<any>
+// The prompts the engine started subagents with.
+function spawns(on: any): string[] {
+  const prompts: string[] = []
+  on('agent.spawn', (_: any, e: any) => {
+    prompts.push(e.prompt)
+    return { model: 'sonnet', agentId: `a${prompts.length}` }
+  })
+  return prompts
+}
+
+test('the first prompt carries the always-on rules, and later prompts do not', OPTIONS, async ($, on) => {
+  await withRules($, on)
+  const first = await submit($, 'hi')
+  expect(first.context).toEqual([HOUSE_BLOCK])
+  const second = await submit($, 'again', 'task-notification')
+  expect(second.context ?? []).toEqual([])
+})
+
+test('after a compaction the next prompt carries them again', OPTIONS, async ($, on) => {
+  const { compact } = await withRules($, on)
+  await submit($, 'hi')
+  compact()
+  expect((await submit($, 'go on')).context).toEqual([HOUSE_BLOCK])
+  expect((await submit($, 'and on')).context ?? []).toEqual([])
+})
+
+test("a subagent's prompt ends with the always-on rules; a fork's does not", OPTIONS, async ($, on) => {
+  const prompts = spawns(on)
+  await withRules($, on)
+  await spawnWith($, 'Do the task.')
+  await spawnWith($, 'Do another.')
+  await spawnWith($, 'Carry on.', { fork: true, subagentType: 'fork' })
+  await spawnWith($, 'prompt://selenium-flow/build_flow.md\nTask: x')
+  expect(prompts).toEqual([
+    `Do the task.\n\n${HOUSE_BLOCK}`,
+    `Do another.\n\n${HOUSE_BLOCK}`,
+    'Carry on.',
+    `kb-agents read this prompt from prompt://selenium-flow/build_flow.md:\n\nBuild a selenium-flow flow.\n\nTask: x\n\n${HOUSE_BLOCK}`,
+  ])
+  expect((await spawnWith($, 'prompt://selenium-flow/nope.md')).deny).toContain("kb-agents couldn't read")
+})
+
+test('with rules off, prompts and subagents are passed on as they came', { options: { rules: false } }, async ($, on) => {
+  const prompts = spawns(on)
+  await withRules($, on)
+  expect((await submit($, 'hi')).context).toBe(undefined)
+  await spawnWith($, 'Do the task.')
+  expect(prompts).toEqual(['Do the task.'])
+})
+
+// kb's rules arrive after the start, its always-on rule slow to read, through /kb-agents: the kit
+// has no `$.mcp`, and a server connecting mid-session goes through the same load. No jina, whose
+// empty listing would hold every load for QUIET_MS.
+async function lateRules($: any, on: any, houseTakes: number) {
+  const served = copied(WITH_RULES)
+  delete served.jina
+  const index = served.kb.read['rule://superpowers/_index.json']
+  delete served.kb.read['rule://superpowers/_index.json']
+  const handles = engine(on, { served, readsTake: { 'rule://superpowers/tidy/house.md': houseTakes } })
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await handles.clock.advance(4_000)
+  await started
+  await handles.clock.settle()
+  served.kb.read['rule://superpowers/_index.json'] = index
+  // Starts a load and lets it run as far as it goes without the clock moving.
+  const reload = async () => {
+    $.command.run({ command: 'kb-agents', args: '' })
+    await handles.clock.settle()
+  }
+  return { ...handles, served, reload }
+}
+
+// The earlier load is the slower and the only one that finds the rule: a wait on the latest load
+// alone would let the prompt through at once, bare.
+test('a prompt or a subagent while two loads overlap waits for both rule walks', OPTIONS, async ($, on) => {
+  const prompts = spawns(on)
+  const { clock, served, reload } = await lateRules($, on, 2_000)
+  await reload()
+  delete served.kb.read['rule://superpowers/_index.json']
+  await reload()
+  let done = false
+  const first = submit($, 'hi').then(r => ((done = true), r))
+  const spawned = spawnWith($, 'Do the task.')
+  await clock.advance(1_000)
+  expect(done).toBe(false)
+  expect(prompts).toEqual([])
+  await clock.advance(1_500)
+  expect(done).toBe(true)
+  expect((await first).context).toEqual([HOUSE_BLOCK])
+  await spawned
+  expect(prompts).toEqual([`Do the task.\n\n${HOUSE_BLOCK}`])
+})
+
+test('a prompt waits for rules no longer than the cap, and the next prompt brings them', OPTIONS, async ($, on) => {
+  const { clock, reload } = await lateRules($, on, 60_000)
+  await reload()
+  let done = false
+  const first = submit($, 'hi').then(r => ((done = true), r))
+  await clock.advance(3_000)
+  expect(done).toBe(true)
+  expect((await first).context ?? []).toEqual([])
+  await clock.advance(60_000)
+  expect((await submit($, 'again')).context).toEqual([HOUSE_BLOCK])
+})
+
+// A load that hangs (every MCP call timing out) is time-boxed from its own start, not from each
+// prompt's: the prompts after it don't each wait out the cap.
+test("a load whose rule walk never ends holds prompts no longer than the cap from that load's start", OPTIONS, async ($, on) => {
+  const { clock, reload } = await lateRules($, on, 1e9)
+  await reload()
+  await clock.advance(4_000)
+  let done = false
+  submit($, 'hi').then(() => (done = true))
+  await clock.settle()
+  expect(done).toBe(true)
+})
+
+// `claude --continue` starts a new process on a conversation that already holds the rules.
+test('a resumed session whose messages hold rules gets none of them again', OPTIONS, async ($, on) => {
+  const { call, compact, messages } = await withRules($, on)
+  const text = `hi\n\n${HOUSE_BLOCK}\n\ntool.call hook additional context:\n${YAML_BLOCK}`
+  messages.byContext.set('main', [{ role: 'user', content: [{ type: 'text', text }] }])
+  messages.newest.set('main', `row-${++rowIds}`)
+  expect((await submit($, 'go on')).context ?? []).toEqual([])
+  expect(((await call({ tool: 'Read', file_path: '/w/b.yaml' })) as any).context ?? []).toEqual([])
+  compact()
+  expect((await submit($, 'and on')).context).toEqual([HOUSE_BLOCK])
+})
+
+// A fork's messages start as a copy of its parent's.
+test("a fork whose messages hold its parent's rules gets only the ones it lacks", OPTIONS, async ($, on) => {
+  const { call, messages } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  messages.byContext.set('f1', [...(messages.byContext.get('main') ?? [])])
+  messages.newest.set('f1', `row-${++rowIds}`)
+  const both: any[] = await Promise.all(
+    ['/w/c.yaml', '/w/apps/kustomization.yaml'].map(file_path => $.tool.call({ tool: 'Read', file_path, agentId: 'f1' } as any)),
+  )
+  expect(both.flatMap(r => r.context ?? [])).toEqual([KUSTOMIZE_BLOCK])
+  const fresh: any = await call({ tool: 'Read', file_path: '/w/c.yaml' }, 'a9')
+  expect(fresh.context).toEqual([YAML_BLOCK])
+})
+
+// /clear, a rewind to the start, or a first slash command that writes no row: the context is
+// empty again, as it was when the first prompt's rules went out.
+test('a context emptied after the first prompt gets the always-on rules again', OPTIONS, async ($, on) => {
+  const { messages } = await withRules($, on)
+  expect((await submit($, 'hi')).context).toEqual([HOUSE_BLOCK])
+  messages.byContext.set('main', [])
+  messages.newest.delete('main')
+  expect((await submit($, 'hi again')).context).toEqual([HOUSE_BLOCK])
+})
+
+test('a conversation /resume swaps in is read before rules go to it', OPTIONS, async ($, on) => {
+  const { call, messages } = await withRules($, on)
+  await call({ tool: 'Read', file_path: '/w/b.yaml' })
+  await $.session.load({ id: 's2' })
+  const text = `tool.call hook additional context:\n${KUSTOMIZE_BLOCK}`
+  messages.byContext.set('main', [{ role: 'user', content: [{ type: 'text', text }] }])
+  messages.newest.set('main', `row-${++rowIds}`)
+  const r: any = await call({ tool: 'Read', file_path: '/w/apps/kustomization.yaml' })
+  expect(r.context).toEqual([YAML_BLOCK])
+})
+
+test('with no paths rules loaded, a file call asks nothing of the session', OPTIONS, async ($, on) => {
+  const { clock, messages } = engine(on)
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  await $.tool.call({ tool: 'Read', file_path: '/w/b.yaml' } as any)
+  expect(messages.roots).toBe(0)
 })

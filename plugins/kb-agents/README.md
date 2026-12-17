@@ -29,6 +29,12 @@ can be searched with `jq` or `grep` instead of read whole. `http(s)://`, `file:/
 server lists are left to the command. Text resources only. In auto mode the first such call comes
 back once with the rewritten command, which the model sends again.
 
+The mod also applies the rules the servers serve (`rule://`), as Claude Code does its own: always-on
+rules from the first prompt and in each subagent's start, and a `paths:` rule with the call that
+touches a matching file, once per context and again after a compaction. A subagent that compacts
+loses the always-on rules until its next start. `/kb-agents` lists them, and the `rules` option
+turns it off; changing it takes a restart.
+
 The `kb-agents:resource-uris` skill tells every agent about both, in its description and in full.
 Bash, Agent and SendMessage also carry a line in their descriptions where Claude Code lets a mod
 add one: under `-p`, and for deferred tools.
@@ -41,6 +47,7 @@ add one: under `-p`, and for deferred tools.
 | `namespaces` | Only these namespaces: kb's libraries, or a server's own name |
 | `agents` | Only these agents |
 | `resource_uris` | Let a Bash command name an MCP resource by its URI (default on) |
+| `rules` | Apply the rules the servers serve (default on) |
 | `timeout_ms` | How long the start waits for the servers to list their resources (default 5000) |
 
 Claude Code reads plugin options from user settings, `--settings` and managed settings only; a

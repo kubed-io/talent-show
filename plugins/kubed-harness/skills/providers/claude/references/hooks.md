@@ -279,6 +279,17 @@ lists the events it hooks and every `$` call it makes; read that first.
   routes as a foreground one. `prompt.context` fired once at startup with `instructionFiles: []`
   under `-p`. `prompt.submit` fired again for a background subagent's finish (origin
   `task-notification`), so context added there needs a guard to go in once. **tested** 2.1.348
+- **More routes, seated or not** (debug log, **tested** 2.1.348). `$.session.messages({ as: "api",
+  agentId })` works either way, `prompt.attachment` (see or rewrite Claude Code's own reminders),
+  `session.compact` and `classic.*` work where it isn't seated. Seated, a user-tier mod's
+  `prompt.attachment` and `session.compact` hooks are bypassed too ("bypassed by
+  cc-plugin-sec-default (tier user)"); `$.session.messages` still works.
+- **Several tool calls in one model message** stream as separate `tool_use` rows. Each call's
+  `tool_result`, and the `context` a mod's `tool.call` hook returned for it (stored as a
+  `hook_additional_context` attachment row), are appended before the next call of the batch runs. So
+  the next call's `$.session.messages({ as: "api" })` already holds the earlier call's context, and
+  `$.session.messages({ last: 1 })`'s `uuid` moves with each call. Claude Code's own `paths` rule
+  reminders (`nested_memory`) are appended only after the whole batch. **tested** 2.1.348
 - **Testing as another account, without touching the session's own config:** `env -i PATH="$PATH"
   HOME=<tmp> CLAUDE_CONFIG_DIR=<tmp> ANTHROPIC_API_KEY=… claude -p …` starts clean (none of the
   parent session's `CLAUDE_CODE_*` variables, which tie a child run to it), and `--debug-file` says
