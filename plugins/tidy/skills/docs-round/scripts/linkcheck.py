@@ -48,14 +48,16 @@ HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 
 
 def strip_code(text: str) -> list[str]:
-    """The file's lines with fenced blocks blanked and inline code removed."""
+    """The file's lines with fenced blocks blanked and each inline code span reduced to a word.
+
+    A word, so a link whose text is code (``[`run`][ref]``) is still a link."""
     out, fenced = [], False
     for line in text.splitlines():
         if FENCE.match(line.strip()):
             fenced = not fenced
             out.append("")
             continue
-        out.append("" if fenced else INLINE_CODE.sub("", line))
+        out.append("" if fenced else INLINE_CODE.sub("code", line))
     return out
 
 
@@ -118,6 +120,7 @@ class Checker:
         self.pages = wiki_pages(self.wiki)
         self.sibling_pages: dict[str, dict[str, Path]] = {}
         self.problems: list[str] = []
+        self.ignore: list[str] = []
         self.urls: dict[str, list[str]] = {}
         self.graph: dict[str, set[str]] = {}
 
@@ -308,6 +311,7 @@ class Checker:
         self.check_oneliners()
         if self.http:
             self.check_http()
+        self.problems = [p for p in self.problems if not any(re.search(i, p) for i in self.ignore)]
         for line in self.problems:
             print(line)
         print(f"-- {self.name}: {len(self.problems)} problem(s), {len(self.pages)} wiki pages, {len(self.urls)} external URLs")
@@ -330,6 +334,8 @@ def main() -> int:
     ap.add_argument("--siblings", type=Path, help="where the sibling repos are checked out")
     ap.add_argument("--no-http", action="store_true")
     ap.add_argument("--keywords", type=Path)
+    ap.add_argument("--ignore", action="append", default=[], metavar="REGEX",
+                    help="drop problems that match, for a fault you cannot fix (repeatable)")
     args = ap.parse_args()
     repo = args.repo.resolve()
     wiki = args.wiki or wiki_dir_of(repo) or "wiki"
@@ -340,7 +346,9 @@ def main() -> int:
                 word, _, url = line.partition("\t")
                 keywords[word.strip()] = url.strip()
     siblings = (args.siblings or repo.parent).resolve()
-    return Checker(repo, wiki, siblings, not args.no_http, keywords).run()
+    checker = Checker(repo, wiki, siblings, not args.no_http, keywords)
+    checker.ignore = args.ignore
+    return checker.run()
 
 
 if __name__ == "__main__":
