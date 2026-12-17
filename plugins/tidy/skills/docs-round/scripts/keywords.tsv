@@ -1,0 +1,33 @@
+# word<TAB>url. A page that names the word in prose must link it. Lines starting with # are skipped.
+MCP	https://modelcontextprotocol.io/
+FastMCP	https://gofastmcp.com/
+A2A	https://a2a-protocol.org/
+n8n	https://n8n.io/
+Selenium Grid	https://www.selenium.dev/documentation/grid/
+Redis	https://redis.io/
+Docker Hub	https://hub.docker.com/
+PyPI	https://pypi.org/
+uvx	https://docs.astral.sh/uv/guides/tools/
+Kubernetes	https://kubernetes.io/
+Agent Skills	https://agentskills.io/
+OIDC	https://openid.net/developers/how-connect-works/
+OpenAPI	https://www.openapis.org/
+OpenTelemetry	https://opentelemetry.io/
+Pyroscope	https://grafana.com/oss/pyroscope/
+Nextcloud	https://nextcloud.com/
+WebDAV	https://datatracker.ietf.org/doc/html/rfc4918
+Claude Code	https://code.claude.com/docs/en/overview
+Codex	https://openai.com/codex/
+Antigravity	https://antigravity.google/
+Cursor	https://cursor.com/
+VS Code	https://code.visualstudio.com/
+Copilot	https://github.com/features/copilot
+MCP Registry	https://registry.modelcontextprotocol.io/
+MCP Apps	https://modelcontextprotocol.io/extensions/apps/overview
+Kustomize	https://kustomize.io/
+agentgateway	https://agentgateway.dev/
+Prometheus	https://prometheus.io/
+Grafana	https://grafana.com/
+JSON-RPC	https://www.jsonrpc.org/
+Pydantic	https://docs.pydantic.dev/
+Responses API	https://platform.openai.com/docs/api-reference/responses
