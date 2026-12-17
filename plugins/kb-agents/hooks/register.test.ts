@@ -465,6 +465,24 @@ test("a reload whose rule index read fails keeps that server's rules", OPTIONS, 
   expect(text).toContain('4 rules: 1 always on (superpowers_house), 3 by path')
 })
 
+// A folder an index listed must be there: its index failing is a read failure, not an empty folder.
+test("a reload whose folder index fails keeps that server's rules, and names the folder", OPTIONS, async ($, on) => {
+  const served = copied(WITH_RULES)
+  const { kbAgents } = await rulesReported($, on, served)
+  delete served.kb.read['rule://superpowers/tidy/_index.json']
+  const text = await kbAgents()
+  expect(text).toContain('4 rules: 1 always on (superpowers_house), 3 by path')
+  expect(text).toContain('rule://superpowers/tidy (kb): ')
+})
+
+test("a reload whose rule index answers something that isn't a list keeps that server's rules", OPTIONS, async ($, on) => {
+  const served = copied(WITH_RULES)
+  const { kbAgents } = await rulesReported($, on, served)
+  served.kb.read['rule://superpowers/_index.json'] = 'Internal Server Error'
+  const text = await kbAgents()
+  expect(text).toContain('4 rules: 1 always on (superpowers_house), 3 by path')
+})
+
 test('a rule file that fails to read is a problem, named by its rule', OPTIONS, async ($, on) => {
   const served = copied(WITH_RULES)
   delete served.kb.read['rule://superpowers/tidy/yaml-style.md']

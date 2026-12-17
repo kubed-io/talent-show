@@ -32,7 +32,7 @@ import {
   topKey,
   under,
 } from './resourcefiles.ts'
-import { folderUris, type Rule, ruleKey, ruleOf, ruleRows, rulesReport } from './rules.ts'
+import { folderUris, type Rule, ruleKey, ruleOf, ruleRows, rulesReport, settledAfter } from './rules.ts'
 
 // Agents come only through the session's own MCP connections, with the resource built-ins: each
 // server's sign-in is Claude Code's, and no URL is ever configured here.
@@ -61,7 +61,7 @@ let registering: Promise<unknown> = Promise.resolve()
 // rules it skipped then.
 const rulesByServer = new Map<string, Rule[]>()
 const skippedRules = new Map<string, string[]>()
-// Settles, never failing, when the latest load's rule walk has ended.
+// Settles, never failing, when every load's rule walk begun so far has ended.
 let rulesLoaded: Promise<void> = Promise.resolve()
 // Which connected server answered for a resource's folder, top folder or scheme, learned from the
 // model's reads and the mod's own. Kept for the session only: server names are this session's config.
@@ -160,15 +160,23 @@ async function readSkills($: any, server: string, row: Row): Promise<Record<stri
 }
 
 // One server's rules: each rule index its listing points at, down its folders, then each rule
-// file. Undefined when no rule index read, so a server reconnecting keeps the rules it had.
+// file. Undefined when no rule index read, or a folder below one didn't, so a server
+// reconnecting keeps the rules it had.
 async function loadRules($: any, o: Options, server: string, uris: string[], problems: string[]) {
   let read = false
+  let complete = true
   const walk = async (index: string, depth: number): Promise<(Rule | { skipped: string })[]> => {
     let text: string
     try {
       text = await readResource($, server, index)
-    } catch {
-      return [] // a namespace that serves no rules has no rule index
+      indexRows(text) // an error body read as text is no index
+    } catch (err) {
+      // Only a namespace's top index may be missing: a folder an index listed must be there.
+      if (depth > 0) {
+        complete = false
+        problems.push(`${index.replace(/\/_index\.json$/, '')} (${server}): ${(err as Error).message}`)
+      }
+      return []
     }
     if (depth === 0) read = true
     const [here, below] = await Promise.all([
@@ -187,7 +195,7 @@ async function loadRules($: any, o: Options, server: string, uris: string[], pro
     return [...here.flat(), ...below.flat()]
   }
   const walked = await Promise.all(indexUris(uris, 'rule').filter(i => inScope(o, i)).map(i => walk(i, 0)))
-  if (!read) return undefined
+  if (!read || !complete) return undefined
   const out: ServerRules = { rules: [], skipped: [] }
   const seen = new Set<string>()
   for (const r of walked.flat()) {
@@ -344,7 +352,7 @@ async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> 
 // Claude Code's own binding. (Wrapped: an async function returning a promise would wait on it.)
 async function load($: any, o: Options, servers: string[], waitMs: number) {
   const walking = loadServers($, o, servers, waitMs)
-  rulesLoaded = walking.then(() => {}, () => {})
+  rulesLoaded = settledAfter(rulesLoaded, walking)
   const loaded = await walking
   const registered = registering.then(() => registerAll($, o, loaded))
   registering = registered.catch(() => {})

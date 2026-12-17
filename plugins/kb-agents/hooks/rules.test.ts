@@ -9,6 +9,7 @@ import {
   ruleOf,
   ruleRows,
   rulesReport,
+  settledAfter,
   touchedPaths,
   type Rule,
 } from './rules.ts'
@@ -273,4 +274,23 @@ test('inside the root a path matches relative; outside, absolute', () => {
   expect(
     matching([YAML_RULE, KUSTOMIZE_RULE, HOUSE_RULE], '/w', ['/w/apps/kustomization.yaml', '/w/b.yaml']).map((r) => r.key),
   ).toEqual(['superpowers_kustomize-patches', 'superpowers_yaml-style'])
+})
+
+// Loads overlap (a server connecting while the start's load runs): rules are loaded only once
+// every walk begun so far has ended, the earlier slower one included, a failed one too.
+test('settledAfter settles once both walks have ended, and never fails', async () => {
+  let endEarlier!: () => void
+  let failLater!: (err: Error) => void
+  const earlier = new Promise<void>((resolve) => (endEarlier = resolve))
+  const later = new Promise<void>((_, reject) => (failLater = reject))
+  let settled = false
+  const both = settledAfter(earlier, later).then(() => {
+    settled = true
+  })
+  failLater(new Error('reconnecting'))
+  for (let i = 0; i < 10; i++) await Promise.resolve()
+  expect(settled).toBe(false)
+  endEarlier()
+  await both
+  expect(settled).toBe(true)
 })

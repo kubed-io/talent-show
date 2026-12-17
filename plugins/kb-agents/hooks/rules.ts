@@ -44,6 +44,12 @@ export function ruleRows(text: string): Row[] {
   )
 }
 
+// Settles, never failing, once both have: an earlier load's walk may end after a later one's.
+export function settledAfter(earlier: Promise<unknown>, later: Promise<unknown>): Promise<void> {
+  const settled = (p: Promise<unknown>) => p.then(() => {}, () => {})
+  return Promise.all([settled(earlier), settled(later)]).then(() => {})
+}
+
 // A rule is known by its io.kubed/rule name, else its row's, whichever server serves it.
 export function ruleKey(row: Row): string {
   return row._meta?.[RULE_META]?.name ?? row.name
