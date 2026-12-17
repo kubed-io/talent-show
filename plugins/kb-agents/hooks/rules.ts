@@ -44,11 +44,16 @@ export function ruleRows(text: string): Row[] {
   )
 }
 
+// A rule is known by its io.kubed/rule name, else its row's, whichever server serves it.
+export function ruleKey(row: Row): string {
+  return row._meta?.[RULE_META]?.name ?? row.name
+}
+
 // A rule that applies everywhere (`always_on`) or to paths (`glob`). Any other trigger is a
 // rule Claude Code would not load by itself, so it is reported, not applied.
 export function ruleOf(row: Row, server: string, markdown: string): Rule | { skipped: string } {
   const meta = row._meta?.[RULE_META] ?? {}
-  const key: string = meta.name ?? row.name
+  const key = ruleKey(row)
   const globs: string[] = Array.isArray(meta.globs)
     ? meta.globs.filter((g: unknown): g is string => typeof g === 'string')
     : typeof meta.globs === 'string'

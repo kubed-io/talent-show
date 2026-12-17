@@ -146,7 +146,7 @@ test("a server that hadn't listed at the start is found by /kb-agents", OPTIONS,
   const ran = $.command.run({ command: 'kb-agents', args: '' })
   await clock.advance(2_000)
   expect((await ran).text).toBe(
-    '2 agents: kb-agents:drawio_diagrammer (drawio), kb-agents:explorer (selenium-flow)',
+    '2 agents: kb-agents:drawio_diagrammer (drawio), kb-agents:explorer (selenium-flow)\n0 rules',
   )
 })
 
@@ -167,7 +167,7 @@ test('/kb-agents loads again and reports what it registered', { options: { serve
   await started
   const ran = $.command.run({ command: 'kb-agents', args: '' })
   await clock.advance(2_000)
-  expect((await ran).text).toBe('1 agents: kb-agents:explorer (selenium-flow)')
+  expect((await ran).text).toBe('1 agents: kb-agents:explorer (selenium-flow)\n0 rules')
 })
 
 test('an agent a server stops serving is withheld after a reload', OPTIONS, async ($, on) => {
@@ -374,6 +374,113 @@ const WITH_N8N: Record<string, Served> = {
   ...SERVED,
   n8n: { list: ['n8n://instance/context'], read: { 'n8n://instance/context': '{"workflows":3}' } },
 }
+
+// kb serves superpowers' rules a folder down; grafana, a gateway, serves its own the same way.
+const ruleRow = (name: string, uri: string, trigger: string, globs: string[]) => ({
+  name,
+  uri,
+  description: `${name} rules.`,
+  mimeType: 'text/markdown',
+  _meta: { 'io.kubed/rule': { name, trigger, globs, description: `${name} rules.` } },
+})
+const folderRow = (name: string, uri: string) => ({ name, uri, description: `A folder of rules in ${name}`, mimeType: 'inode/directory' })
+const DASHBOARD_GLOBS = ['**/dashboards/**/*.json', '**/grafana/**/*.json', '**/dashboard*.json', '**/dashboard*.yaml']
+const KB: Served = {
+  list: ['skill://superpowers/brainstorming/SKILL.md'],
+  read: {
+    'rule://superpowers/_index.json': JSON.stringify([folderRow('superpowers/tidy', 'rule://superpowers/tidy')]),
+    'rule://superpowers/tidy/_index.json': JSON.stringify([
+      ruleRow('superpowers_house', 'rule://superpowers/tidy/house.md', 'always_on', []),
+      ruleRow('superpowers_kustomize-patches', 'rule://superpowers/tidy/kustomize-patches.md', 'glob', ['**/kustomization.yaml']),
+      ruleRow('superpowers_yaml-style', 'rule://superpowers/tidy/yaml-style.md', 'glob', ['**/*.yaml', '**/*.yml']),
+    ]),
+    'rule://superpowers/tidy/house.md': '---\ndescription: House rules.\n---\n# House rules',
+    'rule://superpowers/tidy/kustomize-patches.md': '---\npaths: ["**/kustomization.yaml"]\n---\n# JSON6902 only',
+    'rule://superpowers/tidy/yaml-style.md': '---\npaths: ["**/*.yaml", "**/*.yml"]\n---\n# YAML style',
+  },
+}
+const GRAFANA: Served = {
+  list: ['skill://kb/grafana/grafana-house/SKILL.md'],
+  read: {
+    'kb+rule://grafana/_index.json': JSON.stringify([folderRow('grafana/grafana-rules', 'kb+rule://grafana/grafana-rules')]),
+    'kb+rule://grafana/grafana-rules/_index.json': JSON.stringify([
+      ruleRow('grafana_dashboard-json', 'kb+rule://grafana/grafana-rules/dashboard-json.md', 'glob', DASHBOARD_GLOBS),
+    ]),
+    'kb+rule://grafana/grafana-rules/dashboard-json.md': '---\npaths: ["**/dashboards/**/*.json"]\n---\n# Grafana dashboard JSON',
+  },
+}
+const WITH_RULES: Record<string, Served> = { ...SERVED, kb: KB, grafana: GRAFANA }
+const copied = (served: Record<string, Served>) =>
+  Object.fromEntries(Object.entries(served).map(([n, s]) => [n, { list: [...s.list], read: { ...s.read } }]))
+
+// Starts the session, then reports through /kb-agents.
+async function rulesReported($: any, on: any, served: Record<string, Served>) {
+  const { clock, reads } = engine(on, { served })
+  const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(4_000)
+  await started
+  await clock.settle()
+  const kbAgents = async () => {
+    const ran = $.command.run({ command: 'kb-agents', args: '' })
+    await clock.advance(4_000)
+    return (await ran).text as string
+  }
+  return { reads, kbAgents }
+}
+
+test('the start loads the rules every connected server serves, walking folders', OPTIONS, async ($, on) => {
+  const { reads, kbAgents } = await rulesReported($, on, WITH_RULES)
+  expect(reads).toContain('kb rule://superpowers/tidy/_index.json')
+  expect(reads).toContain('grafana kb+rule://grafana/grafana-rules/dashboard-json.md')
+  const text = await kbAgents()
+  expect(text).toContain('4 rules: 1 always on (superpowers_house), 3 by path')
+  expect(text).toContain(`grafana_dashboard-json [${DASHBOARD_GLOBS.join(', ')}]`)
+  // A namespace that serves no rules is a miss, not a problem.
+  expect(text).not.toContain('Resource not found')
+})
+
+test('the same rule from a second server is skipped: the first server wins', OPTIONS, async ($, on) => {
+  const second: Served = {
+    list: ['skill://kb/grafana/grafana-house/SKILL.md'],
+    read: {
+      ...GRAFANA.read,
+      'kb+rule://grafana/grafana-rules/_index.json': JSON.stringify([
+        ruleRow('grafana_dashboard-json', 'kb+rule://grafana/grafana-rules/dashboard-json.md', 'glob', ['**/other.json']),
+      ]),
+    },
+  }
+  const { reads, kbAgents } = await rulesReported($, on, { ...WITH_RULES, 'grafana-too': second })
+  expect(reads).toContain('grafana-too kb+rule://grafana/grafana-rules/dashboard-json.md')
+  const text = await kbAgents()
+  expect(text).toContain('4 rules:')
+  expect(text).toContain(`grafana_dashboard-json [${DASHBOARD_GLOBS.join(', ')}]`)
+  expect(text).not.toContain('**/other.json')
+})
+
+test("a reload whose rule index read fails keeps that server's rules", OPTIONS, async ($, on) => {
+  const served = copied(WITH_RULES)
+  const { kbAgents } = await rulesReported($, on, served)
+  delete served.kb.read['rule://superpowers/_index.json']
+  const text = await kbAgents()
+  expect(text).toContain('4 rules: 1 always on (superpowers_house), 3 by path')
+})
+
+test('a rule file that fails to read is a problem, named by its rule', OPTIONS, async ($, on) => {
+  const served = copied(WITH_RULES)
+  delete served.kb.read['rule://superpowers/tidy/yaml-style.md']
+  const { kbAgents } = await rulesReported($, on, served)
+  const text = await kbAgents()
+  expect(text).toContain('3 rules:')
+  expect(text).toContain('superpowers_yaml-style (kb): ')
+})
+
+test('with rules off nothing rule:// is read and /kb-agents says rules are off', { options: { rules: false } }, async ($, on) => {
+  const { reads, kbAgents } = await rulesReported($, on, WITH_RULES)
+  const text = await kbAgents()
+  expect(reads.filter(r => r.includes('rule://'))).toEqual([])
+  expect(text).toContain('rules: off')
+  expect(text).toContain('agents:')
+})
 
 test('Bash runs on local copies of the resources it names, and leaves other schemes alone', OPTIONS, async ($, on) => {
   const { clock, reads, ran } = engine(on, { served: WITH_N8N })

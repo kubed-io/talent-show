@@ -32,6 +32,7 @@ import {
   topKey,
   under,
 } from './resourcefiles.ts'
+import { folderUris, type Rule, ruleKey, ruleOf, ruleRows, rulesReport } from './rules.ts'
 
 // Agents come only through the session's own MCP connections, with the resource built-ins: each
 // server's sign-in is Claude Code's, and no URL is ever configured here.
@@ -56,6 +57,12 @@ let started = false
 let retried = false
 // The registrations under way, one load's after the last's.
 let registering: Promise<unknown> = Promise.resolve()
+// Each server's rules, as its last load that read one of its rule indexes found them, and the
+// rules it skipped then.
+const rulesByServer = new Map<string, Rule[]>()
+const skippedRules = new Map<string, string[]>()
+// Settles, never failing, when the latest load's rule walk has ended.
+let rulesLoaded: Promise<void> = Promise.resolve()
 // Which connected server answered for a resource's folder, top folder or scheme, learned from the
 // model's reads and the mod's own. Kept for the session only: server names are this session's config.
 const learned = new Map<string, string>()
@@ -69,6 +76,8 @@ const POLL_MS = 250
 const QUIET_MS = 2000
 // How long the start waits on Claude Code's answers to its registers.
 const REGISTER_WAIT_MS = 3000
+// How many folders down from a namespace's rule index the walk goes.
+const RULE_DEPTH = 4
 
 // A tool's answer as text, read from its file when it was too long to come back whole. Core
 // sets `text`; a hook that answers gives only its `result`.
@@ -136,7 +145,8 @@ async function passOn($: any, r: any) {
 
 type Found = { row: Row; markdown: string; server: string; index: string; skills: Record<string, string | undefined> }
 // `indexed`: the indexes read this time, as `<server> <index URI>`. Only these can say an agent is gone.
-type Loaded = { found: Found[]; problems: string[]; listed: string[]; indexed: string[] }
+type Loaded = { found: Found[]; problems: string[]; listed: string[]; indexed: string[]; rules: Map<string, ServerRules> }
+type ServerRules = { rules: Rule[]; skipped: string[] }
 
 // The served skills an agent preloads, each read from the server that serves the agent.
 async function readSkills($: any, server: string, row: Row): Promise<Record<string, string | undefined>> {
@@ -149,12 +159,54 @@ async function readSkills($: any, server: string, row: Row): Promise<Record<stri
   return out
 }
 
-// One listed server's agents: each index its listing points at, then each agent file.
+// One server's rules: each rule index its listing points at, down its folders, then each rule
+// file. Undefined when no rule index read, so a server reconnecting keeps the rules it had.
+async function loadRules($: any, o: Options, server: string, uris: string[], problems: string[]) {
+  let read = false
+  const walk = async (index: string, depth: number): Promise<(Rule | { skipped: string })[]> => {
+    let text: string
+    try {
+      text = await readResource($, server, index)
+    } catch {
+      return [] // a namespace that serves no rules has no rule index
+    }
+    if (depth === 0) read = true
+    const [here, below] = await Promise.all([
+      Promise.all(
+        ruleRows(text).map(async row => {
+          try {
+            return [ruleOf(row, server, await readResource($, server, row.uri))]
+          } catch (err) {
+            problems.push(`${ruleKey(row)} (${server}): ${(err as Error).message}`)
+            return []
+          }
+        }),
+      ),
+      depth < RULE_DEPTH ? Promise.all(folderUris(text).map(f => walk(f, depth + 1))) : [],
+    ])
+    return [...here.flat(), ...below.flat()]
+  }
+  const walked = await Promise.all(indexUris(uris, 'rule').filter(i => inScope(o, i)).map(i => walk(i, 0)))
+  if (!read) return undefined
+  const out: ServerRules = { rules: [], skipped: [] }
+  const seen = new Set<string>()
+  for (const r of walked.flat()) {
+    if ('skipped' in r) out.skipped.push(r.skipped)
+    else if (!seen.has(r.key)) {
+      seen.add(r.key)
+      out.rules.push(r)
+    }
+  }
+  return out
+}
+
+// One listed server's agents and rules: each index its listing points at, then each file.
 async function loadServer($: any, o: Options, server: string, uris: string[]) {
   const found: Found[] = []
   const problems: string[] = []
   const indexed: string[] = []
   const indexes = indexUris(uris).filter(i => inScope(o, i))
+  const rules = o.rules ? loadRules($, o, server, uris, problems) : undefined
   await Promise.all(
     indexes.map(async index => {
       let rows: Row[]
@@ -175,7 +227,7 @@ async function loadServer($: any, o: Options, server: string, uris: string[]) {
       }
     }),
   )
-  return { found, problems, indexed }
+  return { found, problems, indexed, rules: await rules }
 }
 
 // Lists each server until it answers with resources, then loads it; each server on its own, so
@@ -185,12 +237,28 @@ async function loadServer($: any, o: Options, server: string, uris: string[]) {
 // has come in for QUIET_MS. Returns what it found and the servers still unlisted.
 async function loadServers($: any, o: Options, servers: string[], waitMs: number) {
   const wanted = [...new Set(servers)].filter(s => !o.servers.length || o.servers.includes(s))
-  const loaded: Loaded = { found: [], problems: [], listed: [], indexed: [] }
+  const loaded: Loaded = { found: [], problems: [], listed: [], indexed: [], rules: new Map() }
   const left: string[] = []
   const begun = await $.clock.now()
   const clock = { deadline: begun + waitMs, lastNew: begun }
   await Promise.all(wanted.map(server => pollServer($, o, server, clock, loaded, left)))
+  // In the order the servers were asked for, not the order they answered: the first one wins a key.
+  for (const server of wanted) {
+    const r = loaded.rules.get(server)
+    if (!r) continue
+    rulesByServer.set(server, r.rules)
+    skippedRules.set(server, r.skipped)
+  }
   return { ...loaded, unlisted: left }
+}
+
+// Every server's rules by key, a key going to the server that connected first.
+function currentRules(): Rule[] {
+  const byKey = new Map<string, Rule>()
+  for (const server of new Set([...connected, ...rulesByServer.keys()])) {
+    for (const rule of rulesByServer.get(server) ?? []) if (!byKey.has(rule.key)) byKey.set(rule.key, rule)
+  }
+  return [...byKey.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
 }
 
 async function pollServer(
@@ -216,10 +284,11 @@ async function pollServer(
       listings.set(server, uris)
       loaded.listed.push(server)
       if (indexUris(uris).length) clock.lastNew = await $.clock.now()
-      const { found, problems, indexed } = await loadServer($, o, server, uris)
+      const { found, problems, indexed, rules } = await loadServer($, o, server, uris)
       loaded.found.push(...found)
       loaded.problems.push(...problems)
       loaded.indexed.push(...indexed)
+      if (rules) loaded.rules.set(server, rules)
       return
     }
     const now = await $.clock.now()
@@ -266,14 +335,17 @@ async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> 
       problems.push(`${row.name} (${server}): ${(err as Error).message}`)
     }
   }
-  return [`${now.length} agents: ${now.join(', ') || 'none'}`, ...problems].join('\n')
+  const rules = o.rules ? rulesReport(currentRules(), [...skippedRules.values()].flat()) : 'rules: off'
+  return [`${now.length} agents: ${now.join(', ') || 'none'}`, rules, ...problems].join('\n')
 }
 
 // Loads these servers, then queues their registering behind any under way. Resolves once the
 // loading is done, with `registered`, what the registering comes to: the start never waits on
 // Claude Code's own binding. (Wrapped: an async function returning a promise would wait on it.)
 async function load($: any, o: Options, servers: string[], waitMs: number) {
-  const loaded = await loadServers($, o, servers, waitMs)
+  const walking = loadServers($, o, servers, waitMs)
+  rulesLoaded = walking.then(() => {}, () => {})
+  const loaded = await walking
   const registered = registering.then(() => registerAll($, o, loaded))
   registering = registered.catch(() => {})
   return { unlisted: loaded.unlisted, registered }
