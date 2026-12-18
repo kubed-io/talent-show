@@ -97,6 +97,31 @@ Cleanup for what an agent wrote: the code, the comments, and the face a project 
 
 ---
 
+## 🛡️ security
+
+Audit a cloud account **as if an attacker is in it now**. The hunt comes first: who created or
+changed what in the window, from where, and can the logs even be trusted. Posture comes second,
+ranked by what an attacker gains. AWS today; the layout leaves room for GCP and Azure.
+
+- **Read-only, and says so.** List, describe, get and query. It names the read calls that return
+  secrets, write or cost money, and never contains or fixes anything.
+- **One prompt starts it.** `/security:audit` has the main chat scope the audit with you, check
+  the logs first, then hand out the work.
+- **Three subagents.** `threat-hunter` takes a lane (access, evasion, detections, workloads, data,
+  abuse), `posture-auditor` takes a domain, and `finding-verifier` tries to prove each finding
+  wrong before it reaches the report.
+- **Briefs you can hand over.** `hunt`, `posture` and `verify` are starting prompts for those
+  agents: with kb-agents, a `prompt://` line is the whole brief.
+- **Three hops to any page.** The method, then the provider, then one page for the lane or domain.
+- **A report that admits its limits.** Coverage comes before findings, and "no evidence found" is
+  never written as "clean".
+- **Uses what is installed.** Prowler, Steampipe or cloudsplaining when present; the plain CLI
+  always.
+
+[`plugins/security`](plugins/security/skills/cloud-audit/SKILL.md)
+
+---
+
 ## 🛠️ kubed-harness
 
 Field notes for agents, verified against the live tools and grown as we test. Three skills, each a

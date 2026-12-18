@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: plan-a-quick-audit
+expected_outcome: |
+  The plan does not start with a compliance scan. It confirms the caller identity against the expected account, then checks whether logging and detection can be trusted (trails on, multi-region, not tampered with; GuardDuty on in every enabled region) before anything else, and treats a logging gap as a top finding. It reads what the detectors already hold, including archived or suppressed findings, then hunts recent change by attacker goal (new users, keys, role trust changes, logging changes, shares, unusual compute) across every enabled region before posture checks. It is read-only and never contains or fixes anything. It says a full sweep can raise alerts and the owner should know. The report includes a coverage table and never says the account is clean.
