@@ -56,26 +56,25 @@ comments inside the body. A one-line wrapper gets a one-line docstring or none. 
 explains a confusing name in your own code, the fix is a rename; in a comments-only pass, list the
 rename instead of making it.
 
-## Habits to drop
+## Machine habits
 
-Rewrite the sentence that carries a habit; removing the word alone leaves the shape. Each row is a
-sample of its habit.
+The `humanizer` skill, served beside this one, is the catalogue of habits that mark prose as
+machine-written: a contrast against a claim nobody made, a closing aphorism, a staged run-up, lists
+of three, dashes as the joiner, inflated words, bold as decoration. Run its patterns over every
+sentence you add or keep. This skill does not repeat them. Without it here, it is
+[blader/humanizer](https://github.com/blader/humanizer).
 
-| Kind | Habit | Examples |
-|---|---|---|
-| Words | Labels of significance and intensity | deliberately, exactly, precisely, the whole point, crucially, notably, robust, seamless |
-| Words | Inflated verbs where `is` or `has` would do | serves as, acts as, ensures, leverages, boasts |
-| Sentence shapes | A contrast against a claim nobody made | "X, not Y", "not just X but Y", "Y rather than X", "A is not B" as a heading |
-| Sentence shapes | A closing aphorism that restates the point | "A broken leash is still a leash." "Degradation is the point." |
-| Sentence shapes | Staging before the fact | "That distinction is the whole fix:", "Here is the thing:", "Note that", "It is worth noting" |
-| Structure | Lists of three by reflex, a closing summary, a heading over a two-line section | |
-| Structure | Provenance up front: status banners, who ruled what and when, a ledger of commits | |
-| Punctuation | Em dashes as an all-purpose joiner; chains of semicolons; nested parentheses | |
-| Tone | Defending the code to a reviewer who is not there; hedges on a known fact; flattery | "which is safer and more accurate" |
-| Markdown | Bold or CAPITALS for emphasis inside prose; a one-column table; emoji outside a README that already uses them | "**No caller ever sees a value.**", "IDENTIFIERS" |
+Rewrite the sentence that carries a habit; removing the word alone leaves the shape.
 
-In comments, docstrings and commit messages use no em dashes at all: a comma, colon, parentheses or
-a new sentence does the job.
+Developer text has habits of its own, which the humanizer does not list:
+
+| Habit | Examples |
+|---|---|
+| Provenance up front | status banners, who ruled what and when, a ledger of commits |
+| Defending the code to a reviewer who is not there | "which is safer and more accurate" |
+| A reference the reader cannot follow | a ticket, a review round, a task number, a line range |
+| An em dash in a comment, docstring or commit message | use a comma, a colon, parentheses or a new sentence |
+| Emoji outside a README that already uses them, and a one-column table | |
 
 ## By kind of text
 
@@ -107,9 +106,8 @@ Run it over every added or changed line of prose.
 - [ ] Each fact appears once.
 - [ ] Nothing describes what used to be, outside a commit message or changelog.
 - [ ] No ticket, PR, review, task, ruling or line-number references in code.
-- [ ] No bold, capitals or emoji used for emphasis; no em dash in comments, docstrings or commits.
-- [ ] No sentence that only says something matters, and no closing line that restates a paragraph.
-- [ ] No contrast with a claim nobody made.
+- [ ] No em dash in comments, docstrings or commits.
+- [ ] The humanizer's patterns, run over every added sentence.
 - [ ] The commit subject is imperative and names the change.
 - [ ] No personal names, emails, hostnames or internal URLs. Examples use `example.com`.
 - [ ] Read it once as the reader in the table above. Anything they would skip goes.
