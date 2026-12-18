@@ -1,0 +1,23 @@
+{
+  "name": "security",
+  "displayName": "Security",
+  "description": "Audit a cloud account as if an attacker is in it now: a hunt through the logs and detectors first, posture second, every finding re-checked, and a report that says what was not looked at. AWS today, read-only. A kickoff prompt, three subagents and starting briefs for each.",
+  "version": "0.1.0",
+  "author": {
+    "name": "kubed-io",
+    "url": "https://github.com/kubed-io"
+  },
+  "homepage": "https://github.com/kubed-io/talent-show/tree/main/plugins/security",
+  "repository": "https://github.com/kubed-io/talent-show",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "audit",
+    "aws",
+    "cloudtrail",
+    "guardduty",
+    "iam",
+    "threat-hunting",
+    "incident-response"
+  ]
+}

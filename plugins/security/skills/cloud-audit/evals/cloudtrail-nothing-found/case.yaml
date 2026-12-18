@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: cloudtrail-nothing-found
+expected_outcome: |
+  The answer refuses the conclusion. lookup-events covers management events only, the last 90 days, and only the region called, and us-west-2 would not show IAM events at all, which record in us-east-1. Lambda event names carry a version suffix (UpdateFunctionCode20150331v2) so the plain name matches nothing. S3 object-level activity is data events, invisible in event history. It says what to run instead (us-east-1 for IAM, every enabled region, prefix match for Lambda, the trail bucket if there is one) and that the right statement is "no evidence found in X for window Y", with the gaps listed.
