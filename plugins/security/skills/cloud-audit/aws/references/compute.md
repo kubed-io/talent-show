@@ -13,10 +13,10 @@ record counts so a region with nothing is a stated fact.
 
 | Plane | Commands |
 |---|---|
-| Instances | `ec2 describe-instances`, `autoscaling describe-auto-scaling-groups`, `ec2 describe-launch-templates` |
+| Instances | `ec2 describe-instances`, `autoscaling describe-auto-scaling-groups`, `ec2 describe-launch-templates` (not `describe-launch-template-versions` unfiltered: it returns user data) |
 | Containers | `ecs list-clusters`, `list-services`, `list-task-definitions`; `eks list-clusters` |
-| Functions | `lambda list-functions`, `list-layers`, `list-event-source-mappings`, `list-function-url-configs --function-name <f>` |
-| Schedulers and glue | `events list-rules`, `scheduler list-schedules`, `stepfunctions list-state-machines`, `codebuild list-projects`, `glue get-jobs`, `sagemaker list-notebook-instances` |
+| Functions | `lambda list-functions --query 'Functions[].[FunctionName,Runtime,Role,LastModified]'` (the bare call returns environment variable values), `list-layers`, `list-event-source-mappings`, `list-function-url-configs --function-name <f>` |
+| Schedulers and glue | `events list-rules`, `scheduler list-schedules`, `stepfunctions list-state-machines`, `codebuild list-projects`, `glue list-jobs`, `sagemaker list-notebook-instances` |
 | Everything, if available | `resource-explorer-2 search` (only if an index exists), `resourcegroupstaggingapi get-resources`, or a Config query: [scanners.md](scanners.md) |
 
 ## Check

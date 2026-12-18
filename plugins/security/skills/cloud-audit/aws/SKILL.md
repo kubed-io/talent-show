@@ -53,8 +53,8 @@ Hunt lanes map to pages like this:
 
 | Kind | Calls | Rule |
 |---|---|---|
-| Return a secret, and that is their purpose | `secretsmanager get-secret-value`, `secretsmanager batch-get-secret-value`, `ssm get-parameter(s) --with-decryption`, `ec2 get-password-data` | Never. Listing secrets and parameters by name is fine |
-| Return secrets among other fields | `ec2 describe-instance-attribute --attribute userData`, `lambda get-function`, `lambda get-function-configuration`, `ecs describe-task-definition`, `cloudformation describe-stacks` and `get-template`, `codebuild batch-get-projects` | Use `--query` to take only the fields you need. To test for secrets, take the variable **names**, never the values |
+| Return a secret, and that is their purpose | `secretsmanager get-secret-value`, `secretsmanager batch-get-secret-value`, `ssm get-parameter`, `get-parameters` and `get-parameters-by-path` with `--with-decryption`, `ec2 get-password-data`, `apigateway get-api-keys --include-values`, `ecr get-login-password`, `kms decrypt` | Never. Listing secrets and parameters by name is fine |
+| Return secrets among other fields | `ec2 describe-instance-attribute --attribute userData`, `lambda list-functions`, `lambda get-function`, `lambda get-function-configuration`, `ec2 describe-launch-template-versions`, `autoscaling describe-launch-configurations`, `glue get-jobs`, `glue get-connections`, `ecs describe-task-definition`, `cloudformation describe-stacks` and `get-template`, `codebuild batch-get-projects` | Use `--query` to take only the fields you need. To test for secrets, take the variable **names**, never the values |
 | Read data | `s3 cp`, `s3api get-object`, `dynamodb scan`, `sqs receive-message` | Out of scope unless the human names the object. Reading trail log files is the exception |
 | Write or cost, despite the name | `iam generate-credential-report`, `iam generate-service-last-accessed-details`, `athena start-query-execution` (writes results to S3, bills per data scanned), `logs start-query` (bills per data scanned), `cloudtrail start-query` (bills), `ce get-*` (billed per request), `accessanalyzer start-resource-scan`, `sts assume-role` | Only if scope allows. Log each one, with bytes scanned for queries |
 
@@ -66,7 +66,7 @@ same alarms.
 | Mistake | Instead |
 |---|---|
 | Treating `cloudtrail lookup-events` as "CloudTrail" | It is management events only, 90 days, the current region only, one filter per call. A trail's bucket has more. [cloudtrail.md](references/cloudtrail.md) |
-| Looking for IAM and sign-in events in the workload's region | Global services record in `us-east-1` |
+| Looking for IAM events in the workload's region | IAM records in `us-east-1`. STS and sign-in events can be in any region: sweep them all |
 | Matching `UpdateFunctionCode` and finding nothing | Lambda event names carry an API version suffix (`UpdateFunctionCode20150331v2`). Match on a prefix |
 | Reading only active GuardDuty findings | Read archived ones and the suppression filters too |
 | "GuardDuty has no findings here" in a region where it is off | Check the detector first, in every enabled region |

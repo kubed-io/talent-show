@@ -13,7 +13,7 @@ Severity bands: critical 9.0 to 10.0, high 7.0 to 8.9, medium 4.0 to 6.9, low 1.
 | 1 | On in every enabled region, with which protection plans | `guardduty list-detectors`, `get-detector`, `list-coverage` |
 | 2 | Blinded? Suppression filters, trusted IP lists, where findings are sent, who administers it | `list-filters` and `get-filter` for each, `list-ip-sets`, `list-publishing-destinations`, `get-administrator-account` |
 | 3 | Counts by type and severity | `get-findings-statistics` |
-| 4 | Findings, **archived ones too** | `list-findings --finding-criteria '{"Criterion":{"service.archived":{"Eq":["true"]}}}'`, and again with `false`; then `get-findings` |
+| 4 | Findings, **archived ones too** | `list-findings --detector-id <id> --finding-criteria '{"Criterion":{"service.archived":{"Eq":["true"]}}}'`, and again with `false`; then `get-findings` |
 | 5 | `AttackSequence:` types and severity 7 and up first | criterion on `severity` with `Gte` |
 | 6 | Credential findings: pivot to CloudTrail on the access key | [cloudtrail.md](cloudtrail.md) |
 | 7 | `Stealth:` and `DefenseEvasion:` findings: go back to the preflight's logging checks | [preflight.md](preflight.md) |

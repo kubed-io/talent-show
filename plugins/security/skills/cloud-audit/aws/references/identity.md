@@ -9,7 +9,7 @@ IAM is global: run these once, not per region.
 
 | What | Command | Note |
 |---|---|---|
-| Every user's credentials in one table | `aws iam generate-credential-report`, then `aws iam get-credential-report --query Content --output text \| base64 -d` | The generate call is a harmless write-shaped call: log it. AWS rebuilds the report at most every four hours |
+| Every user's credentials in one table | `aws iam generate-credential-report`, then `aws iam get-credential-report --query Content --output text \| base64 -d` | The generate call is write-shaped (it builds the report, changes nothing else): use it if scope allows, and log it. AWS rebuilds the report at most every four hours |
 | Users, groups, roles, policies and trust in one dump | `aws iam get-account-authorization-details` | Tens of megabytes in a large account, and a full privilege map. Save to `evidence/`, never load it whole into context: query it with `jq` |
 | Account summary | `aws iam get-account-summary` | Root keys and MFA show here |
 | Password policy | `aws iam get-account-password-policy` | `NoSuchEntity` means none is set, not a failed read |

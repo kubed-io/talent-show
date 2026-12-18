@@ -11,7 +11,7 @@ Agree these with the human and write them at the top of the run folder's `scope.
 | Window: default the last 90 days for the hunt | Matches the shortest common log retention. Go back further where a trail allows and a lead points there |
 | What manages the account: a platform, IaC, a vendor, CI roles | Their resources and sessions are the baseline, not anomalies |
 | Known-good sources: office and VPN ranges, CI runners, identity provider | To separate strange from normal quickly |
-| Off limits | Named resources, reads that cost money (log queries, cost APIs), reads that touch data |
+| Off limits | Named resources, reads that cost money (log queries, cost APIs), read-shaped calls that generate something (a credential report), reads that touch data |
 | Who to tell, and how, when something urgent turns up | Decided before it happens |
 | Has the owner been told the audit is running? | The sweep looks like reconnaissance and may raise alerts. Record the auditing identity and source address so responders can tell auditor from intruder |
 

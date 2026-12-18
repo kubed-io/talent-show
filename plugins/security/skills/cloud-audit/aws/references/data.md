@@ -16,7 +16,7 @@ Never read object bodies, rows or secret values. Configuration only.
 | Lifecycle rules that delete | `s3api get-bucket-lifecycle-configuration` | A recent deleting rule on a data bucket is a ransom signal |
 | Versioning, and object lock on backups | `s3api get-bucket-versioning`, `get-object-lock-configuration` | medium: decides whether deletion is recoverable |
 | Encryption, TLS-only policy, access logging | `get-bucket-encryption`, policy, `get-bucket-logging` | low to medium |
-| Which buckets matter | Names, tags and size (`cloudwatch get-metric-statistics` on `BucketSizeBytes`), then ask | Rank the rest by this |
+| Which buckets matter | Names, tags and size (`cloudwatch get-metric-statistics` on `BucketSizeBytes`; a small charge per request), then ask | Rank the rest by this |
 
 ## Snapshots and images
 

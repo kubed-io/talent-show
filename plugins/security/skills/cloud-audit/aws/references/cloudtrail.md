@@ -20,7 +20,7 @@ Without Athena rights you can still read the bucket's log files directly (`aws s
 
 | Trap | Detail |
 |---|---|
-| Global services | IAM, STS's global endpoint, CloudFront and Route 53 record in `us-east-1`. Root console sign-ins record in `us-east-1`, `us-east-2` or `us-west-2` |
+| Global services | IAM, CloudFront and Route 53 record in `us-east-1`. STS records in the region of the endpoint called: the global endpoint is `us-east-1`, but current CLIs and SDKs default to regional ones. Console sign-ins record in the region of the sign-in endpoint used, which is not always `us-east-1` |
 | Data events are off unless selected | Without them, object reads, object deletes and Lambda invocations are invisible |
 | Bedrock | `InvokeModel`, `InvokeModelWithResponseStream`, `Converse` and `ConverseStream` are management events, so model abuse shows without data events |
 | Lambda event names | Carry an API version suffix: `CreateFunction20150331`, `UpdateFunctionCode20150331v2`. Match on a prefix |
@@ -54,7 +54,7 @@ for r in $REGIONS; do
 done
 ```
 
-For IAM, STS and sign-in events, call `us-east-1` only.
+For IAM events, call `us-east-1` only. For `AssumeRole*` and `ConsoleLogin`, sweep every region.
 
 Attribute keys: `EventName`, `EventSource`, `Username`, `AccessKeyId`, `ResourceName`,
 `ResourceType`, `ReadOnly`, `EventId`. Useful single-attribute sweeps:

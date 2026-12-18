@@ -27,13 +27,13 @@ the same `id` and a later time. The last line for an id wins.
 
 `kind` is `lead` (hunt), `gap` (posture) or `note` (explained, kept for the record). `status` is
 `open`, `verified`, `downgraded`, `dropped` or `explained`. Ids carry the lane or domain prefix so
-two agents never collide.
+two agents never collide. A verifier's appended line adds a `verify` field saying what decided the outcome.
 
 ```json
 {"account":"111122223333","region":"eu-west-1","domain":"network","state":"partial","why":"flow logs not enabled; configuration read only"}
 ```
 
-`state` is `done`, `partial`, `blind` (the source doesn't exist), `denied` or `not-done`.
+`domain` is the posture domain, or for a hunter the lane name. `state` is `done`, `partial`, `blind` (the source doesn't exist), `denied` or `not-done`.
 
 ## Read-only
 
