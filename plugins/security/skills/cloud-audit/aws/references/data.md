@@ -50,6 +50,6 @@ A share may predate the window. Current state is checked regardless of the trail
 
 ## Hunt side
 
-The exfiltration and impact tables in [hunt-events.md](hunt-events.md), and the ransom and
+[hunt-data.md](hunt-data.md), and the ransom and
 snapshot rows in [hunt-scenarios.md](hunt-scenarios.md). Without S3 data events, object reads,
 copies and deletes are invisible: say so in coverage rather than report "no exfiltration".

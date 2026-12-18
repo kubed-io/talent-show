@@ -20,7 +20,7 @@ only from a real run or from the provider's own docs, and say which for each fac
 |---|---|
 | `preflight.md` | Who am I, what regions or locations are in use, what is the organisation shape, which logs and detectors exist and how far back |
 | the control-plane log page | How to query the audit log, its limits, the fields to pivot on, query patterns |
-| `hunt-events.md` | High-signal operations by attacker goal |
+| `hunt-<lane>.md`, one per hunt lane | High-signal operations for that lane's attacker goals |
 | `hunt-detections.md` | The provider's detectors and how to triage them |
 | `hunt-scenarios.md` | Known attacker patterns on this provider and the trail each leaves, with sources |
 | one page per posture domain | identity, logging, network, data, compute, service abuse, organisation |

@@ -40,7 +40,7 @@ record counts so a region with nothing is a stated fact.
 
 ## Hunt side
 
-Execution, lateral movement and persistence tables in [hunt-events.md](hunt-events.md).
+[hunt-workloads.md](hunt-workloads.md), and the persistence table in [hunt-access.md](hunt-access.md).
 Things that keep an attacker's compute alive after you remove it: auto scaling groups, launch
 templates, schedules, rules with targets, event source mappings, and functions that recreate
 resources. For anything suspicious, list what would relaunch it.

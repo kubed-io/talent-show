@@ -24,7 +24,7 @@ coverage and ask for the management or security account rather than leave it out
 ## Hunt side
 
 `LeaveOrganization`, `DisableAWSServiceAccess`, policy detach and delete, and delegate
-deregistration: the organisation rows in [hunt-events.md](hunt-events.md). They record in the
+deregistration: the organisation rows in [hunt-evasion.md](hunt-evasion.md). They record in the
 management account's trail.
 
 ## One account of many

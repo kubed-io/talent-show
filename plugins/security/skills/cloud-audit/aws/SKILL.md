@@ -25,7 +25,7 @@ Start with preflight. Then open only the page for your lane or domain.
 |---|---|
 | Starting: identity, regions, organisation, which logs and detectors exist | [preflight.md](references/preflight.md) |
 | Querying CloudTrail: event history, Athena, limits, fields, query patterns | [cloudtrail.md](references/cloudtrail.md) |
-| Hunting: which events matter, by attacker goal | [hunt-events.md](references/hunt-events.md) |
+| Hunting a lane: which events matter | the lane's page, in the table below |
 | Hunting: GuardDuty, Security Hub, Access Analyzer, Inspector, Macie | [hunt-detections.md](references/hunt-detections.md) |
 | Hunting: what known attacks look like end to end | [hunt-scenarios.md](references/hunt-scenarios.md) |
 | Auditing identity: root, users, keys, roles, trust, federation | [identity.md](references/identity.md) |
@@ -38,16 +38,16 @@ Start with preflight. Then open only the page for your lane or domain.
 | Using Prowler, Steampipe or another tool that is installed | [scanners.md](references/scanners.md) |
 | Looking for the source | [docs-map.md](references/docs-map.md) |
 
-Hunt lanes map to pages like this:
+Hunt lanes, each with its events page and the posture page beside it:
 
-| Lane | Events in hunt-events.md | Also read |
+| Lane | Events | Also read |
 |---|---|---|
-| access | initial access, persistence, privilege escalation, credential access | identity.md |
-| evasion | defence evasion | logging.md |
-| detections | | hunt-detections.md |
-| workloads | execution, lateral movement | compute.md |
-| data | collection and exfiltration, impact on data | data.md |
-| abuse | impact on compute and services, discovery that sizes it | service-abuse.md |
+| access | [hunt-access.md](references/hunt-access.md): initial access, persistence, privilege escalation, credential access, cross-event signals | [identity.md](references/identity.md) |
+| evasion | [hunt-evasion.md](references/hunt-evasion.md): logging and detection tampering | [logging.md](references/logging.md) |
+| detections | [hunt-detections.md](references/hunt-detections.md) | |
+| workloads | [hunt-workloads.md](references/hunt-workloads.md): execution, lateral movement | [compute.md](references/compute.md) |
+| data | [hunt-data.md](references/hunt-data.md): collection, exfiltration, damage to data | [data.md](references/data.md) |
+| abuse | [hunt-abuse.md](references/hunt-abuse.md): hijacked compute, mail and models, and the discovery that sizes them | [service-abuse.md](references/service-abuse.md) |
 
 ## Read calls that are not safe
 

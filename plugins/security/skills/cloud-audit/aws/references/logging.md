@@ -43,6 +43,6 @@ A broken path is high severity: the owner believes they are being told.
 
 ## Hunt side
 
-Changes to any of the above inside the window are evasion leads: see the defence-evasion table in
-[hunt-events.md](hunt-events.md). A trail whose `StartLoggingTime` is recent, a detector created
+Changes to any of the above inside the window are evasion leads: see
+[hunt-evasion.md](hunt-evasion.md). A trail whose `StartLoggingTime` is recent, a detector created
 last week, a filter added mid-window: ask what was happening just before.

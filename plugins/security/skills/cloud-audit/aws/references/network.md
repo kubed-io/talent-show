@@ -26,7 +26,7 @@ administer the account outranks ten open groups attached to nothing.
 |---|---|
 | A rule opened to the world inside the window, and by whom | `AuthorizeSecurityGroupIngress` in CloudTrail |
 | Opened, used, then closed | `Authorize…` followed by `Revoke…` on the same group within hours |
-| New peering, routes or mirror sessions | [hunt-events.md](hunt-events.md), lateral movement |
+| New peering, routes or mirror sessions | [hunt-workloads.md](hunt-workloads.md), lateral movement |
 | How long an exposure has existed | Config history for the group (`configservice get-resource-config-history`), since the trail may not go back far enough |
 
 ## Flow logs
