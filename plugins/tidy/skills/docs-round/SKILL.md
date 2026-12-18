@@ -124,4 +124,7 @@ Fix a sentence yourself. Send a page back only when its shape is wrong.
 | A brief that says how a page should open | every page opens with the same words | give two examples and name the formula to avoid ("On this page") |
 | Telling a writer how the suite runs, from memory | a wrong variable name and a thousand tests skip quietly | point at CI's workflow and CONTRIBUTING; have the writer report the skip count beside the pass count |
 | A time in a tutorial's first line ("in ten minutes") | nobody measured it | cut it, or time a run |
+| A code excerpt with no imports | the reader can't tell whose `Field` it is | show the import lines an excerpt depends on, or link the full file |
+| Running a library's examples against the checkout | the reader installs from the index and gets something else | a fresh environment, the released package |
+| An in-page anchor in the README (`#install`) | renderers outside the repository rewrite heading ids | say "below", or link the wiki |
 | An example that needs a server, shown before the quick start | the reader pastes it and gets "connection refused" | say what must be running, in the sentence before it |

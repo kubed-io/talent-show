@@ -18,7 +18,7 @@ Write for the weakest renderer.
 | HTML comments | hidden | stripped | assume hidden |
 
 So: absolute `https://` URLs for every link and image, the licence and CONTRIBUTING included; no
-alerts, no Mermaid, no `<picture>`. Docker Hub cuts the text at 25,000 bytes. A marker a registry
+alerts, no Mermaid, no `<picture>`, and no link to a heading of the README itself. Docker Hub cuts the text at 25,000 bytes. A marker a registry
 reads in the README, such as `<!-- mcp-name: … -->`, stays where it is.
 
 ## Shape
@@ -38,6 +38,10 @@ reads in the README, such as `<!-- mcp-name: … -->`, stays where it is.
 6. **Where next.** The wiki's main pages, the sibling projects, how to contribute, where to ask.
 7. **References.** The outside projects and protocols the page names, one line each.
 8. **Licence**, then the link definitions.
+
+A library's README differs in two places: the example is code, and the quick start is one file a
+reader can copy and run. Name the extras each feature needs, and quote the brackets
+(`pip install "pkg[extra]"`): zsh reads them as a pattern.
 
 A section that needs a third paragraph holds material for the wiki. A table that only lists things
 (every tool, every setting, every header) is reference: the wiki has the full one, and the README
