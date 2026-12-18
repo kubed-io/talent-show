@@ -85,8 +85,8 @@ It reads `README.md`, `CONTRIBUTING.md` and the wiki, and reports dead links and
 pages nothing links to, references defined and never used, relative links in the README, keywords
 a page names and never links, and descriptions over 100 characters or unequal. `--no-http` skips
 the network. `--siblings <dir>` says where the sibling repos are checked out, when the repo you
-check is a worktree somewhere else. `keywords.tsv` is the glossary: a word, a tab, its URL. Add
-the brands your projects name.
+check is a worktree somewhere else. `keywords.tsv` is the glossary: a word, a tab, its URL. A word is matched as it is spelled
+there, so "Cursor" is the editor and "cursor" is a word. Add the brands your projects name.
 
 Run it before the writers start, give it to them as their check, and run it again yourself.
 
@@ -122,4 +122,6 @@ Fix a sentence yourself. Send a page back only when its shape is wrong.
 | Patching a generated page | the next generation undoes it | the notes fragment, the generator's template, or a report |
 | Assuming every repo wants a changelog line | CI fails, or the changelog fills with noise | read CONTRIBUTING: a docs change may need a label instead |
 | A brief that says how a page should open | every page opens with the same words | give two examples and name the formula to avoid ("On this page") |
+| Telling a writer how the suite runs, from memory | a wrong variable name and a thousand tests skip quietly | point at CI's workflow and CONTRIBUTING; have the writer report the skip count beside the pass count |
+| A time in a tutorial's first line ("in ten minutes") | nobody measured it | cut it, or time a run |
 | An example that needs a server, shown before the quick start | the reader pastes it and gets "connection refused" | say what must be running, in the sentence before it |
