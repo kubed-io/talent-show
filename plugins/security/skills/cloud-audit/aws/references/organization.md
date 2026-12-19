@@ -18,7 +18,7 @@ coverage and ask for the management or security account rather than leave it out
 | Organisation trail, and central GuardDuty, Security Hub and Config | `cloudtrail describe-trails` in the management account; `guardduty list-organization-admin-accounts`; `securityhub list-organization-admin-accounts`; `configservice describe-configuration-aggregators` | The place the real logs live |
 | The management account runs no workloads and has few users | its own inventory | medium |
 | Cross-account roles into every account (`OrganizationAccountAccessRole` and the like): who can assume them | role trust in member accounts | high if wide |
-| Root access in member accounts centrally managed | `aws iam list-organizations-features` | low |
+| Root access in member accounts centrally managed | `aws iam list-organizations-features`, from the management account (a member gets `ServiceAccessNotEnabled`: not readable, not a gap). If on, a member's missing root MFA is expected | low |
 | Account contacts current | `aws account get-contact-information`, alternate contacts | low: AWS's abuse notices go here |
 
 ## Hunt side

@@ -9,8 +9,9 @@
 | A CloudWatch log group the trail delivers to: `aws logs start-query` | Fast ad-hoc queries on recent events | Billed per data scanned; only as far back as the group's retention |
 | CloudTrail Lake: `aws cloudtrail start-query` | SQL over an event data store | Closed to new customers since 2026-05-31. Use only a store that already exists |
 
-Choose the trail bucket when there is one and you can read it: it is the only path that isn't
-capped at 90 days and one region. Fall back to event history, and write the cap in coverage.
+For a window of 90 days or less with management-only trails, event history is enough: it is free
+and writes nothing. Go to the trail bucket when a lead needs data events or anything older; it is
+the only path that isn't capped at 90 days and one region. Write whichever cap applies in coverage.
 
 Without Athena rights you can still read the bucket's log files directly (`aws s3 cp` of
 `AWSLogs/<account>/CloudTrail/<region>/<yyyy>/<mm>/<dd>/` to the evidence folder, then `zcat` and

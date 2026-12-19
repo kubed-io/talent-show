@@ -14,7 +14,8 @@ the audit writes here and nowhere else.
 | `evidence/` | Raw outputs, named `<finding or step>-<short name>.json` | everyone |
 | `report.md` | The report | lead |
 
-Append with `>>`. Never rewrite another agent's lines; to change a finding, append a new line with
+Append with `>>`, one line per command (the provider's `lib.sh` `run` helper writes it for you;
+a single summary line for a whole session is not a log). Never rewrite another agent's lines; to change a finding, append a new line with
 the same `id` and a later time. The last line for an id wins.
 
 ```json
@@ -26,14 +27,20 @@ the same `id` and a later time. The last line for an id wins.
 ```
 
 `kind` is `lead` (hunt), `gap` (posture) or `note` (explained, kept for the record). `status` is
-`open`, `verified`, `downgraded`, `dropped` or `explained`. Ids carry the lane or domain prefix so
-two agents never collide. A verifier's appended line adds a `verify` field saying what decided the outcome.
+`open`, `verified`, `downgraded`, `dropped` or `explained`. Ids are `<account tag>-<lane or domain
+prefix>-<n>` (`PRD-ACC-003`), the tag from the brief, so agents on different accounts sharing one
+ledger never collide. A verifier's appended line adds a `verify` field saying what decided the
+outcome. `when` is the time of the activity for a lead; for a gap, when it was created or last
+changed if the record shows it, else `null`.
+
+`agent` is `<role>/<lane or domain>`, or `<role>/all` for an agent that owns them all:
+`threat-hunter/access`, `posture-auditor/all`, `lead/preflight`.
 
 ```json
 {"account":"111122223333","region":"eu-west-1","domain":"network","state":"partial","why":"flow logs not enabled; configuration read only"}
 ```
 
-`domain` is the posture domain, or for a hunter the lane name. `state` is `done`, `partial`, `blind` (the source doesn't exist), `denied` or `not-done`.
+`domain` is the posture domain, or for a hunter the lane name. `state` is `done`, `partial`, `blind` (the source doesn't exist), `denied` or `not-done`. Add `page` with the skill page the agent followed. Coverage has no id: the last line for an account, region and domain wins, so write one when you start and another when you stop.
 
 ## Read-only
 

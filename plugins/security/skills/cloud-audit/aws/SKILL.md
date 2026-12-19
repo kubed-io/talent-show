@@ -19,7 +19,9 @@ rules and the report. This page gets you to the one reference you need.
 
 ## Pages
 
-Start with preflight. Then open only the page for your lane or domain.
+Start with preflight. Then open only the page for your lane or domain. The pages live in
+`aws/references/` and the scripts in `aws/scripts/`, both beside this file: over MCP, that is
+`…/cloud-audit/aws/references/<page>.md`, not `…/cloud-audit/references/`.
 
 | You are | Read |
 |---|---|
@@ -36,6 +38,7 @@ Start with preflight. Then open only the page for your lane or domain.
 | Auditing service abuse and spend: SES, Bedrock, quotas, unused regions | [service-abuse.md](references/service-abuse.md) |
 | Auditing the organisation: SCPs, delegated admins, account settings | [organization.md](references/organization.md) |
 | Using Prowler, Steampipe or another tool that is installed | [scanners.md](references/scanners.md) |
+| Logging every command without writing the JSON by hand | [scripts/lib.sh](scripts/lib.sh): `source` it, then `run <evidence name> <region> <command>` |
 | Looking for the source | [docs-map.md](references/docs-map.md) |
 
 Hunt lanes, each with its events page and the posture page beside it:
