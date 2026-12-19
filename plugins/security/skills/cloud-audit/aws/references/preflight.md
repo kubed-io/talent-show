@@ -3,6 +3,12 @@
 Run once per account, by the lead, before any lane starts. Write the results to the run folder's
 `scope.md` and the coverage lines for the `logging` domain. Every command here is a plain read.
 
+The tables below are what to check. For more than one account, script it:
+[`scripts/preflight.sh`](../scripts/preflight.sh) runs all of them for one account and logs each
+call; runs for different accounts can go in parallel. Then
+[`scripts/preflight-summary.sh`](../scripts/preflight-summary.sh) prints one block per account
+with identical regions grouped, so you read a page, not a thousand files.
+
 ## 1. Who and where
 
 | Question | Command |
@@ -14,7 +20,9 @@ Run once per account, by the lead, before any lane starts. Write the results to 
 | Is this account in an organisation, and is it the management account? | `aws organizations describe-organization` (a denial here is normal from a member account: record it) |
 | Alternate security contact | `aws account get-alternate-contact --alternate-contact-type SECURITY` |
 
-Stop if the account id is not the one in scope.
+Stop if the account id is not the one in scope. Put `--profile` on every command (or use
+`scripts/lib.sh`, which checks the identity and pins the profile): an exported profile does not
+carry from one agent tool call to the next.
 
 ## 2. Can the logs be trusted?
 
@@ -39,11 +47,41 @@ Then, **per enabled region**:
 | Flow logs | `aws ec2 describe-flow-logs` against `aws ec2 describe-vpcs` | A VPC with none is a network blind spot |
 | Inspector, Macie | `aws inspector2 batch-get-account-status`, `aws macie2 get-macie-session` | Note whether on |
 
+## Off, not denied
+
+Several services answer "not turned on" with an error that reads like a denial. Record these as
+`off` (a finding when the service should be on), not as `denied`:
+
+| Call | Error | Means |
+|---|---|---|
+| `securityhub describe-hub`, `list-finding-aggregators` | `InvalidAccessException` (not subscribed) | Security Hub off in that region |
+| `macie2 get-macie-session` | `AccessDeniedException` (Macie is not enabled) | Macie off |
+| `configservice describe-configuration-recorder-status` | empty list | No recorder |
+| `guardduty list-detectors` | empty `DetectorIds` | GuardDuty off |
+| `iam get-account-password-policy` | `NoSuchEntity` | No password policy set |
+| `account get-alternate-contact` | `ResourceNotFoundException` | No contact of that type |
+| `s3api get-bucket-lifecycle-configuration`, `get-bucket-policy`, `get-object-lock-configuration` | `NoSuch…Configuration`, `NoSuchBucketPolicy` | None set |
+| `s3api get-bucket-versioning` | empty output | Versioning never enabled |
+| `iam list-organizations-features` (member account) | `ServiceAccessNotEnabled` | Not readable from a member; ask the management account |
+| `organizations list-accounts`, `list-policies` (member account) | `AccessDeniedException` | Expected from a member; record `denied` for organisation and say why |
+| `s3api get-bucket-*` on the trail bucket | `AccessDenied` | Usually the bucket lives in another account (a central log account): expected. Read its settings from that account and record which account holds the logs |
+
+A real denial on a call your role should allow is `denied`; two in a row, re-check your identity.
+
+## Choose the query path
+
+| What preflight found | Hunt with |
+|---|---|
+| Window of 90 days or less, and the trails record management events only | Event history alone. It covers the window for free and writes nothing in the account |
+| A lead needs data events (object reads and writes, function invokes), or anything older than 90 days | The trail's bucket ([cloudtrail.md](cloudtrail.md)): Athena if scope allows its writes and cost, else reading log files directly |
+| No trail at all | Event history alone, and a critical logging finding. Data events and anything older than 90 days are unrecorded |
+
 ## 3. Record
 
 - The earliest record each source holds. The hunt's claim covers only that.
-- Which query path the hunt will use: event history, Athena over the bucket, a log group, or an
-  existing Lake store ([cloudtrail.md](cloudtrail.md)).
+- Which query path the hunt will use, from the table above.
+- The size of each trail bucket you can read (the script records it), so a query's cost can be
+  estimated before anyone asks.
 - Any logging gap as a finding now, severity high or critical. It also caps the verdict at
   "inconclusive" for whatever it hides.
 - Anything that looks like tampering goes to the human at once.

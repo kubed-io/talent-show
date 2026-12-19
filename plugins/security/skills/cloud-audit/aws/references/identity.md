@@ -47,7 +47,7 @@ IAM is global: run these once, not per region.
 jq -r '.RoleDetailList[].AssumeRolePolicyDocument.Statement | tostring' evidence/authorization-details.json \
   | grep -oE '[0-9]{12}' | sort | uniq -c | sort -rn
 # roles whose trust names a wildcard principal
-jq -r '.RoleDetailList[] | select(.AssumeRolePolicyDocument.Statement | tostring | test("\"\\*\"")) | .RoleName' evidence/authorization-details.json
+jq -r '.RoleDetailList[] | select([.AssumeRolePolicyDocument.Statement[] | .Principal | (. == "*") or (.AWS? | (. == "*") or (type == "array" and index("*")))] | any) | .RoleName' evidence/authorization-details.json
 ```
 
 Then ask the human which are theirs. An account id

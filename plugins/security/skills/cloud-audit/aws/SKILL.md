@@ -15,11 +15,14 @@ rules and the report. This page gets you to the one reference you need.
 | Role | The managed policies `SecurityAudit` and `ViewOnlyAccess` cover configuration. Neither reads object bodies or secret values, which is what you want. `ReadOnlyAccess` is broader than an audit needs |
 | To read a trail | `s3:ListBucket` and `s3:GetObject` on the trail bucket, `kms:Decrypt` on its key if it has one, and Athena rights if you query it there |
 | Identity check | `aws sts get-caller-identity`: compare `Account` to the expected id before anything else. Stop if it differs |
+| Profile on every call | Shell state doesn't survive between an agent's tool calls: an `export AWS_PROFILE` from one call is gone in the next, and the read silently hits the default profile's account. Put `--profile <name>` on every `aws` command, or source `scripts/lib.sh` at the top of each call |
 | An organisation | Trails, GuardDuty, Security Hub and Config are often run from **another account** (log archive, security tooling). Ask for it; don't conclude there are no logs |
 
 ## Pages
 
-Start with preflight. Then open only the page for your lane or domain.
+Start with preflight. Then open only the page for your lane or domain. The pages live in
+`aws/references/` and the scripts in `aws/scripts/`, both beside this file: over MCP, that is
+`…/cloud-audit/aws/references/<page>.md`, not `…/cloud-audit/references/`.
 
 | You are | Read |
 |---|---|
@@ -36,6 +39,7 @@ Start with preflight. Then open only the page for your lane or domain.
 | Auditing service abuse and spend: SES, Bedrock, quotas, unused regions | [service-abuse.md](references/service-abuse.md) |
 | Auditing the organisation: SCPs, delegated admins, account settings | [organization.md](references/organization.md) |
 | Using Prowler, Steampipe or another tool that is installed | [scanners.md](references/scanners.md) |
+| Logging every command without writing the JSON by hand | [scripts/lib.sh](scripts/lib.sh): `source lib.sh <run folder> <profile> <account> <agent> \|\| exit 2` at the top of each Bash call (it checks the identity and pins the profile), then `run <evidence name> <region> <command>` |
 | Looking for the source | [docs-map.md](references/docs-map.md) |
 
 Hunt lanes, each with its events page and the posture page beside it:

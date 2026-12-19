@@ -36,3 +36,4 @@ account-cleaning tools, and assessment kits that deploy a stack. They are for sa
 | A scanner's `PASS` covers only what it could read | Check its error and "manual" counts; an errored check is not a pass |
 | Expect known false positives on a managed account | Ask what manages the account and look for a local baseline describing them |
 | One finding per check per account and region, resources listed inside | A report with 400 rows for one misconfiguration hides the others |
+| A flag that doesn't apply is an exception with a reason, not a silent drop | For "versioning off", [bucket-protection.md](../../references/bucket-protection.md) says which buckets are exceptions; list them in the report's appendix |

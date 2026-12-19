@@ -15,6 +15,10 @@ By what it means for the owner, not by a benchmark's label.
 Raise a posture gap one level when the hunt shows it was used, or when it sits on the path of a
 lead. Say so in the finding.
 
+A "versioning off" bucket is ranked by what the bucket holds, not by the scanner's label: some
+need it, some are exceptions, and log buckets need a retention lock instead.
+[bucket-protection.md](bucket-protection.md) decides which.
+
 ## Confidence
 
 | Confidence | Means |

@@ -15,7 +15,7 @@ Start from what [preflight.md](preflight.md) already collected.
 | Data events for the buckets and functions that matter | same | medium, and a coverage note either way |
 | Log file validation on | `describe-trails` | medium |
 | Trail encrypted with a KMS key | `describe-trails` | low |
-| The log bucket: not public, no outside writers or deleters, versioned, access logged, in a separate account if there is an organisation | `s3api get-bucket-policy`, `get-public-access-block`, `get-bucket-versioning`, `get-bucket-logging` | high if others can delete |
+| The log bucket: not public, no outside writers or deleters, versioned with Object Lock or a deny-delete policy, access logged, in a separate account if there is an organisation | `s3api get-bucket-policy`, `get-public-access-block`, `get-bucket-versioning`, `get-object-lock-configuration`, `get-bucket-logging` | high if an admin, a pipeline role or another account can delete or rewrite: [bucket-protection.md](../../references/bucket-protection.md) |
 | **Retention** of the log bucket and log groups covers at least the window an investigation needs | `s3api get-bucket-lifecycle-configuration`; `logs describe-log-groups --query 'logGroups[].[logGroupName,retentionInDays]'` | high when under 90 days: an intrusion older than that is invisible |
 | GuardDuty on in **every** enabled region, with the protection plans the workloads need | `guardduty list-detectors`, `get-detector` | high per missing region |
 | GuardDuty not blinded | filters, trusted IP lists: [hunt-detections.md](hunt-detections.md) | high if a filter hides real types |
