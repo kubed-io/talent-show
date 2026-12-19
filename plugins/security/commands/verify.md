@@ -9,7 +9,7 @@ The values follow this prompt (or are here: $ARGUMENTS). You need: the run folde
 or "all open"; how to reach the account and the account id to expect.
 
 Read `references/severity.md` and `references/evidence.md` of the cloud-audit skill
-(`security:cloud-audit`, or `skill://security/cloud-audit/SKILL.md`). Confirm your identity. For
+(`security:cloud-audit`). Confirm your identity. For
 each finding: re-pull the evidence, preferably with a different command than the finder used; read
 the raw record (time zone, error code, actor, resource); look for the innocent explanation; for a
 gap, check whether anything else blocks it. Then append a line with the same id and a status of

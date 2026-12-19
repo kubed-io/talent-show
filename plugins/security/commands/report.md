@@ -5,7 +5,7 @@ argument-hint: "<run folder>"
 Write the security audit report for the run in: $ARGUMENTS
 
 Read `references/report.md`, `references/severity.md` and `references/method.md` of the
-cloud-audit skill (`security:cloud-audit`, or `skill://security/cloud-audit/SKILL.md`). Build the
+cloud-audit skill (`security:cloud-audit`). Build the
 report only from the run folder: `scope.md`, `findings.jsonl` (the last line per id is current),
 `coverage.jsonl`, `commands.jsonl` and `evidence/`. Run no command against the account.
 
