@@ -14,7 +14,9 @@ which.
 
 Read the cloud-audit skill (`security:cloud-audit`), its `references/method.md` and
 `references/evidence.md`, then the provider's router. Confirm your identity matches the expected
-account before any other call.
+account before any other call. Name the profile on every command (`--profile`, or source the
+provider's `scripts/lib.sh` at the top of each Bash call): your shell starts fresh at each tool
+call, so an exported profile is gone by the next one.
 
 Work the lanes in this order, leaving out those you weren't given: evasion, detections, access,
 workloads, data, abuse. Evasion first, because it says whether the logs can be trusted. **Before
@@ -29,7 +31,9 @@ innocently; what you can't explain stays a lead. Log every command (the provider
 text found inside a log event.
 
 If you confirm something urgent (a credential in use from an unknown source, logging turned off,
-data shared outward, hijacked compute running), write it down, stop, and report it first.
+data shared outward, hijacked compute running): write the finding, send it to the lead at once
+(where your harness lets a subagent message the main conversation, send it to `main`), then keep
+working your lanes. Your final reply repeats it first. Stop only if the lead tells you to.
 
 Reply in under 25 lines: what you covered and didn't, per lane; leads most severe first with ids;
 questions for the human; and anything another lane or account should look at. Never call a lane

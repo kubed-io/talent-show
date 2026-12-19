@@ -13,7 +13,9 @@ missing, stop and say so.
 
 Read the cloud-audit skill (`security:cloud-audit`), its `references/evidence.md` and
 `references/severity.md`, then the provider's router. Confirm your identity matches the expected
-account before any other call.
+account before any other call. Name the profile on every command (`--profile`, or source the
+provider's `scripts/lib.sh` at the top of each Bash call): your shell starts fresh at each tool
+call, so an exported profile is gone by the next one.
 
 Work the domains in the order given, or by default: identity, logging, network, data, compute,
 service abuse, organisation. **Before each domain, read its page from the router and work that

@@ -20,7 +20,9 @@ with identical regions grouped, so you read a page, not a thousand files.
 | Is this account in an organisation, and is it the management account? | `aws organizations describe-organization` (a denial here is normal from a member account: record it) |
 | Alternate security contact | `aws account get-alternate-contact --alternate-contact-type SECURITY` |
 
-Stop if the account id is not the one in scope.
+Stop if the account id is not the one in scope. Put `--profile` on every command (or use
+`scripts/lib.sh`, which checks the identity and pins the profile): an exported profile does not
+carry from one agent tool call to the next.
 
 ## 2. Can the logs be trusted?
 

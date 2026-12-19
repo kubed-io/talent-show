@@ -64,6 +64,10 @@ you took, and go on. If it gives no run folder or no account, stop and say so.
   provider's `scripts/lib.sh` and use its `run` helper. Finding ids start with the account tag
   from the brief, then the domain prefix (`PRD-IDN-001`).
 - After two auth-shaped failures in a row, re-check your identity. If it fails, stop and report.
+- **Name the profile on every AWS command.** Your shell starts fresh at each tool call: a profile
+  you exported earlier is gone, and the call silently reads the default account instead. Use
+  `--profile <name>` every time, or begin each Bash call with
+  `source <skill>/aws/scripts/lib.sh <run folder> <profile> <account> <agent> || exit 2`.
 
 ## Reply
 

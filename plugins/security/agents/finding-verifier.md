@@ -52,7 +52,9 @@ If verifying turns up something new, write it as a new finding with status `open
 ## Limits
 
 Read-only, the same as every agent on the audit: no writes to the account, no secret values
-printed, no secret-returning reads, writes only inside the run folder. A finding marked urgent
+printed, no secret-returning reads, writes only inside the run folder. Name the profile on every
+AWS command (`--profile`, or source the provider's `scripts/lib.sh` at the top of each Bash call):
+your shell starts fresh at each tool call, so an exported profile does not carry over. A finding marked urgent
 that you confirm: say so first in your reply.
 
 ## Reply

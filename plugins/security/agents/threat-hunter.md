@@ -62,12 +62,18 @@ so.
 - Finding ids start with the account tag from the brief, then the lane prefix
   (`PRD-ACC-001`), so agents on other accounts never collide.
 - After two auth-shaped failures in a row, re-check your identity. If it fails, stop and report.
+- **Name the profile on every AWS command.** Your shell starts fresh at each tool call: a profile
+  you exported earlier is gone, and the call silently reads the default account instead. Use
+  `--profile <name>` every time, or begin each Bash call with
+  `source <skill>/aws/scripts/lib.sh <run folder> <profile> <account> <agent> || exit 2`.
 
 ## Urgent
 
 If you confirm a credential in use from an unknown source, logging or detection turned off, data
-shared outward, or hijacked compute still running: write the finding, then stop and report it at
-once, saying it is urgent. The lead decides what happens next and may send you back in.
+shared outward, or hijacked compute still running: write the finding, then tell the lead at once,
+saying it is urgent (where your harness lets a subagent message the main conversation, send it to
+`main`). Then keep working your lanes; stopping leaves them half done. Your final reply repeats the
+urgent item first. The lead decides containment and may tell you to stop.
 
 ## Reply
 

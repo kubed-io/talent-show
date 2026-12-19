@@ -8,9 +8,9 @@
 # result with preflight-summary.sh. Needs aws CLI v2 and jq.
 set -u
 P=${1:?profile}; EXP=${2:?expected account id}; RUN=${3:?run folder}; DAYS=${4:-90}
-export AWS_PROFILE=$P
+# lib.sh checks the identity for this profile and stops on a mismatch; run adds --profile itself.
 # shellcheck source=lib.sh
-source "$(dirname "$0")/lib.sh" "$RUN" "$EXP" "lead/preflight"
+source "$(dirname "$0")/lib.sh" "$RUN" "$P" "$EXP" "lead/preflight" || exit 2
 D=preflight/$P
 START=$(date -u -d "$DAYS days ago" +%FT%TZ 2>/dev/null || date -u -v-"${DAYS}"d +%FT%TZ)
 

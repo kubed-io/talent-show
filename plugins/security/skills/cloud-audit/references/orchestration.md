@@ -66,6 +66,11 @@ The address depends on how the plugin is served (a gateway may prefix it, a libr
 differently): use it as the server's prompt listing spells it. Placeholders in the prompt stay as
 written, so every value goes in your lines.
 
+A brief inherits the skill's rules **and its exceptions**: reading the trail's own log files is
+allowed (the provider page says so), and so is anything scope explicitly allows. If scope narrows
+an exception (no log-file reads, no billed queries), the brief says so; if it widens one (Athena up
+to a cap), the brief says that too. Agents can't ask; they follow the brief.
+
 This is a convenience, not a rule. You may instead read the prompt yourself and write a brief of
 your own, for example when a lane needs an unusual focus, or when the harness doesn't expand
 prompt URIs. Whatever you send, the agent doesn't see your conversation: the brief is all it has.
