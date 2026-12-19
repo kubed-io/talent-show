@@ -25,7 +25,7 @@ for d in "$@"; do
   for s in "$d"/trail-status-*.json; do [ -s "$s" ] || continue; n=${s##*/trail-status-}; n=${n%.json}
     jq -r --arg n "$n" '"  status \($n): logging=\(.IsLogging) since=\(.StartLoggingTime // "-") stopped=\(.StopLoggingTime // "-") last-delivery=\(.LatestDeliveryTime // "-") delivery-error=\(.LatestDeliveryError // "-")"' "$s"; done
   for s in "$d"/trail-selectors-*.json; do [ -s "$s" ] || continue; n=${s##*/trail-selectors-}; n=${n%.json}
-    jq -r --arg n "$n" '"  selectors \($n): " + (if .AdvancedEventSelectors then ([.AdvancedEventSelectors[]|.Name // ([.FieldSelectors[]|"\(.Field)=\(.Equals // .NotEquals // .StartsWith)"]|join("&"))]|join(" | ")) else ([.EventSelectors[]|"read-write=\(.ReadWriteType) management=\(.IncludeManagementEvents) data-resources=\(.DataResources|length)"]|join(" | ")) end)' "$s"; done
+    jq -r --arg n "$n" '"  selectors \($n): " + (if .AdvancedEventSelectors then ([.AdvancedEventSelectors[]|((.Name // "-") + " {" + ([.FieldSelectors[]|"\(.Field)=\((.Equals // .NotEquals // .StartsWith)|join(","))"]|join(" & ")) + "}" + (if ([.FieldSelectors[]|select(.Field=="readOnly" and .Equals==["false"])]|length)>0 then " WRITE-ONLY" else "" end))]|join(" | ")) else ([.EventSelectors[]|"read-write=\(.ReadWriteType) management=\(.IncludeManagementEvents) data-resources=\(.DataResources|length)"]|join(" | ")) end)' "$s"; done
   for s in "$d"/bucket-location-*; do b=${s##*/bucket-location-}; b=${b%.json}; b=${b%.json.err}
     case $s in *.err) echo "  bucket $b: not readable from this account (expected if it lives in a log account)";; esac; done
   for s in "$d"/bucket-size-*.json; do [ -s "$s" ] || continue; b=${s##*/bucket-size-}; b=${b%.json}
