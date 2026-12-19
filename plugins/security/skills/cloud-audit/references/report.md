@@ -1,7 +1,12 @@
 # The report
 
 Written for the account's owner and whoever must act on it. Built from the run folder, not from
-memory. One file, `report.md`, in this order.
+memory, and **without running any command against an account or platform**: the report writer
+reads files only. One file, `report.md`, in this order.
+
+Read the ledger merged: lines for one id merge in time order, later fields override
+([evidence.md](evidence.md)). [`scripts/merge-ledger.sh`](../scripts/merge-ledger.sh) does it and
+counts what is still open.
 
 | # | Section | Holds |
 |---|---|---|
@@ -26,6 +31,13 @@ One row per account and domain; regions in the cell when they differ.
 | 111122223333 | data | partial | configuration only | no object-level logging, so object reads and writes are invisible |
 | 111122223333 | organisation | denied | | audited from a member account |
 
+## One pattern, many accounts
+
+When the same gap or lead appears in several accounts (one CI role trusting every repository,
+GuardDuty off everywhere, no security contact anywhere), write **one** finding with an
+affected-accounts list, not one per account. Keep the ledger ids it merges in its evidence line.
+Severity is the worst of the accounts; say where it differs.
+
 ## A finding
 
 | Field | Content |
@@ -44,4 +56,8 @@ One row per account and domain; regions in the cell when they differ.
 - Say "unknown" when it is.
 - Past activity in the past tense with times. Configuration in the present tense with the date read.
 - No secret values. Masked key ids unless the owner asked otherwise.
-- A recommendation is something the owner does. The audit changed nothing; say so once.
+- A recommendation is something the owner does. The audit changed nothing; say so once. That
+  statement covers the audit's own actions only.
+- If the owner fixes something while the audit runs, keep the finding as it was found and add a
+  line: "Remediated <date> by the owner; verified by <command>" (or "reported, not verified").
+  Don't drop it or rewrite it as if it had never been there.

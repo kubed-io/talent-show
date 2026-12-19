@@ -13,6 +13,13 @@ For a window of 90 days or less with management-only trails, event history is en
 and writes nothing. Go to the trail bucket when a lead needs data events or anything older; it is
 the only path that isn't capped at 90 days and one region. Write whichever cap applies in coverage.
 
+**A busy account changes this.** At two requests a second, each returning at most 50 events, a
+region with thousands of write events a day takes hours to aggregate through event history (18,000
+writes a day for 90 days is about 32,000 calls, four to five hours per region). There, use event history only for targeted
+lookups (one principal, one event name, one key), and aggregate through the trail's log group
+(Logs Insights) or Athena over the bucket. Size the query on one day first, record bytes scanned,
+and only if scope allows the cost. A few dollars usually covers 90 days.
+
 Without Athena rights you can still read the bucket's log files directly (`aws s3 cp` of
 `AWSLogs/<account>/CloudTrail/<region>/<yyyy>/<mm>/<dd>/` to the evidence folder, then `zcat` and
 `jq`). Slow, but it writes nothing in the account.

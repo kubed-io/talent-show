@@ -11,7 +11,8 @@
 # `|| exit 2`, or the rest of the call runs anyway.
 # `run` adds `--profile <profile>` to every aws command itself, saves stdout to
 # evidence/<name>.json (stderr beside it as .err when there is any) and appends one line to
-# commands.jsonl. It returns the command's exit code. It never retries and never changes
+# commands.jsonl. Before saving, it redacts STS session tokens and secret access keys, which
+# event-history output for AssumeRole and sign-in events carries. It returns the command's exit code. It never retries and never changes
 # anything: what you pass it is all it runs, so pass it read-only calls only.
 
 AUDIT_RUN=${1:?run folder}
@@ -20,13 +21,21 @@ AUDIT_ACCOUNT=${3:?expected account id}
 AUDIT_AGENT=${4:?agent name, e.g. threat-hunter/access}
 export AWS_PAGER=""
 
+# redact: stdin to stdout with STS session tokens and secret keys replaced. Matches plain and
+# escaped JSON (CloudTrailEvent is a JSON string inside JSON) and bare tokens by their prefixes.
+redact() {
+  sed -E \
+    -e 's/(\\?"(sessionToken|secretAccessKey|SessionToken|SecretAccessKey)\\?" *: *\\?")[^"\\]+/\1[REDACTED]/g' \
+    -e 's/(IQoJ|FwoG)[A-Za-z0-9+\/=]{20,}/[REDACTED-STS-TOKEN]/g'
+}
+
 # run <evidence name> <region or "global"> <command...>
 run() {
   local name=$1 region=$2; shift 2
   local out="$AUDIT_RUN/evidence/$name.json" rc showed
   [ "${1:-}" = aws ] && set -- "$@" --profile "$AUDIT_PROFILE"
   mkdir -p "$(dirname "$out")"
-  "$@" >"$out" 2>"$out.err"; rc=$?
+  "$@" 2>"$out.err" | redact >"$out"; rc=${PIPESTATUS[0]}
   [ -s "$out.err" ] || rm -f "$out.err"
   if [ $rc -eq 0 ]; then
     showed="ok, $(wc -c <"$out" | tr -d ' ') bytes -> ${out#"$AUDIT_RUN"/}"

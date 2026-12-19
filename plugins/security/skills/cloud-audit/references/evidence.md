@@ -16,7 +16,18 @@ the audit writes here and nowhere else.
 
 Append with `>>`, one line per command (the provider's `lib.sh` `run` helper writes it for you;
 a single summary line for a whole session is not a log). Never rewrite another agent's lines; to change a finding, append a new line with
-the same `id` and a later time. The last line for an id wins.
+the same `id` and a later time.
+
+**Lines for one id merge in time order; later fields override.** A verifier appends only `id`,
+`status`, `confidence` and `verify`; the finder's title, account and evidence stay from the
+earlier line. Read the ledger merged, never by taking the last line alone:
+
+```bash
+jq -s 'map(select(.id)) | sort_by(.t // "") | group_by(.id) | map(reduce .[] as $l ({}; . + $l))' findings.jsonl
+```
+
+[`scripts/merge-ledger.sh`](../scripts/merge-ledger.sh) writes the merged findings and coverage
+and prints counts.
 
 ```json
 {"t":"2026-01-01T12:00:00Z","agent":"threat-hunter/access","account":"111122223333","region":"us-east-1","cmd":"aws iam list-users","exit":0,"showed":"4 users, 1 created in window","finding":"ACC-003"}
@@ -40,7 +51,7 @@ changed if the record shows it, else `null`.
 {"account":"111122223333","region":"eu-west-1","domain":"network","state":"partial","why":"flow logs not enabled; configuration read only"}
 ```
 
-`domain` is the posture domain, or for a hunter the lane name. `state` is `done`, `partial`, `blind` (the source doesn't exist), `denied` or `not-done`. Add `page` with the skill page the agent followed. Coverage has no id: the last line for an account, region and domain wins, so write one when you start and another when you stop.
+`domain` is the posture domain, or for a hunter the lane name. `state` is `done`, `partial`, `blind` (the source doesn't exist), `denied` or `not-done`. Add `page` with the skill page the agent followed. Coverage has no id: lines for one account, region and domain merge the same way, so write one when you start and another when you stop.
 
 ## Read-only
 
@@ -64,6 +75,11 @@ You will find them: in user data, function environment variables, task definitio
 parameters. Record the resource, the field name and the kind of secret ("AWS access key in Lambda
 environment variable `X`"). Never the value, not in the ledger, the evidence folder, the report or
 your reply. If a command printed one, say so to the lead; the file is redacted before the run
+folder is shared.
+
+**STS session tokens are secrets.** Event-history output for `AssumeRole`, `GetSessionToken`,
+`GetFederationToken` and sign-in events carries them in `responseElements`. Redact on save, not
+later: the provider's `lib.sh` `run` helper does it. Expired tokens are still redacted before the
 folder is shared.
 
 Access key ids are identifiers, not secrets, but mask them to the last four characters in the
