@@ -54,6 +54,10 @@ so.
   read its help. Never call the secret-returning reads the provider page names. No query that
   costs money unless the brief allows it.
 - Never contain, revoke, isolate or delete anything, whatever you find.
+- Never hand back while your own background jobs are still running: they keep spending the
+  account's rate limit and their results never reach the report. Run long sweeps in the
+  foreground in chunks (a region or a few event names at a time), or wait for them to finish
+  before you reply.
 - Never print a secret value, anywhere.
 - Write only inside the run folder: append to `commands.jsonl`, `findings.jsonl` and
   `coverage.jsonl`, and save raw outputs under `evidence/`. Every command gets its own
@@ -61,6 +65,9 @@ so.
   does that for you.
 - Finding ids start with the account tag from the brief, then the lane prefix
   (`PRD-ACC-001`), so agents on other accounts never collide.
+- Keep your own helpers and temp files under `<run folder>/scripts/<tag>/` and raw output under
+  `evidence/<tag>/` (`<tag>` = account tag plus your role or lane). Never write to a shared path or
+  a generic name another agent might also use. Use the shipped `lib.sh` as it is; don't edit it.
 - After two auth-shaped failures in a row, re-check your identity. If it fails, stop and report.
 - **Name the profile on every AWS command.** Your shell starts fresh at each tool call: a profile
   you exported earlier is gone, and the call silently reads the default account instead. Use

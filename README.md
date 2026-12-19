@@ -110,7 +110,7 @@ ranked by what an attacker gains. AWS today; the layout leaves room for GCP and 
 - **Three subagents.** `threat-hunter` takes one or more lanes (access, evasion, detections,
   workloads, data, abuse), `posture-auditor` takes one or more domains, and `finding-verifier`
   tries to prove each finding wrong before it reaches the report.
-- **Sized to a budget.** Small, medium or full: from two agents per account to one per lane, agreed
+- **Sized to a budget.** Small, medium or full: from three agents per account to one per lane, agreed
   during scope, with a script for the preflight across many accounts.
 - **Briefs you can hand over.** `hunt`, `posture` and `verify` are starting prompts for those
   agents: with kb-agents, a `prompt://` line is the whole brief.

@@ -22,20 +22,26 @@ in proportion to what they read and run, and a team of them spends quickly.
 
 | Tier | Per account | Agents for 1 / 4 / 8 accounts | When |
 |---|---|---|---|
-| Small | 1 hunter (all lanes) + 1 posture auditor (all domains) | 2 / 8 / 16 | Many accounts, a first pass, a tight budget. Default above two accounts |
+| Small | 1 hunter (all lanes) + 2 posture auditors (identity + organisation + data; logging + network + compute + service abuse) | 3 / 12 / 24 | Many accounts, a first pass, a tight budget. Default above two accounts |
 | Medium | 3 hunters (evasion + detections, access, workloads + data + abuse) + 2 or 3 auditors (identity + organisation, logging + data, network + compute + service abuse) | about 6 / 24 / 48 | Production and management accounts, or busy trails |
 | Full | One agent per lane and per domain | 13 / 52 / 104 | One or two accounts that matter most, or an active incident |
 
 Tiers can mix: medium for the accounts that matter most, small for quiet ones. Plus one verifier
 per batch of findings at the end.
 
+Why two posture auditors even in the small tier: one auditor owning all seven domains, on a
+mid-size model, repeatedly read one or two domain pages and worked the rest from memory. Its
+findings looked fine, but its coverage claims didn't rest on the pages' checks. Three or four
+domains each keeps the page-per-domain rule realistic.
+
 Measure before scaling: start the first account, check usage after its agents finish, then size
 the rest from that.
 
 **Models.** Posture work is checklist work and suits a mid-size model (the auditor's default).
 Hunting is judgement: keep the strongest model for production, management and busy accounts, and
-use the mid-size one for quiet accounts. Verifying high and critical findings needs judgement;
-low and medium can go to the mid-size model.
+use the mid-size one for quiet accounts. Verifying is cheap next to hunting: the mid-size model
+suits accounts whose findings are mostly posture gaps; keep the strongest model for verifying
+hunt leads and high or critical findings.
 
 In Claude Code they are `security:threat-hunter`, `security:posture-auditor` and
 `security:finding-verifier`. Served over MCP they appear under the names the server gives them
@@ -65,6 +71,18 @@ known good: CI role ci-deploy from 198.51.100.0/24
 The address depends on how the plugin is served (a gateway may prefix it, a library may be named
 differently): use it as the server's prompt listing spells it. Placeholders in the prompt stay as
 written, so every value goes in your lines.
+
+**Paid reads are denied unless the brief lists them.** Name each one allowed (the credential
+report, Logs Insights up to a cap, Athena up to a cap); "not listed" means "not allowed", Cost
+Explorer included.
+
+**Event history belongs to the hunter.** Its rate limit is per account and region and shared by
+every agent on the account. Posture auditors judge "changed recently" from resource creation and
+modification dates and hand anything that needs the event record to the hunter as a lead.
+
+**Each agent keeps its own files.** Helpers and temp files go under `<run folder>/scripts/<tag>/`
+and raw output under `evidence/<tag>/`, where `<tag>` is the account tag plus the agent's role or
+lane. Two agents writing `sweep.sh` to a shared path overwrite each other's work.
 
 A brief inherits the skill's rules **and its exceptions**: reading the trail's own log files is
 allowed (the provider page says so), and so is anything scope explicitly allows. If scope narrows

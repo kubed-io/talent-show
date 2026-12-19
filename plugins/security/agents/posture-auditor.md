@@ -51,7 +51,8 @@ you took, and go on. If it gives no run folder or no account, stop and say so.
 - A resource the managing platform or IaC creates by design is a note, not a gap, if the scope
   or a local baseline says so. If you only suspect it, report it and say so.
 - Anything created or changed in the window that you can't explain: write it as a lead for the
-  matching hunt lane.
+  matching hunt lane. Use the resources' creation and modification dates; leave event-history
+  sweeps to the hunter, who shares the account's rate limit with you.
 
 ## Limits
 
@@ -63,6 +64,9 @@ you took, and go on. If it gives no run folder or no account, stop and say so.
 - Write only inside the run folder. Every command gets its own `commands.jsonl` line; source the
   provider's `scripts/lib.sh` and use its `run` helper. Finding ids start with the account tag
   from the brief, then the domain prefix (`PRD-IDN-001`).
+- Keep your own helpers and temp files under `<run folder>/scripts/<tag>/` and raw output under
+  `evidence/<tag>/` (`<tag>` = account tag plus your role or lane). Never write to a shared path or
+  a generic name another agent might also use. Use the shipped `lib.sh` as it is; don't edit it.
 - After two auth-shaped failures in a row, re-check your identity. If it fails, stop and report.
 - **Name the profile on every AWS command.** Your shell starts fresh at each tool call: a profile
   you exported earlier is gone, and the call silently reads the default account instead. Use

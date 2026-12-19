@@ -25,8 +25,10 @@ if you run short, finish fewer domains properly and record the rest `not-done`.
 
 Use scanner output, parsed by a script, to find candidates, and confirm each one you report with a
 direct read. A failed read is never a pass. Write one finding per kind of gap, with the resources
-inside it, ranked by what an attacker gains. Anything created or changed inside the audit window
-that you can't explain goes down as a lead for the matching hunt lane. Log every command (the
+inside it, ranked by what an attacker gains. Judge "created or changed inside the audit window" from
+the resources' own creation and modification dates, not from event history: that belongs to the
+hunter, and its rate limit is shared. Anything you can't explain goes down as a lead for the
+matching hunt lane. Paid reads are allowed only if the brief lists them. Log every command (the
 provider's `lib.sh` `run` helper does it) and record coverage per region. Never print a secret and
 never fix anything.
 
