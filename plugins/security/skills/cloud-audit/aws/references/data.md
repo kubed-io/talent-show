@@ -14,7 +14,7 @@ Never read object bodies, rows or secret values. Configuration only.
 | Policies naming outside accounts or `*` | bucket policies; Access Analyzer findings | lead until the account is identified |
 | Replication and its destination | `s3api get-bucket-replication` | An unknown destination account is a lead |
 | Lifecycle rules that delete | `s3api get-bucket-lifecycle-configuration` | A recent deleting rule on a data bucket is a ransom signal |
-| Versioning, and object lock on backups | `s3api get-bucket-versioning`, `get-object-lock-configuration` | medium: decides whether deletion is recoverable |
+| Versioning, and object lock on backups | `s3api get-bucket-versioning`, `get-object-lock-configuration` | By what the bucket holds: [bucket-protection.md](../../references/bucket-protection.md). S3 has no default soft delete, so an unversioned data bucket's deletes are final |
 | Encryption, TLS-only policy, access logging | `get-bucket-encryption`, policy, `get-bucket-logging` | low to medium |
 | Which buckets matter | Names, tags and size (`cloudwatch get-metric-statistics` on `BucketSizeBytes`; a small charge per request), then ask | Rank the rest by this |
 

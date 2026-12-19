@@ -68,6 +68,7 @@ how a lead divides the work and briefs them.
 | Concluding from the first page of results | Paginate, or say what was sampled |
 | Loading a scanner's whole output into context | Parse it with a script; read the summary and the failures you follow up |
 | Writing the report from memory of the run | Build it from the ledger files |
+| Flagging every unversioned bucket, or none | Decide by what the bucket holds; log buckets need a retention lock. [bucket-protection.md](references/bucket-protection.md) |
 
 ## Add what you learn
 

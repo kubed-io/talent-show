@@ -14,7 +14,7 @@ memory. One file, `report.md`, in this order.
 | 7 | Posture findings | Gaps by domain, most severe first |
 | 8 | Recommendations | Ordered: contain, then close the way in, then harden, then improve detection. Each names its findings |
 | 9 | Indicators | Source addresses, user agents, key ids (masked), principal and resource names an attacker created, domains, image names |
-| 10 | Appendix | Explained notes, dropped findings and why, the command log's location and checksum file |
+| 10 | Appendix | Explained notes, dropped findings and why, exceptions with their reason (for example buckets left unversioned by [bucket-protection.md](bucket-protection.md)), the command log's location and checksum file |
 
 ## Coverage table
 
