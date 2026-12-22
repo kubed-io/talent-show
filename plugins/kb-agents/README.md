@@ -23,7 +23,7 @@ so auto mode reviews what was sent, and the caller never reads the prompt. Place
 written.
 
 A Bash command may name any resource a connected server serves where a file path goes:
-`python3 skill://drawio/drawio/scripts/check.py f`, `jq .workflows n8n://instance/context`. The
+`python3 skill://drawio/xml/scripts/check.py f`, `jq .workflows n8n://instance/context`. The
 mod reads it into the session's scratchpad and the command runs on that copy, so a large resource
 can be searched with `jq` or `grep` instead of read whole. `http(s)://`, `file://` and schemes no
 server lists are left to the command. Text resources only. In auto mode the first such call comes

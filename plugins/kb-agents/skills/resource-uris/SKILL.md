@@ -2,7 +2,7 @@
 name: resource-uris
 description: >-
   kb-agents is on: Bash takes an MCP resource URI where a file path goes (python3
-  skill://drawio/drawio/scripts/check.py, grep -n x n8n+n8n://agents/reference), and an Agent
+  skill://drawio/xml/scripts/check.py, grep -n x n8n+n8n://agents/reference), and an Agent
   prompt or SendMessage whose first line is a prompt:// URI reaches the agent as that prompt's
   text. Read this before handing a subagent a prompt:// or running a skill's script.
 ---
@@ -17,7 +17,7 @@ kb-agents reads everything through this session's own MCP connections, with
 Where a file path goes, name the resource:
 
 ```bash
-python3 skill://drawio/drawio/scripts/check.py diagram.drawio
+python3 skill://drawio/xml/scripts/check.py diagram.drawio
 head -40 n8n+n8n://instance/context
 grep -n mutate_agent n8n+n8n://agents/reference
 head -20 prompt://superpowers/ultrapowers/review-came-in.md

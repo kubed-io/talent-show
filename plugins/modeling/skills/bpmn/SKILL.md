@@ -88,10 +88,10 @@ Open only the one you need.
 
 ## Drawing it
 
-To draw BPMN in draw.io, use the **drawio** skill (`skill://drawio/drawio/SKILL.md`,
-plugin `drawio` in this marketplace). Its `references/diagrams/bpmn.md` has the
+To draw BPMN in draw.io, use the `drawio` plugin: its **diagram-types** skill's
+[bpmn page](skill://drawio/diagram-types/references/bpmn.md) has the
 shape and edge styles that render. This skill says what the diagram must mean. The
-drawio skill says how to get it on the page.
+drawio plugin says how to get it on the page.
 
 ## Business rules and vocabulary
 

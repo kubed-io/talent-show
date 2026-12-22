@@ -109,6 +109,12 @@ behaviours as blocks and their parameters on a bdd
 | Allocation table, traceability matrix | A `«table»` or `«matrix»` view | Not part of the diagram taxonomy ([A.1](https://www.omg.org/spec/SysML/1.7/PDF#page=225), [A.2](https://www.omg.org/spec/SysML/1.7/PDF#page=229)) |
 | Title (of a diagram) | Heading | Kind, element type, element name and diagram name ([A.1](https://www.omg.org/spec/SysML/1.7/PDF#page=227)) |
 
+## Tools
+
+| Tool | Page |
+|---|---|
+| draw.io | [drawio › diagram-types › sysml](skill://drawio/diagram-types/references/sysml.md): shapes, styles and layout in draw.io |
+
 ## Neighbours
 
 - [v1-structure.md](v1-structure.md): what goes on a bdd, ibd and par.

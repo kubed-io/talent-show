@@ -122,6 +122,12 @@ tokens carry no data; object tokens carry a value, or none (a null token)
 | Flowchart | Activity diagram | Activities are concurrent token flow, not a single thread of control ([15.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=415)) |
 | Sync bar | Fork or join | Same bar, opposite job; say which ([15.3.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=433)) |
 
+## Tools
+
+| Tool | Page |
+|---|---|
+| draw.io | [drawio › diagram-types › uml-activity](skill://drawio/diagram-types/references/uml-activity.md): shapes, styles and layout in draw.io |
+
 ## Neighbours
 
 - [state-machine.md](state-machine.md) when the thing reacts to events in states

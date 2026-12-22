@@ -93,6 +93,12 @@ Annex A files it under clause 11, but most of its notation is defined in clauses
 | Enum | Enumeration | Keyword `«enumeration»` ([10.2.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=210)) |
 | Uses (any dashed arrow) | Dependency, or Usage when it is `«use»` | Usage is one kind of Dependency, among Abstraction, Realization and others ([7.7.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=80)) |
 
+## Tools
+
+| Tool | Page |
+|---|---|
+| draw.io | [drawio › diagram-types › uml-class](skill://drawio/diagram-types/references/uml-class.md): shapes, styles and layout in draw.io |
+
 ## Neighbours
 
 - [object.md](object.md): instances and links of these classes at one moment.

@@ -98,7 +98,8 @@ reference file lists the ones found).
 - Requirements say what a system must do. Business rules and the vocabulary of the
   business belong to the **sbvr** skill.
 - Business processes across organisations are better in BPMN (the **bpmn** skill).
-- To draw: the **drawio** skill. v1 is mostly UML shapes there (`references/style.md`).
+- To draw: the `drawio` plugin's [sysml page](skill://drawio/diagram-types/references/sysml.md)
+  in its **diagram-types** skill.
 
 ## Common mistakes
 

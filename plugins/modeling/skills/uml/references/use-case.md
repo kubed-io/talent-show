@@ -93,6 +93,12 @@ from the element that depends on the other.
 | Sub-use case | Included use case, or extension | Say which relationship. They differ in direction and in whether they always run |
 | Use case (for a feature or a screen) | Use case only for a complete, valued interaction | The result must be observable and of value to an Actor ([18.2.5](https://www.omg.org/spec/UML/2.5.1/PDF#page=691)) |
 
+## Tools
+
+| Tool | Page |
+|---|---|
+| draw.io | [drawio › diagram-types › uml-use-case](skill://drawio/diagram-types/references/uml-use-case.md): shapes, styles and layout in draw.io |
+
 ## Neighbours
 
 - Steps of one use case: [activity.md](activity.md) for flow, [sequence.md](sequence.md)

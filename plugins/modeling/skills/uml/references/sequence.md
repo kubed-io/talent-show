@@ -116,6 +116,12 @@ receive" and general orderings. Vertical distance is not time
 | Condition | Guard (InteractionConstraint) | ([17.6.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=627)) |
 | Sub-diagram, call | InteractionUse (`ref`) | ([17.7.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=633)) |
 
+## Tools
+
+| Tool | Page |
+|---|---|
+| draw.io | [drawio › diagram-types › uml-sequence](skill://drawio/diagram-types/references/uml-sequence.md): shapes, styles and layout in draw.io |
+
 ## Neighbours
 
 - [communication.md](communication.md): the same interaction drawn around links

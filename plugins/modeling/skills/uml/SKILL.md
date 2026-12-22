@@ -78,8 +78,9 @@ books leave out object or timing diagrams. Annex A of 2.5.1 lists 14.
 
 ## Drawing it
 
-In draw.io, use the **drawio** skill (`skill://drawio/drawio/SKILL.md`). Its
-`references/style.md` has UML edge styles (inheritance, realization, composition) and
+In draw.io, use the `drawio` plugin: its **diagram-types** skill has a page per common UML
+diagram ([skill://drawio/diagram-types/SKILL.md](skill://drawio/diagram-types/SKILL.md)), and each
+reference here links to its page under **Tools**. Its **style** skill has edge styles and
 the actor and lifeline shapes. In text, PlantUML and Mermaid can draw most of these
 diagrams. Neither is part of UML, and both cut corners: check what they render
 against the notation in the matching reference here.

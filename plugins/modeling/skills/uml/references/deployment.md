@@ -72,6 +72,12 @@ Annex A gives the frame kind `deployment`, short form `dep`
 - What is deployed. The metamodel deploys only DeployedArtifacts: artifacts or instance specifications ([19.5.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=703), [19.5.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=704)). The Nodes text speaks of components being deployed to execution environments ([19.4.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=700)). Model it as an artifact that manifests the component.
 - Names. The text says "DeployedTarget" and "DeploymentArtifact" ([19.2.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=695), [19.2.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=696)); the metaclasses are DeploymentTarget and DeployedArtifact ([19.5.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=703), [19.5.6](https://www.omg.org/spec/UML/2.5.1/PDF#page=705)).
 
+## Tools
+
+| Tool | Page |
+|---|---|
+| draw.io | [drawio › diagram-types › uml-deployment](skill://drawio/diagram-types/references/uml-deployment.md): shapes, styles and layout in draw.io |
+
 ## Neighbours
 
 - [component.md](component.md): the components that artifacts manifest.
