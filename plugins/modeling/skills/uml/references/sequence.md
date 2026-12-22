@@ -120,7 +120,7 @@ receive" and general orderings. Vertical distance is not time
 
 | Tool | Page |
 |---|---|
-| draw.io | [drawio › diagram-types › uml-sequence](skill://drawio/diagram-types/references/uml-sequence.md): shapes, styles and layout in draw.io |
+| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/uml-sequence.md`: shapes, styles and layout in draw.io |
 
 ## Neighbours
 

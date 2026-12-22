@@ -85,6 +85,24 @@ restyles, one fresh review):
   BPMN check skips.
 - **The generator-script pattern is named in `xml`.** Every draw run wrote one unasked.
 
+Links, after a pass over how each form survives (kubed-harness, providers skill,
+`claude/references/plugins.md`, "Links between skills", has the tests):
+
+- **Inside a plugin, relative links.** They resolve from the skill's folder when installed and
+  against the `skill://` URI when served.
+- **Across plugins, `[uml](modeling:uml)`.** Installed, it is the Skill tool's name. Served, kb
+  rewrites it to the skill's address in the caller's library. The hard `skill://` addresses this
+  PR first used were dead outside the drawio library, and an older one was dead live:
+  `skill://kb/modeling/sbvr/SKILL.md` read "Resource not found" through the drawio route.
+- **The rule links its skills by name too,** instead of naming them in bold.
+- **The launchers pass their brief with `@${CLAUDE_PLUGIN_ROOT}/prompts/<brief>.md`,** not
+  `awk`, so they need no Bash permission. A forked command's subagent received the included
+  brief (tested 2.1.341).
+- **What kb doesn't do yet** went to the agent-flow session to file: render `plugin:skill` in a
+  skill's reference files and in rules (today only a root `SKILL.md`, agent and command bodies),
+  and inline `@${CLAUDE_PLUGIN_ROOT}/…` the way Claude Code does, in quick-mcp so every server on
+  it gets it. Until then a `modeling:uml` in a reference reaches a kb reader as a plain name.
+
 ## After merge (cluster)
 
 - The drawio entry in `ai/mcp/mcp-kb/config.yaml`: `prompts: ["prompts/**/*.md", "commands/note.md"]`,

@@ -2,7 +2,7 @@
 
 Replaceable parts of a system and the interfaces they offer and need: components, provided
 and required interfaces, ports, and the connectors that wire them.
-What the diagram means, and its rules: [modeling › uml › component](skill://drawio/modeling/uml/references/component.md).
+What the diagram means, and its rules: the [uml](modeling:uml) skill's `references/component.md`.
 
 ## Shapes
 

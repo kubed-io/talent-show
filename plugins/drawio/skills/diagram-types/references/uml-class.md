@@ -2,7 +2,7 @@
 
 Classes, interfaces and enumerations and how they relate: the static structure of a system
 or a domain. A SysML bdd is drawn the same way ([sysml.md](sysml.md)).
-What the diagram means, and its rules: [modeling › uml › class](skill://drawio/modeling/uml/references/class.md).
+What the diagram means, and its rules: the [uml](modeling:uml) skill's `references/class.md`.
 
 ## Shapes
 

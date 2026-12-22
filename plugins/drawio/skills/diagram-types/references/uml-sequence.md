@@ -2,7 +2,7 @@
 
 Which messages pass between participants, in time order: lifelines side by side, messages
 top to bottom, fragments for branches and loops.
-What the diagram means, and its rules: [modeling › uml › sequence](skill://drawio/modeling/uml/references/sequence.md).
+What the diagram means, and its rules: the [uml](modeling:uml) skill's `references/sequence.md`.
 
 ## Shapes
 

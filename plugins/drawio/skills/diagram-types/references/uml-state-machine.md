@@ -2,7 +2,7 @@
 
 Which states one object or system goes through, and which events move it between them:
 states, pseudostates and labelled transitions, nested in composite states and regions.
-What the diagram means, and its rules: [modeling › uml › state machine](skill://drawio/modeling/uml/references/state-machine.md).
+What the diagram means, and its rules: the [uml](modeling:uml) skill's `references/state-machine.md`.
 
 ## Shapes
 

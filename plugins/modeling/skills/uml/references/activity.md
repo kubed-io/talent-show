@@ -126,7 +126,7 @@ tokens carry no data; object tokens carry a value, or none (a null token)
 
 | Tool | Page |
 |---|---|
-| draw.io | [drawio › diagram-types › uml-activity](skill://drawio/diagram-types/references/uml-activity.md): shapes, styles and layout in draw.io |
+| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/uml-activity.md`: shapes, styles and layout in draw.io |
 
 ## Neighbours
 

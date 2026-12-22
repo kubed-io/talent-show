@@ -2,7 +2,7 @@
 
 What is done in what order: actions joined by control and object flows, with decisions,
 forks, partitions and the objects passed between steps.
-What the diagram means, and its rules: [modeling › uml › activity](skill://drawio/modeling/uml/references/activity.md).
+What the diagram means, and its rules: the [uml](modeling:uml) skill's `references/activity.md`.
 
 ## Shapes
 

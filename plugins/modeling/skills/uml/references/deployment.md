@@ -76,7 +76,7 @@ Annex A gives the frame kind `deployment`, short form `dep`
 
 | Tool | Page |
 |---|---|
-| draw.io | [drawio › diagram-types › uml-deployment](skill://drawio/diagram-types/references/uml-deployment.md): shapes, styles and layout in draw.io |
+| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/uml-deployment.md`: shapes, styles and layout in draw.io |
 
 ## Neighbours
 

@@ -2,7 +2,7 @@
 
 What a system offers to the people and systems around it: actors, use cases, the subject
 they belong to, and include, extend and generalization between them.
-What the diagram means, and its rules: [modeling › uml › use case](skill://drawio/modeling/uml/references/use-case.md).
+What the diagram means, and its rules: the [uml](modeling:uml) skill's `references/use-case.md`.
 
 ## Shapes
 

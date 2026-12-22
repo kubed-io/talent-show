@@ -97,7 +97,7 @@ from the element that depends on the other.
 
 | Tool | Page |
 |---|---|
-| draw.io | [drawio › diagram-types › uml-use-case](skill://drawio/diagram-types/references/uml-use-case.md): shapes, styles and layout in draw.io |
+| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/uml-use-case.md`: shapes, styles and layout in draw.io |
 
 ## Neighbours
 

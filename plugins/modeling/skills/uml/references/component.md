@@ -76,7 +76,7 @@ kind `component`, short form `cmp` ([PDF page 726](https://www.omg.org/spec/UML/
 
 | Tool | Page |
 |---|---|
-| draw.io | [drawio › diagram-types › uml-component](skill://drawio/diagram-types/references/uml-component.md): shapes, styles and layout in draw.io |
+| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/uml-component.md`: shapes, styles and layout in draw.io |
 
 ## Neighbours
 

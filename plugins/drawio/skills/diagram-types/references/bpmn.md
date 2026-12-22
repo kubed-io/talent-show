@@ -3,7 +3,7 @@
 Business processes in BPMN 2.0: Pools and Lanes, Tasks, Events and Gateways joined by
 Sequence and Message Flows. What a BPMN diagram must *mean* (which event goes where, when
 a gateway is needed, what the terms are) is in the `modeling` plugin's
-[bpmn skill](skill://drawio/modeling/bpmn/SKILL.md). Read it before drawing anything
+[bpmn](modeling:bpmn) skill. Read it before drawing anything
 beyond a sketch. This page is only how to draw BPMN in draw.io. No import needed: the
 styles make the editor load the library. From `Sidebar-BPMN.js`.
 

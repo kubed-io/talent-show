@@ -3,8 +3,7 @@ description: Tidy the layout of a page of the open draw.io diagram (overlaps, lo
 argument-hint: "<document and page>"
 context: fork
 agent: drawio:diagrammer
-allowed-tools: Bash(awk *)
 ---
-!`awk 'f>=2; /^---$/{f++}' ${CLAUDE_PLUGIN_ROOT}/prompts/tidy.md`
+@${CLAUDE_PLUGIN_ROOT}/prompts/tidy.md
 
 The task: $ARGUMENTS

@@ -97,7 +97,7 @@ Annex A files it under clause 11, but most of its notation is defined in clauses
 
 | Tool | Page |
 |---|---|
-| draw.io | [drawio › diagram-types › uml-class](skill://drawio/diagram-types/references/uml-class.md): shapes, styles and layout in draw.io |
+| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/uml-class.md`: shapes, styles and layout in draw.io |
 
 ## Neighbours
 

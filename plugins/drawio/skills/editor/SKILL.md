@@ -149,7 +149,7 @@ Load only the one you need.
 | Colour, fonts, sizes, spacing, layout, edge routing, a key, the review by eye | [style](../style/SKILL.md) |
 | A particular kind of diagram: its shapes, styles and layout in draw.io | [diagram-types](../diagram-types/SKILL.md), one page per kind |
 | Writing or checking `.drawio` XML, tables, decoding, custom stencils | [xml](../xml/SKILL.md) |
-| What a BPMN, UML or SysML diagram must mean | the `modeling` plugin's skills: `skill://drawio/modeling/<bpmn, uml, sysml>/SKILL.md` |
+| What a BPMN, UML or SysML diagram must mean | the `modeling` plugin's [bpmn](modeling:bpmn), [uml](modeling:uml) and [sysml](modeling:sysml) skills |
 | Anything else: a style key, an icon name, CSV import, embed mode | [references/docs-map.md](references/docs-map.md). Look it up rather than guess |
 
 ## Common mistakes

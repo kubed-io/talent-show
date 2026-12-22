@@ -2,7 +2,7 @@
 
 Where the software runs: nodes, devices and execution environments as 3D boxes, the
 artifacts deployed on them, and the communication paths between them.
-What the diagram means, and its rules: [modeling › uml › deployment](skill://drawio/modeling/uml/references/deployment.md).
+What the diagram means, and its rules: the [uml](modeling:uml) skill's `references/deployment.md`.
 
 ## Shapes
 

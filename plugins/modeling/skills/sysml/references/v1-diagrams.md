@@ -113,7 +113,7 @@ behaviours as blocks and their parameters on a bdd
 
 | Tool | Page |
 |---|---|
-| draw.io | [drawio › diagram-types › sysml](skill://drawio/diagram-types/references/sysml.md): shapes, styles and layout in draw.io |
+| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/sysml.md`: shapes, styles and layout in draw.io |
 
 ## Neighbours
 

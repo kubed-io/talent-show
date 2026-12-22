@@ -3,7 +3,7 @@
 Systems models in SysML v1: block definition (`bdd`), internal block (`ibd`), parametric
 (`par`), requirement (`req`), activity, sequence, state machine, use case and package
 diagrams, each in a frame. draw.io's SysML library is v1 only.
-What the diagram means, and its rules: [modeling › sysml](skill://drawio/modeling/sysml/SKILL.md).
+What the diagram means, and its rules: the [sysml](modeling:sysml) skill.
 
 ## Shapes
 

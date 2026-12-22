@@ -15,15 +15,15 @@ the meaning and the rules of a notation, each page links to its skill in the
 
 | Kind | Page | What it means |
 |---|---|---|
-| BPMN process, collaboration | [bpmn](references/bpmn.md) | [modeling › bpmn](skill://drawio/modeling/bpmn/SKILL.md) |
-| UML class | [uml-class](references/uml-class.md) | [modeling › uml › class](skill://drawio/modeling/uml/references/class.md) |
-| UML use case | [uml-use-case](references/uml-use-case.md) | [modeling › uml › use case](skill://drawio/modeling/uml/references/use-case.md) |
-| UML sequence | [uml-sequence](references/uml-sequence.md) | [modeling › uml › sequence](skill://drawio/modeling/uml/references/sequence.md) |
-| UML activity | [uml-activity](references/uml-activity.md) | [modeling › uml › activity](skill://drawio/modeling/uml/references/activity.md) |
-| UML state machine | [uml-state-machine](references/uml-state-machine.md) | [modeling › uml › state machine](skill://drawio/modeling/uml/references/state-machine.md) |
-| UML component | [uml-component](references/uml-component.md) | [modeling › uml › component](skill://drawio/modeling/uml/references/component.md) |
-| UML deployment | [uml-deployment](references/uml-deployment.md) | [modeling › uml › deployment](skill://drawio/modeling/uml/references/deployment.md) |
-| SysML | [sysml](references/sysml.md) | [modeling › sysml](skill://drawio/modeling/sysml/SKILL.md) |
+| BPMN process, collaboration | [bpmn](references/bpmn.md) | [bpmn](modeling:bpmn) |
+| UML class | [uml-class](references/uml-class.md) | [uml](modeling:uml), its `references/class.md` |
+| UML use case | [uml-use-case](references/uml-use-case.md) | [uml](modeling:uml), its `references/use-case.md` |
+| UML sequence | [uml-sequence](references/uml-sequence.md) | [uml](modeling:uml), its `references/sequence.md` |
+| UML activity | [uml-activity](references/uml-activity.md) | [uml](modeling:uml), its `references/activity.md` |
+| UML state machine | [uml-state-machine](references/uml-state-machine.md) | [uml](modeling:uml), its `references/state-machine.md` |
+| UML component | [uml-component](references/uml-component.md) | [uml](modeling:uml), its `references/component.md` |
+| UML deployment | [uml-deployment](references/uml-deployment.md) | [uml](modeling:uml), its `references/deployment.md` |
+| SysML | [sysml](references/sysml.md) | [sysml](modeling:sysml) |
 | ArchiMate | [archimate](references/archimate.md) | — |
 | System and cloud architecture (AWS, GCP, Azure) | [architecture](references/architecture.md) | — |
 | Kubernetes | [kubernetes](references/kubernetes.md) | — |
@@ -32,8 +32,8 @@ the meaning and the rules of a notation, each page links to its skill in the
 | Floor plan, site plan | [floorplan](references/floorplan.md) | — |
 | Illustration, scene, icon | [illustration](references/illustration.md) | — |
 
-Links into the `modeling` plugin use kb's address in the drawio library; behind a
-gateway, read them at `skill://kb/drawio/…`.
+A `modeling:<skill>` link names the skill: load it with the Skill tool, or, where
+mcp-kb serves this plugin, read the address it renders to.
 
 For how any diagram should look (colour, fonts, spacing, flow, routing), read the
 [style](../style/SKILL.md) skill: its [by-diagram-type](../style/references/by-diagram-type.md)

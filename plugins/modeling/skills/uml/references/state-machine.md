@@ -143,7 +143,7 @@ model ill formed; give it an `[else]` ([14.2.3.7](https://www.omg.org/spec/UML/2
 
 | Tool | Page |
 |---|---|
-| draw.io | [drawio › diagram-types › uml-state-machine](skill://drawio/diagram-types/references/uml-state-machine.md): shapes, styles and layout in draw.io |
+| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/uml-state-machine.md`: shapes, styles and layout in draw.io |
 
 ## Neighbours
 
