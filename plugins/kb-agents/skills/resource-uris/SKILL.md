@@ -4,7 +4,8 @@ description: >-
   kb-agents is on: Bash takes an MCP resource URI where a file path goes (python3
   skill://drawio/xml/scripts/check.py, grep -n x n8n+n8n://agents/reference), and an Agent
   prompt or SendMessage whose first line is a prompt:// URI reaches the agent as that prompt's
-  text. Read this before handing a subagent a prompt:// or running a skill's script.
+  text. A skill linked by name (drawio:style) loads with the Skill tool even when only a server
+  serves it. Read this before handing a subagent a prompt:// or running a skill's script.
 ---
 
 # Resource URIs
@@ -51,6 +52,15 @@ The agent receives "kb-agents read this prompt from <uri>:", the prompt's text, 
 You never read the prompt yourself, and the call stays as you wrote it, so auto mode reviews
 just that. Placeholders (`{{ name }}`, `$ARGUMENTS`) stay as written: put their values in your
 lines. Behind a gateway the URI carries its prefix (`kb+prompt://drawio/…`).
+
+## A skill by its name
+
+Skills link to each other by name: `[style](drawio:style)`, `[uml](modeling:uml)`. Load one
+with the Skill tool, `skill: drawio:style`. When no installed plugin has it, Claude Code says
+"Unknown skill", and kb-agents answers instead with the `SKILL.md` a connected server serves
+at `…/drawio/style/SKILL.md`, behind a line naming that address. The skill's own links are
+relative to it: read them with `ReadMcpResourceTool`. An installed plugin's skill always wins,
+and a refused call stays refused.
 
 ## Subagents in the background
 

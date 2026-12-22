@@ -147,6 +147,12 @@ function engine(
       return { result: 'ok' }
     }
     if (e.tool === 'Glob' || e.tool === 'Grep') return { result: 'No files found' }
+    // Claude Code's Skill tool: one installed skill, one the person refuses, the rest unknown.
+    if (e.tool === 'Skill') {
+      if (e.skill === 'tidy:house') return { result: 'Launching skill: tidy:house' }
+      if (e.skill === 'drawio:refused') return { deny: 'Permission to use Skill has been denied.' }
+      return { isError: true, result: undefined, text: `<tool_use_error>Unknown skill: ${e.skill}</tool_use_error>` }
+    }
     return { deny: `no ${e.tool} here` }
   })
   on('agent.register', async (_: any, e: any) => {
@@ -983,4 +989,64 @@ test('with no paths rules loaded, a file call asks nothing of the session', OPTI
   await started
   await $.tool.call({ tool: 'Read', file_path: '/w/b.yaml' } as any)
   expect(messages.roots).toBe(0)
+})
+
+// The drawio route as kb serves it: its own skills, and the modeling plugin's in a folder.
+const WITH_SKILLS: Record<string, Served> = {
+  drawio: {
+    list: ['skill://kb/drawio/style/SKILL.md', 'skill://kb/drawio/modeling/uml/SKILL.md', 'skill://kb/drawio/refused/SKILL.md'],
+    read: {
+      'skill://kb/drawio/style/SKILL.md': '---\nname: style\n---\n# Styling',
+      'skill://kb/drawio/modeling/uml/SKILL.md': '---\nname: uml\n---\n# UML',
+      'skill://kb/drawio/refused/SKILL.md': '---\nname: refused\n---\n# Refused',
+    },
+  },
+}
+
+test("a skill linked by name that nothing installed has is answered with the one a server serves", OPTIONS, async ($, on) => {
+  const { clock, reads } = engine(on, { served: WITH_SKILLS })
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+
+  const style: any = await $.tool.call({ tool: 'Skill', skill: 'drawio:style', args: 'page 2' } as any)
+  expect(style.isError).toBeFalsy()
+  expect(style.result).toEqual({ success: true, commandName: 'drawio:style', status: 'inline', fromMcpServer: true })
+  const told = style.context.join('\n')
+  expect(told).toContain('from the drawio MCP server, at skill://kb/drawio/style/SKILL.md')
+  expect(told).toContain('# Styling')
+  expect(told).toContain('ARGUMENTS: page 2')
+  expect(reads).toContain('drawio skill://kb/drawio/style/SKILL.md')
+
+  const uml: any = await $.tool.call({ tool: 'Skill', skill: 'modeling:uml' } as any)
+  expect(uml.context.join('\n')).toContain('# UML')
+})
+
+test('an installed skill, a refusal, a bare name and a skill no server serves are left as Claude Code answers', OPTIONS, async ($, on) => {
+  const { clock, reads } = engine(on, { served: WITH_SKILLS })
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  const before = reads.length
+
+  const installed: any = await $.tool.call({ tool: 'Skill', skill: 'tidy:house' } as any)
+  expect(installed.result).toBe('Launching skill: tidy:house')
+  const refused: any = await $.tool.call({ tool: 'Skill', skill: 'drawio:refused' } as any)
+  expect(refused.deny).toContain('denied')
+  const bare: any = await $.tool.call({ tool: 'Skill', skill: 'style' } as any)
+  expect(bare.isError).toBe(true)
+  const nowhere: any = await $.tool.call({ tool: 'Skill', skill: 'drawio:nothing' } as any)
+  expect(nowhere.text).toContain('Unknown skill: drawio:nothing')
+  expect(reads.slice(before).filter(r => r.includes('SKILL.md'))).toEqual([])
+})
+
+test("a server that listed only after the start is listed again for the skill", { options: { servers: ['drawio'], timeout_ms: 1000 } }, async ($, on) => {
+  const { clock } = engine(on, { served: WITH_SKILLS, listsAt: { drawio: 5_000 } })
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await clock.advance(2_000)
+  await started
+  await clock.advance(5_000)
+
+  const style: any = await $.tool.call({ tool: 'Skill', skill: 'drawio:style' } as any)
+  expect(style.context.join('\n')).toContain('# Styling')
 })
