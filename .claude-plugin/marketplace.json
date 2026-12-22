@@ -19,6 +19,22 @@
       ]
     },
     {
+      "name": "modeling",
+      "source": "./plugins/modeling",
+      "description": "Modelling standards from the OMG for agents: the terms, the rules a model must follow, and links to the page of the spec that says so. bpmn: BPMN 2.0.2 processes, with a glossary that catches misused terms, the event and marker tables, execution semantics, BPMN XML and a .bpmn checker. sbvr: SBVR 1.5 business vocabularies and rules in Structured English. uml: UML 2.5.1, one reference per diagram type. sysml: SysML 2.0 on KerML and SysML 1.7, and how a v1 model maps to v2. Each skill ships a script that searches its spec's PDF.",
+      "category": "diagrams",
+      "keywords": [
+        "modeling",
+        "omg",
+        "uml",
+        "bpmn",
+        "sbvr",
+        "sysml",
+        "business-rules",
+        "systems-engineering"
+      ]
+    },
+    {
       "name": "ultrapowers",
       "source": "./plugins/ultrapowers",
       "description": "The turns of an issue-to-pull-request agent flow, as prompts on top of superpowers: draft the spec, plan once it is approved, build the plan a task at a time, answer failed checks and reviews, review the change with a security pass by a subagent, assess a bug without fixing it, carry an issue through its sub-issues, and follow up a Renovate pull request.",

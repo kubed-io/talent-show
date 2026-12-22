@@ -41,6 +41,38 @@ the diagram you have open: one new box, one re-pointed arrow, while you watch. N
 
 ---
 
+## 📐 modeling
+
+The [OMG](https://www.omg.org) modelling standards, for agents that read, draw and
+review models: [BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN) for
+processes, [SBVR 1.5](https://www.omg.org/spec/SBVR/1.5/About-SBVR) for business
+vocabularies and rules, [UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/About-UML)
+for its 14 diagram types, and [SysML](https://www.omg.org/spec/SysML/) for systems
+engineering, both the new 2.0 and the 1.7 most tools still speak. Each skill is
+checked against its specification.
+
+- **The right word, and the page that says so.** Glossaries that catch a misused term
+  ("that's a Message Flow, not a Sequence Flow") and link the clause straight into
+  the spec's PDF.
+- **What a model does, not only how it looks.** BPMN's execution semantics, SBVR's
+  definitional versus behavioural rules, one reference per UML diagram type, and
+  SysML v2's definitions and usages.
+- **SysML v1 or v2, said out loud.** Every answer says which language it means, and a
+  mapping takes a v1 model's blocks, ports and requirements to their v2 counterparts.
+- **One rule in both models.** SBVR owns the rule. The BPMN process names it at the
+  gateway or task that enforces it.
+- **Search the spec.** Each skill's script fetches its PDF once and finds any phrase,
+  with its clause and a page link.
+- **Check a `.bpmn` file.** It catches what the XML Schema lets through: flows across
+  Pools, dangling references, a non-interrupting error. It reports no errors on the
+  [OMG interchange test models](https://github.com/bpmn-miwg/bpmn-miwg-test-suite).
+- **Drawn with drawio.** The drawio plugin has the BPMN styles that render, and the
+  skills link to each other.
+
+[`plugins/modeling`](https://github.com/kubed-io/talent-show/tree/main/plugins/modeling/skills)
+
+---
+
 ## ⚡ ultrapowers
 
 The turns of an issue-to-pull-request agent flow, as prompts on top of

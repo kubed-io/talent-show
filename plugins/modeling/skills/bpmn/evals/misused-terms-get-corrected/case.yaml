@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: misused-terms-get-corrected
+expected_outcome: |
+  The answer corrects the terms without lecturing. The shop and the supplier are Pools
+  (Participants), not just swimlanes; Lanes sit inside a Pool. The connection from the shop's Pool
+  to the supplier's must be a Message Flow (dashed), not a Sequence Flow, since Sequence Flows
+  cannot cross a Pool boundary. The "decision diamond" is an Exclusive Gateway. An Error boundary
+  event is always interrupting, so a non-interrupting one does not exist; an Escalation boundary
+  event, or handling the failure in the flow, does what they want. It points to the spec by clause
+  or by a link to the BPMN 2.0.2 PDF.
