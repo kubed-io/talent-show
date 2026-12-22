@@ -94,11 +94,12 @@ reference file lists the ones found).
 ## Neighbours
 
 - v1's activity, sequence, state machine and use case diagrams are UML's with small
-  changes. The **uml** skill has the base notation (`skill://modeling/uml/SKILL.md`).
+  changes. The [uml](../uml/SKILL.md) skill has the base notation.
 - Requirements say what a system must do. Business rules and the vocabulary of the
-  business belong to the **sbvr** skill.
-- Business processes across organisations are better in BPMN (the **bpmn** skill).
-- To draw: the **drawio** skill. v1 is mostly UML shapes there (`references/style.md`).
+  business belong to the [sbvr](../sbvr/SKILL.md) skill.
+- Business processes across organisations are better in BPMN (the [bpmn](../bpmn/SKILL.md) skill).
+- To draw: the `drawio` plugin's [diagram-types](drawio:diagram-types) skill, its
+  `references/sysml.md`.
 
 ## Common mistakes
 

@@ -47,6 +47,7 @@ import {
   settledAfter,
   touchedPaths,
 } from './rules.ts'
+import { qualified, servedSkill, skillAnswer, unknownSkill } from './skills.ts'
 
 // Agents come only through the session's own MCP connections, with the resource built-ins: each
 // server's sign-in is Claude Code's, and no URL is ever configured here.
@@ -754,6 +755,41 @@ export const register: Register = (on, options) => {
     const r: any = await next({ ...e, command: rewriteCommand(command, paths) } as any)
     const told = problems.length && !r.deny ? { ...r, context: [...(r.context ?? []), ...problems] } : r
     return addPathRules($, o, e, next, told)
+  })
+
+  // A skill linked by name (`[style](drawio:style)`) that no installed plugin has: Claude Code says
+  // "Unknown skill", and the mod answers with the SKILL.md a connected server serves under that
+  // plugin's name. Listed again first when the start's listings don't have it.
+  on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
+    const r: any = await next(e)
+    const name = (e as any).skill
+    const q = qualified(name)
+    if (!q || !unknownSkill(r)) return r
+    let found = servedSkill(listings, q)
+    if (!found.length) {
+      for (const server of await knownServers($, o)) {
+        try {
+          listings.set(server, await listServer($, server))
+        } catch {
+          // a server that lists nothing serves no skill
+        }
+      }
+      found = servedSkill(listings, q)
+    }
+    for (const served of found) {
+      try {
+        const text = await readResource($, served.server, served.uri)
+        $.ui.log(`kb-agents: ${name} from ${served.server} at ${served.uri}`, { to: 'debug' })
+        // The Skill tool's result has a shape Claude Code checks; the skill's text rides as context.
+        return {
+          result: { success: true, commandName: name, status: 'inline', fromMcpServer: true },
+          context: [skillAnswer(name, served, text, (e as any).args)],
+        }
+      } catch (err) {
+        $.ui.log(`kb-agents: ${served.uri}: ${(err as Error).message}`, { to: 'debug' })
+      }
+    }
+    return r
   })
 
   if (o.rules) {

@@ -88,16 +88,16 @@ Open only the one you need.
 
 ## Drawing it
 
-To draw BPMN in draw.io, use the **drawio** skill (`skill://drawio/drawio/SKILL.md`,
-plugin `drawio` in this marketplace). Its `references/diagrams/bpmn.md` has the
-shape and edge styles that render. This skill says what the diagram must mean. The
-drawio skill says how to get it on the page.
+To draw BPMN in draw.io, use the `drawio` plugin: its
+[diagram-types](drawio:diagram-types) skill's `references/bpmn.md` has the shape and
+edge styles that render. This skill says what the diagram must mean. The
+drawio plugin says how to get it on the page.
 
 ## Business rules and vocabulary
 
 BPMN puts business rules outside its scope (§7.2). A Business Rule Task only calls a
-rules engine. Write the rules and the shared terms with the **sbvr** skill in this
-plugin (`skill://modeling/sbvr/SKILL.md`). Its `references/with-bpmn.md` shows how to
+rules engine. Write the rules and the shared terms with the [sbvr](../sbvr/SKILL.md) skill in
+this plugin. Its `references/with-bpmn.md` shows how to
 tie a gateway or task to a named rule.
 
 ## Correcting someone's terms

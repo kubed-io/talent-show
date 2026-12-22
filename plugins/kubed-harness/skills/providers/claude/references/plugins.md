@@ -22,7 +22,9 @@ plugins/<plugin>/
   (Tested 2.1.316.) A reserved name still loads with `--plugin-dir` and installs
   from a marketplace today; only `validate` refuses it, so don't count on that lasting.
 - `${CLAUDE_PLUGIN_ROOT}` in a body is the plugin's folder. kubed-io/mcp-kb
-  rewrites it to `skill://<library>` when it serves the plugin.
+  rewrites it to `skill://<library>` when it serves the plugin. How to link one
+  skill to another so the link works both installed and served: [links between
+  skills](#links-between-skills).
 - **A plugin's `bin/`** is on the Bash tool's `PATH` only. An MCP `headersHelper` in
   the plugin's `.mcp.json` must say `${CLAUDE_PLUGIN_ROOT}/bin/<tool> <args>`; the bare
   name never ran and its server never connected. The helper gets `CLAUDE_PLUGIN_ROOT`
@@ -48,6 +50,78 @@ plugins/<plugin>/
   see [rules.md](rules.md) for what to ship instead, and for output styles.
 - A plugin's MCP servers load into the **main** session. For a server only one
   agent should have, use a user or project agent with inline `mcpServers`.
+
+## Links between skills
+
+No standard covers this. The Agent Skills spec and MCP's skills extension (SEP-2640) both say
+only that a skill's own files are linked by a path relative to the skill's root. Claude Code's
+`${CLAUDE_SKILL_DIR}` and `${CLAUDE_PLUGIN_ROOT}` stop at the plugin's own folder. SEP-2640
+adds one thing that matters here: a `SKILL.md` read as a plain resource is not a loaded skill,
+so another skill should be reached through the host's way of loading skills, not by address.
+
+A plugin's skills get read two ways: installed (Claude Code reads the files) and served over
+MCP by kubed-io/mcp-kb (the client reads `skill://` resources, often through a gateway that
+adds `kb` to the address). Our standard, so each link works in both:
+
+| # | Link to | Write | Status |
+|---|---|---|---|
+| 1 | A file of the same skill | `[glossary](references/glossary.md)` | Works everywhere: resolves from the skill's folder, or against its `skill://` URI (mcp-kb resolves `..` itself) |
+| 2 | Another skill, in any plugin | `[style](drawio:style)`, its Skill-tool name | Works installed, and through kb-agents ([below](#a-name-no-installed-plugin-has)). mcp-kb rewrites it to an address only in a root `SKILL.md`, agent and command bodies until kubed-io/mcp-kb#172. Until then a relative `[xml](../xml/SKILL.md)` is fine between skills of one plugin |
+| 3 | A file of another skill | Name the skill and the file: the [uml](modeling:uml) skill's `references/use-case.md` | A one-token form, `modeling:uml/references/use-case.md`, is proposed for the quick-mcp spec; don't write it yet |
+| 4 | A script to run | `${CLAUDE_SKILL_DIR}/scripts/check.py`, or a path from "this skill's folder" | Substituted in SKILL.md bodies installed; rewritten to its `skill://` address served, which kb-agents lets Bash run |
+| 5 | A section several files share | `@${CLAUDE_PLUGIN_ROOT}/shared/x.md` on its own line, in a SKILL.md or command body | Inlined installed ([`@` includes](#-includes)). Served, plain text until kubed-io/quick-mcp#235 |
+| 6 | A plugin whose skills you name | Nothing, usually: a name no one has stays a name | A `dependencies` entry makes the other plugin **required**: `"dependencies": ["modeling"]` in drawio's `plugin.json` passed `validate`, and drawio then didn't load at all without modeling, its skills gone. **tested** 2.1.341 (`--plugin-dir`). Installing from a marketplace brings it along: "+ 1 dependency: modeling". **tested** 2.1.341, scratch `CLAUDE_CONFIG_DIR`. Declare one when the plugins ship as a set, as kb's libraries serve them |
+
+Never write a `skill://<library>/…` address into a plugin. An address is only right in the
+library it was written for: a link from the drawio library to `skill://kb/modeling/sbvr/SKILL.md`
+read "Resource not found", because that library serves the plugin at
+`skill://kb/drawio/modeling/…`. Installed, a `skill://` address names nothing at all.
+**tested** 2026-12-22, through the live drawio route. The gateway's `kb` prefix is added to
+every address in served text, reference files included. **tested** the same day.
+
+What mcp-kb rewrites, and where: `<plugin>:<skill>` names and `${CLAUDE_PLUGIN_ROOT}` in a
+skill's root `SKILL.md`, an agent's body and a command's body. A skill's other files and
+every rule are served as written (**code** mcp-kb `skills.py` `rewrite()` at ba48d97; wiki
+*Plugins*: "kb renders nothing in a rule"). quick-mcp's own `to_mcp_form` covers every text
+file of a skill (**spec** PLUG-60); kb doesn't use it yet (kubed-io/mcp-kb#172). A rule reaches
+the model through kb-agents exactly as kb served it.
+
+### A name no installed plugin has
+
+The Skill tool answers a name it doesn't know with an error, `Unknown skill: <name>`
+(**tested** 2.1.341). kb-agents 0.9 answers such a call itself when a connected server serves
+`…/<plugin>/<skill>/SKILL.md`: the plugin as a library of its own or as a folder in another,
+the plugin's own library first. The call's result must keep the Skill tool's shape (`success`,
+`commandName`, `status: 'inline'`, `fromMcpServer: true`; a bare string was refused as "does
+not match its output shape"), and the skill's text goes with it as `context`. Claude Code then
+shows "Launching skill from an MCP server: modeling:bpmn". `readOnly: true` made it say "Nothing
+was executed; delegate execution to a worker" instead, so leave it out. **tested** 2.1.341,
+`modeling:bpmn` loaded through the drawio route with no modeling plugin installed.
+
+### `@` includes
+
+`@<path>` in a body puts that file's text in front of the model when the body loads: an
+include, not a link. It loads every time, so it suits a section several files share, and
+defeats progressive disclosure anywhere else. Tested 2.1.341 with a throwaway plugin, file
+tools blocked, so only an included file could show its code word:
+
+| Where the `@` is | Included |
+|---|---|
+| A SKILL.md body, typed as `/plugin:skill` or loaded by the model with the Skill tool | ✅ |
+| A command body, `context: fork` included: the subagent got the file | ✅ |
+| `@notes/b.md`, relative | ✅ but from the session's working folder, not the plugin: with both present it took the working folder's. Write `@${CLAUDE_PLUGIN_ROOT}/…` |
+| An `@` inside a file that was itself included | ❌ one level only |
+| An agent's body, run with `--agent` or as a subagent | ❌ |
+| A file the model opens with Read (a skill's references) | ❌ |
+| Anything served over MCP: skills, prompts, agents | ❌ plain text (mcp-kb spec PRM-12, PRM-50) |
+| CLAUDE.md, `.claude/rules` | ✅ as imports relative to that file (**docs**, not tested here) |
+
+A fenced copy and an inline-code copy of one `@` line in a command produced one inclusion;
+which of the two expanded is untested. The docs say CLAUDE.md imports skip code.
+
+A fork launcher can hand its subagent a brief with
+`@${CLAUDE_PLUGIN_ROOT}/prompts/<brief>.md` instead of `` !`awk …` ``, and needs no Bash
+permission for it.
 
 ## What a plugin agent ignores
 

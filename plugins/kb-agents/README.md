@@ -23,11 +23,16 @@ so auto mode reviews what was sent, and the caller never reads the prompt. Place
 written.
 
 A Bash command may name any resource a connected server serves where a file path goes:
-`python3 skill://drawio/drawio/scripts/check.py f`, `jq .workflows n8n://instance/context`. The
+`python3 skill://drawio/xml/scripts/check.py f`, `jq .workflows n8n://instance/context`. The
 mod reads it into the session's scratchpad and the command runs on that copy, so a large resource
 can be searched with `jq` or `grep` instead of read whole. `http(s)://`, `file://` and schemes no
 server lists are left to the command. Text resources only. In auto mode the first such call comes
 back once with the rewritten command, which the model sends again.
+
+A skill linked by name, `[style](drawio:style)`, loads with the Skill tool even when no
+installed plugin has it: Claude Code answers "Unknown skill", and the mod answers instead with the
+`SKILL.md` a connected server serves under that plugin's name (`…/drawio/style/SKILL.md`, the
+plugin as a library of its own or as a folder in another), behind a line naming its address.
 
 The mod also applies the rules the servers serve (`rule://`), as Claude Code does its own: always-on
 rules from the first prompt and in each subagent's start, and a `paths:` rule with the call that

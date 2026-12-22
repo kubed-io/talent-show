@@ -49,4 +49,12 @@ The full list (interfaces, processes, functions, events, devices, artifacts…) 
 Business on top, application in the middle, technology at the bottom; one row per layer.
 Serving points up the stack, realization from the implementer to what it realizes.
 
+## Style
+
+The layer fills above are ArchiMate's convention: keep them, so the layers read at a glance.
+They are light enough for the default black text and strokes. Colour beyond the layers would
+need a second meaning; use a stroke weight or a label instead.
+
+Everything else: the [style](../../style/SKILL.md) skill.
+
 ## Gotchas

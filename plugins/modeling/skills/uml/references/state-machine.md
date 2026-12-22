@@ -139,6 +139,12 @@ model ill formed; give it an `[else]` ([14.2.3.7](https://www.omg.org/spec/UML/2
 | End state | FinalState or terminate | One completes a region, the other kills the machine ([14.2.3.7](https://www.omg.org/spec/UML/2.5.1/PDF#page=355)) |
 | Statechart | State machine diagram | Harel's statecharts are the origin; UML's semantics differ in detail ([14.2.3.4.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=351)) |
 
+## Tools
+
+| Tool | Page |
+|---|---|
+| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/uml-state-machine.md`: shapes, styles and layout in draw.io |
+
 ## Neighbours
 
 - [activity.md](activity.md) when the behaviour is a flow of steps rather than

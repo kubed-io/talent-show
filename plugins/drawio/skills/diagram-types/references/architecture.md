@@ -30,6 +30,14 @@ Orthogonal arrows in the direction of the request, labelled with the protocol or
 verb (`HTTPS`, `SQL`, `publish`). A cache sits between a service and its store:
 service → cache, cache → store labelled `miss`.
 
+## Style
+
+Colour, if any, marks one thing: the trust zone, the account or the owning team, with a key.
+Vendor icons keep the vendor's colours; don't recolour them. Group boxes (VPC, subnet, region)
+stay unfilled so the icons carry the colour.
+
+Everything else: the [style](../../style/SKILL.md) skill.
+
 ## Gotchas
 
 - Adding to an existing diagram: put the new piece in free space (below the row,

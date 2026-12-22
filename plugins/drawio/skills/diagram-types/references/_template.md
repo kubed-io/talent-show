@@ -15,6 +15,10 @@ How the diagram reads (left to right, top to bottom), what goes where, spacing.
 
 Which style, what the labels say.
 
+## Style
+
+Two to six lines: only what is specific to how this kind looks. Link the style skill for the rest.
+
 ## Gotchas
 
 One or two lines each, added as they are found.

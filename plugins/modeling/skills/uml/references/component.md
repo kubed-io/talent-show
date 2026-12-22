@@ -72,6 +72,12 @@ kind `component`, short form `cmp` ([PDF page 726](https://www.omg.org/spec/UML/
 - The attribute is `isIndirectlyInstantiated`, default true ([11.6.2](https://www.omg.org/spec/UML/2.5.1/PDF#page=251), [11.8.6](https://www.omg.org/spec/UML/2.5.1/PDF#page=266)). The semantics text calls it `isDirectlyInstantiated` but keeps the meaning of `isIndirectlyInstantiated` ([11.6.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=252)). Use the abstract syntax name.
 - Figure 11.46 marks an inherited interface `/OrderableItem` ([255](https://www.omg.org/spec/UML/2.5.1/PDF#page=255)), the notation 10.4.4 calls discouraged in favour of `^` ([214](https://www.omg.org/spec/UML/2.5.1/PDF#page=214)).
 
+## Tools
+
+| Tool | Page |
+|---|---|
+| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/uml-component.md`: shapes, styles and layout in draw.io |
+
 ## Neighbours
 
 - [composite-structure.md](composite-structure.md): parts, ports and connectors in detail.

@@ -48,6 +48,13 @@ Measurements: `shape=dimension;whiteSpace=wrap;html=1;align=center;points=[];ver
   is also why `check.py` doesn't call them overlapping.
 - Dimension lines sit outside the boundary. One page per floor.
 
+## Style
+
+Colour means the surface or material (lawn, paving, water, room type), with a key. Keep walls
+and fixtures in the default dark stroke so the plan reads in print.
+
+Everything else: the [style](../../style/SKILL.md) skill.
+
 ## Gotchas
 
 - `import-diagram` in `new-page` mode didn't always take the page name from `<diagram name>`:

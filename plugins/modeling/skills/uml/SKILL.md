@@ -69,17 +69,18 @@ books leave out object or timing diagrams. Annex A of 2.5.1 lists 14.
 |---|---|
 | "What are the things and how do they relate?" | Class (types), object (an example) |
 | "What does this one thing go through?" | State machine |
-| "What happens, step by step, and in what order?" | Activity. Across organisations, BPMN is the better notation (the **bpmn** skill) |
+| "What happens, step by step, and in what order?" | Activity. Across organisations, BPMN is the better notation (the [bpmn](../bpmn/SKILL.md) skill) |
 | "Who calls whom, and when?" | Sequence |
 | "What runs where?" | Deployment |
 | "What are the system's boundaries and its users' goals?" | Use case |
-| "What do our words mean, and what rules hold?" | Not UML: SBVR (the **sbvr** skill). A class diagram can sketch a vocabulary, but it can't state rules |
-| "How does a system of hardware and software fit together, and does it meet its requirements?" | SysML (the **sysml** skill). SysML v1 is a UML profile, and v2 is a separate language |
+| "What do our words mean, and what rules hold?" | Not UML: SBVR (the [sbvr](../sbvr/SKILL.md) skill). A class diagram can sketch a vocabulary, but it can't state rules |
+| "How does a system of hardware and software fit together, and does it meet its requirements?" | SysML (the [sysml](../sysml/SKILL.md) skill). SysML v1 is a UML profile, and v2 is a separate language |
 
 ## Drawing it
 
-In draw.io, use the **drawio** skill (`skill://drawio/drawio/SKILL.md`). Its
-`references/style.md` has UML edge styles (inheritance, realization, composition) and
+In draw.io, use the `drawio` plugin: its [diagram-types](drawio:diagram-types) skill has a
+page per common UML diagram, and each reference here names its page under **Tools**. Its
+[style](drawio:style) skill has edge styles and
 the actor and lifeline shapes. In text, PlantUML and Mermaid can draw most of these
 diagrams. Neither is part of UML, and both cut corners: check what they render
 against the notation in the matching reference here.

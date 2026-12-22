@@ -1,11 +1,11 @@
 # BPMN
 
 Business processes in BPMN 2.0: Pools and Lanes, Tasks, Events and Gateways joined by
-Sequence and Message Flows. What a BPMN diagram must *mean* (which event goes where,
-when a gateway is needed, what the terms are) is in the **bpmn** skill of the `modeling`
-plugin (`skill://modeling/bpmn/SKILL.md`). Read it before drawing anything beyond a
-sketch. This file is only how to draw BPMN in draw.io. No import needed: the styles
-make the editor load the library. From `Sidebar-BPMN.js`.
+Sequence and Message Flows. What a BPMN diagram must *mean* (which event goes where, when
+a gateway is needed, what the terms are) is in the `modeling` plugin's
+[bpmn](modeling:bpmn) skill. Read it before drawing anything
+beyond a sketch. This page is only how to draw BPMN in draw.io. No import needed: the
+styles make the editor load the library. From `Sidebar-BPMN.js`.
 
 ## Shapes
 
@@ -125,6 +125,16 @@ Export the page as PNG when it's drawn, and look at it.
 The sidebar's Message Flow ends in a filled `blockThin` arrowhead. The spec's is open
 (unfilled). For a stricter drawing, use `endFill=0`.
 
+## Style
+
+Events, Gateways and Data Objects keep draw.io's monochrome default: shape tells their kind.
+Colour, if any, marks the system or the Lane, as in the worked example in the style skill's
+[palettes](../../style/references/palettes.md). Mark the one end that stops everything with a
+heavier stroke (`strokeWidth=3`), not colour alone; a colour on it as well is the diagram's
+one emphasis and gets its own key entry. Give outside labels `labelWidth`.
+
+Everything else: the [style](../../style/SKILL.md) skill.
+
 ## Gotchas
 
 - The sidebar's "Inclusive" gateway is `outline=end;symbol=general`: a thick circle
@@ -132,4 +142,6 @@ The sidebar's Message Flow ends in a filled `blockThin` arrowhead. The spec's is
 - `symbol=terminate` is the Terminate End Event. `symbol=terminate2`, which the
   sidebar's plain "End" uses, draws a plain None End Event.
 - A Sequence Flow from one Pool into another draws without complaint in draw.io, but
-  it is wrong BPMN. Check the diagram against the bpmn skill's rules.
+  it is wrong BPMN. So does an End Event nothing flows into, when it sits right after the
+  last Task: the PNG looks joined. Run `check.py --bpmn` from the [xml](../../xml/SKILL.md)
+  skill on the page's XML, and check the rest against the bpmn skill's rules.

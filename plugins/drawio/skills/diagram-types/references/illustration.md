@@ -30,6 +30,13 @@ Draw paths in a 100 × 100 box (or pass `--box W H` for the box you drew in): a 
 when that is the question, one SVG export and a search of it (for the `path` of a stencil, or a
 literal `%` in a `fill`) answers it.
 
+## Style
+
+A picture, so colour is the art and the one-meaning rule doesn't apply. Any text in it still
+needs 4.5:1 on what's behind it.
+
+Everything else: the [style](../../style/SKILL.md) skill.
+
 ## Gotchas
 
 - `fillColor=%color%` with `stylePlaceholders=1` is not substituted by the shipped editor.

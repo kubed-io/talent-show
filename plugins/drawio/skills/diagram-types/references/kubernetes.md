@@ -55,6 +55,14 @@ Orthogonal, labelled with the relationship: `routes`, `selects`, `calls`,
 `mounts`. A Service-to-workload edge can be dashed to show it is a selector,
 not a connection.
 
+## Style
+
+The icons carry Kubernetes' own blue: don't recolour them. Namespace and cluster boxes stay
+pale or unfilled. If colour marks something else (an environment, a team), put it on the
+boxes, not the icons, and add a key.
+
+Everything else: the [style](../../style/SKILL.md) skill.
+
 ## Gotchas
 
 - `get-shape-categories` costs about 4 KB and lists no Kubernetes shapes. Skip it.

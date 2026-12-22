@@ -169,7 +169,10 @@ For a server whose plugins change while it runs (mcp-kb):
   must carry everything `admits` decides on (**spec** PLUG-53, PLUG-55).
 - `mcp.add_rewriter(fn(site, text) -> str)` rewrites every text file a build serves;
   `kubed.mcp.plugins.to_mcp_form` turns `${CLAUDE_PLUGIN_ROOT}/…` and
-  `<plugin>:<skill>` into served addresses (**spec** PLUG-56, PLUG-60). Rewriters run when
+  `<plugin>:<skill>` into served addresses (**spec** PLUG-56, PLUG-60), in every text file of a
+  skill. mcp-kb doesn't use it yet: its own rewriter covers only a root `SKILL.md`, agent and
+  command bodies (**code** mcp-kb `skills.py` at ba48d97). Which link forms survive both: the
+  providers skill's `claude/references/plugins.md`, "Links between skills". Rewriters run when
   a build is made, never on a read, so a skill's digests, its `_manifest` and its reads
   agree; a middleware that rewrote a `skill://` file on read would break every client that
   verifies a skill (**spec** PLUG-56; **code** mcp-kb `AGENTS.md`).

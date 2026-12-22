@@ -2,7 +2,7 @@
   "name": "modeling",
   "displayName": "Modeling",
   "description": "Modelling standards from the OMG for agents: the terms, the rules a model must follow, and links to the page of the spec that says so. bpmn: BPMN 2.0.2 processes, with a glossary that catches misused terms, the event and marker tables, execution semantics, BPMN XML and a .bpmn checker. sbvr: SBVR 1.5 business vocabularies and rules in Structured English. uml: UML 2.5.1, one reference per diagram type. sysml: SysML 2.0 on KerML and SysML 1.7, and how a v1 model maps to v2. Each skill ships a script that searches its spec's PDF.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"
