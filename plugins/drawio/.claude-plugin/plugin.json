@@ -16,5 +16,8 @@
     "diagrams",
     "mxgraph",
     "mcp"
+  ],
+  "dependencies": [
+    "modeling"
   ]
 }

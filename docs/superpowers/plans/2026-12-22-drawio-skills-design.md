@@ -108,8 +108,11 @@ Links, after a pass over how each form survives (kubed-harness, providers skill,
 - **kb-agents 0.9 loads a skill by name when only a server has it.** Claude Code answers an unknown
   name "Unknown skill"; the mod then answers with the served `SKILL.md`. So a `modeling:uml` in a
   rule or reference works for a kb-only session before mcp-kb#172.
-- **drawio does not declare `dependencies: [modeling]`.** Declared, it made modeling required:
-  drawio alone didn't load at all (tested). Left for Dr K to decide.
+- **drawio declares `dependencies: ["modeling"]` in its `plugin.json`.** kb's drawio library
+  already serves both together; this makes a manual install match. Installing drawio from the
+  marketplace installs modeling too ("+ 1 dependency: modeling", tested in a scratch config).
+  The cost: drawio doesn't load without modeling, so a `--plugin-dir plugins/drawio` run needs
+  `--plugin-dir plugins/modeling` beside it.
 
 ## After merge (cluster)
 
