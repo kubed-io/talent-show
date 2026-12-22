@@ -46,8 +46,10 @@ Open an incident for $app at severity $severity.
 - **Quote `argument-hint`.** Bare `[app] [severity]` is two YAML lists in a row,
   which a strict parser rejects (mcp-kb skips the file and says why in `/health`).
 - In a local command, `` !`cmd` `` (or a ```` ```! ```` block) runs before the
-  model sees the body and is replaced by its output; `@path` attaches a file
-  (docs). Served over MCP, or synced, they stay plain text: nothing fetched is
+  model sees the body and is replaced by its output; `@path` includes a file, one level
+  deep, from the session's working folder unless the path starts at `${CLAUDE_PLUGIN_ROOT}`
+  (**tested** 2.1.341; where else it works: [plugins.md](plugins.md#-includes)). Served
+  over MCP, or synced, they stay plain text: nothing fetched is
   executed.
 - `context: fork` runs it in a subagent (`agent:` picks which).
 
