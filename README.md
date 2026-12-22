@@ -23,21 +23,24 @@ Draw and edit [draw.io](https://www.drawio.com) diagrams. With
 the diagram you have open: one new box, one re-pointed arrow, while you watch. No editor? It writes a
 `.drawio` file instead.
 
-- **Small edits, small bills.** It reads only the cells it needs, checks its work as XML instead of
-  images, and skips the editor's traps (an import that wipes the page, an export path on someone
-  else's disk). In testing, adding a cache to a diagram took less than half the time and a third of
-  the tool traffic.
-- **Prompts for the everyday asks.** `/drawio:draw`, `edit`, `tidy`, `explain` — and `note`, which
-  files what a session learned back into the skill.
-- **Real icons, not guesses.** Kubernetes, AWS, GCP and Azure styles that render, instead of
-  confidently named empty boxes.
-- **A map of the docs.** Every style key, shape index, file format and API — with the cheap way to
-  fetch each one.
-- **Hand off the whole diagram.** The `drawio:diagrammer` subagent draws it in its own context, so the
-  main conversation gets a two-line report instead of thirty tool calls.
-- **Grows as you use it.** One reference file per kind of diagram. Learn something, add a line.
+- **Hand off the whole diagram.** `/drawio:draw`, `edit`, `tidy`, `style` and `review` run the
+  `drawio:diagrammer` subagent on a brief, so its tool calls stay out of your conversation and you
+  get a few lines back. The same briefs are prompts an agent can hand to the diagrammer itself.
+- **Small edits, small bills.** It reads only the cells it needs, looks at the page as a picture,
+  and skips the editor's traps (an import that wipes the page, an export path on someone else's
+  disk, a save that didn't land).
+- **Style you can defend.** A way to choose colours rather than one palette: one meaning per
+  colour, shapes for kinds, colour-blind-safe hues, and a contrast check (`check.py --contrast`)
+  against WCAG's minimums.
+- **A page per kind of diagram.** BPMN, UML, SysML, ArchiMate, Kubernetes, cloud architecture and
+  more: the shapes and styles that render, linked both ways to the
+  [modeling](https://github.com/kubed-io/talent-show/tree/main/plugins/modeling) plugin's page on
+  what each diagram means.
+- **Four skills, loaded as needed.** `editor`, `style`, `diagram-types` and `xml`, plus a rule that
+  reminds any agent touching a `.drawio` file which one to load.
+- **Grows as you use it.** `/drawio:note` files what a session learned back into the right skill.
 
-[`plugins/drawio`](plugins/drawio/skills/drawio/SKILL.md)
+[`plugins/drawio`](https://github.com/kubed-io/talent-show/tree/main/plugins/drawio)
 
 ---
 

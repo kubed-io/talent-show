@@ -25,6 +25,13 @@ Enter a sibling, Shift+Tab a parent, arrows move between nodes, and Alt+Shift+X/
 children/subtree/parent/siblings; moving a node moves its subtree. None of that is callable through
 the MCP, so draw the structure right and let the user drive it.
 
+## Style
+
+One colour per main branch is the usual convention: here colour means "which branch", and
+the branch's label already says so. Keep the text dark on each tint.
+
+Everything else: the [style](../../style/SKILL.md) skill.
+
 ## Gotchas
 
 - `treeRoot` lives in `<object>` data: import with `new-page`, or `set-cell-data` it afterwards

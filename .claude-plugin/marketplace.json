@@ -9,7 +9,7 @@
     {
       "name": "drawio",
       "source": "./plugins/drawio",
-      "description": "Draw and edit draw.io diagrams: small, cheap edits to the diagram open in a live editor through lgazo/drawio-mcp-server, or .drawio files when none is open. Icon styles that render, a map of draw.io's docs, and prompts to draw, edit, tidy and explain.",
+      "description": "Draw and edit draw.io diagrams through lgazo/drawio-mcp-server, or as .drawio files: a diagrammer subagent with briefs to draw, edit, tidy, style and review, so the work stays out of the main conversation. Four skills: editor (the live editor and the hand-off), style (choosing colours, layout and contrast), diagram-types (a page per kind, linked to the modeling plugin) and xml (writing and checking the XML).",
       "category": "diagrams",
       "keywords": [
         "drawio",

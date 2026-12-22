@@ -1,9 +1,10 @@
 ---
-description: Make one change to the draw.io diagram you have open, and leave the rest alone.
-argument-hint: "<the change, and which page>"
+description: Make one change to the draw.io diagram you have open, and leave the rest alone. The diagrammer does it and reports back.
+argument-hint: "<the change, naming the document, page and shape: the diagrammer cannot see this chat>"
+context: fork
+agent: drawio:diagrammer
+allowed-tools: Bash(awk *)
 ---
-Change the draw.io diagram I have open: $ARGUMENTS
+!`awk 'f>=2; /^---$/{f++}' ${CLAUDE_PLUGIN_ROOT}/prompts/edit.md`
 
-Read the drawio skill first. Read only what this change
-needs, change only what I asked for, and keep every other shape where it is. If the page or the shape
-I mean is ambiguous, ask me to select it instead of guessing. Save with `save-document`, then tell me what you changed, by name.
+The task: $ARGUMENTS

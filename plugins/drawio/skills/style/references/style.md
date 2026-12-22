@@ -5,24 +5,26 @@
 
 ## Color
 
-**Role palette** (draw.io's own swatches; `fill / stroke`). One color per role, two to four roles
-per diagram. Same role, same color, everywhere.
+Choose colour by the [style](../SKILL.md) skill's procedure: one meaning, a key entry, the
+contrast minimums. [palettes.md](palettes.md) has a colour-blind-safe set with its fills and
+strokes worked out.
 
-| Role | fillColor | strokeColor |
-|---|---|---|
-| Step, service, component | `#dae8fc` | `#6c8ebf` |
-| Start/end, success, output | `#d5e8d4` | `#82b366` |
-| Decision, queue, warning | `#fff2cc` | `#d6b656` |
-| External system, gateway, waiting | `#ffe6cc` | `#d79b00` |
-| Error, alert, cancel | `#f8cecc` | `#b85450` |
-| Security, special step | `#e1d5e7` | `#9673a6` |
-| Neutral, out of scope | `#f5f5f5` | `#666666` (add `dashed=1` for external) |
+**draw.io's own swatches** (`fill / stroke`) are what its style panel offers. Their fills are
+fine; most of their strokes are too pale to mark a shape (under 3:1 on white). If you use one,
+keep the fill and take the stroke from the last column.
 
-- Containers and lanes take a pale tint of their content's color, or `fillColor=none`. Pale lane
-  fills: `#f5f5f5 #e8f4f8 #fff0e6 #e8f5e9 #fff9e6 #fce4ec`.
-- Add a small legend only when colour carries a meaning the shapes and labels don't already show,
-  listing only the roles actually used.
-- Never let color be the only signal; pair it with shape, dash or label.
+| Swatch | fillColor | strokeColor | Stroke on white | Darker stroke (≥4.5:1) |
+|---|---|---|---|---|
+| Blue | `#dae8fc` | `#6c8ebf` | 3.36 | `#0072b2` |
+| Green | `#d5e8d4` | `#82b366` | 2.44 | `#008762` |
+| Yellow | `#fff2cc` | `#d6b656` | 1.97 | `#7f7822` |
+| Orange | `#ffe6cc` | `#d79b00` | 2.45 | `#9e6d00` |
+| Red | `#f8cecc` | `#b85450` | 4.75 | `#b85450` |
+| Purple | `#e1d5e7` | `#9673a6` | 3.96 | `#8b6a9a` |
+| Grey | `#f5f5f5` | `#666666` | 5.74 | `#666666` (add `dashed=1` for external) |
+
+- Containers and lanes take a pale tint of their content's colour, or `fillColor=none`.
+- Never let colour be the only signal; pair it with shape, dash or label.
 
 **Light and dark.** With `adaptiveColors="auto"` on `mxGraphModel`, draw.io renders unset colors
 (`default`) black-on-white or white-on-black, and derives a dark variant of every explicit hex color
@@ -145,7 +147,7 @@ style and size verbatim. Known shapes of the major libraries:
   (also `group_aws_cloud_alt`, `group_region`, `group_availability_zone`, `group_public_subnet`,
   `group_private_subnet`, `group_security_group`). Group boxes stay unfilled. Renamed services
   keep old stencil names (OpenSearch is `elasticsearch_service`).
-- **Kubernetes:** see [diagrams/kubernetes.md](diagrams/kubernetes.md).
+- **Kubernetes:** see [kubernetes](../../diagram-types/references/kubernetes.md).
 - **GCP:** current product icons are `shape=image` styles carrying an inline SVG, not
   `mxgraph.gcp2.<product>` stencils. Copy the style from the library; do not write a name.
   `mxgraph.gcp2.*` holds generic pictograms and product cards.
@@ -175,9 +177,9 @@ it when making later changes.
 
 ## Self-review
 
-Check after every draft, and again after every batch of edits. Read the model back (the touched
-ids, or the page as XML) rather than trusting what you meant to write; a screenshot can both miss
-defects and invent them.
+Check after every draft, and again after every batch of edits. Look at the page as a PNG for how
+it reads, then read the touched ids back for what the geometry says: each catches what the other
+misses. Run `check.py --contrast` ([xml](../../xml/SKILL.md)) for the colours.
 
 - [ ] Every vertex has a label; nothing sits at the same x,y as a sibling; no sibling boxes overlap.
 - [ ] Children lie fully inside their container, with padding and below the header.
@@ -187,6 +189,7 @@ defects and invent them.
 - [ ] Labels fit their boxes (no spill, no surprise wrap); edge labels touch no shape, line or label.
 - [ ] Centres aligned along the flow; spacing even; one flow direction.
 - [ ] Each color and line style means one thing; a legend says what when the shapes and labels don't.
+- [ ] Text 4.5:1 on its fill, strokes 3:1 on what they sit on (`check.py --contrast`).
 - [ ] Vendor icons render (no empty boxes) and use the current library's names.
 - [ ] Decision branches all labeled; external systems visibly outside the system boundary.
 - [ ] Stop after two or three repair rounds; report what remains instead of looping.
