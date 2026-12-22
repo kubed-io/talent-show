@@ -35,10 +35,10 @@ python3 scripts/check.py --bpmn diagram.drawio
 
 | Check | Catches |
 |---|---|
-| default | Broken references, a cell that is its own parent (blank page), edges with a missing end or no geometry, overlapping sibling shapes, HTML labels without `html=1`, duplicate ids |
+| default | Broken references, a cell that is its own parent (blank page), edges with a missing end or no geometry, overlapping sibling shapes (one wholly inside an unfilled shape, or inside one drawn behind it, is framed and passes: a BPMN group, a band, a key's border), HTML labels without `html=1`, duplicate ids |
 | `--allow-overlap` | Skips the overlap check, for illustrations where shapes overlap on purpose |
 | `--contrast` | Text under 4.5:1 on the fill behind it (3:1 for large text), and strokes under 3:1 on what they sit on: the lane, pool or container, else the page. Unset colours count as draw.io's black on white |
-| `--bpmn` | What a picture hides when two shapes sit side by side unjoined: a flow node with no incoming sequence flow (other than a start or boundary event) or no outgoing one (other than an end), a sequence flow between pools, a message flow inside one pool, and a splitting exclusive or inclusive gateway whose outgoing flow has no condition label and isn't the one default. Shapes inside a container whose id or label says `key` or `legend` are skipped |
+| `--bpmn` | What a picture hides when two shapes sit side by side unjoined: a flow node with no incoming sequence flow (other than a start or boundary event) or no outgoing one (other than an end), a sequence flow between pools, a message flow inside one pool, and a splitting exclusive or inclusive gateway whose outgoing flow has no condition label and isn't the one default. Shapes inside a container whose id or label says `key` or `legend` are skipped, as are unjoined shapes and message flows outside every pool on a page with pools |
 
 It reads XML exported from the live editor too, and decodes compressed pages. Pass a
 page name after the file to check one page.

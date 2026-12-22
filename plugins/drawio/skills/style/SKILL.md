@@ -39,7 +39,7 @@ them. Either way the answers get written down.
 | Pick hues from a colour-blind-safe set: tint them for fills, darken them for strokes | [references/palettes.md](references/palettes.md) has the set with its contrast worked out |
 | Emphasis by stroke weight or a label, colour only as well | It survives printing and colour-blindness |
 | Every colour that means something has a key entry | A colour nobody can decode is decoration |
-| The pages of one document share one key: a later page copies the first page's key (place, width, order) and lists only its own entries. Give the key's container the id `key` | A reader flipping pages finds the key where it was. `check.py --bpmn` skips the sample shapes inside a container named `key` |
+| The pages of one document share one key: a later page copies the first page's key (place, width, order) and lists only its own entries. Give the key's container the id `key`, and put its sample shapes and edges inside it | A reader flipping pages finds the key where it was. `check.py --bpmn` skips the samples inside a container named `key`; loose samples read as model errors |
 | Colour sparingly. Flow left to right (or top down), no crossing flows, default symbol sizes | [Camunda's readable-models practice](https://docs.camunda.io/docs/components/best-practices/modeling/creating-readable-process-models) |
 
 Check the contrast, don't eyeball it: `check.py --contrast` in the

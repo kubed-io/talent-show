@@ -12,8 +12,8 @@ unjoined: every flow node but a start or boundary event has an incoming sequence
 but an end has an outgoing one (link events, event sub-processes and compensation activities
 excepted); sequence flows stay inside one pool and message flows go between pools; each outgoing
 flow of a splitting exclusive or inclusive gateway has a condition label or is the one default.
-Sample shapes in a key are skipped: those inside a container whose id or label says key or legend,
-and, on a page with pools, unjoined shapes outside every pool.
+Samples in a key are skipped: shapes inside a container whose id or label says key or legend, and,
+on a page with pools, unjoined shapes and message flows outside every pool.
 
 Prints one line per problem and exits 1, or prints "ok" and exits 0.
 """
@@ -45,6 +45,11 @@ def cells(model):
         if inner is not None:
             label = el.get("label") if el.tag != "mxCell" else el.get("value")
             yield el.get("id") or inner.get("id"), inner, label or ""
+
+
+def encloses(outer, inner):
+    return (outer[0] <= inner[0] and outer[1] <= inner[1]
+            and inner[0] + inner[2] <= outer[0] + outer[2] and inner[1] + inner[3] <= outer[1] + outer[3])
 
 
 def boxes_overlap(a, b):
@@ -155,6 +160,8 @@ def bpmn(model, rows):
             cid = by_id[cid].get("parent")
         return out
 
+    pools = any(is_lane(c) for _, c, _ in rows)
+
     def in_key(cid):
         """A sample shape in the page's key: inside a container whose id or label says key or legend."""
         cid = by_id[cid].get("parent")
@@ -164,7 +171,6 @@ def bpmn(model, rows):
             cid = by_id[cid].get("parent")
         return False
 
-    pools = any(is_lane(c) for _, c, _ in rows)
     joined = {e for _, c, _ in rows if c.get("edge") == "1" for e in (c.get("source"), c.get("target"))}
     nodes = {}
     for cid, c, _ in rows:
@@ -187,7 +193,8 @@ def bpmn(model, rows):
         st = style_of(c)
         src, dst = c.get("source"), c.get("target")
         if st.get("dashed") == "1" or st.get("shape") == "link":
-            if st.get("startArrow") == "oval" and src in by_id and dst in by_id and pool(src) == pool(dst):
+            sample = pools and pool(src) is None and pool(dst) is None
+            if st.get("startArrow") == "oval" and src in by_id and dst in by_id and pool(src) == pool(dst) and not sample:
                 found.append(f"bpmn message flow {name(cid)}: {name(src)} and {name(dst)} are in the same pool; "
                              "message flows go between pools")
             continue
@@ -263,18 +270,23 @@ def check(name, model, allow_overlap=False, colours=False, model_rules=False):
         found += bpmn(model, rows)
     if allow_overlap:
         return [f"[{name}] {f}" for f in found]
-    # sibling vertices that overlap (a container and its own children never count)
+    # sibling vertices that overlap (a container and its own children never count). A shape wholly
+    # inside an unfilled one, or inside one drawn behind it, is framed, not hidden: a BPMN group,
+    # a phase band, a key's border.
     by_parent = {}
     for cid, c, label in rows:
         g = c.find("mxGeometry")
         if c.get("vertex") == "1" and g is not None and g.get("relative") != "1":
             box = tuple(float(g.get(k, 0)) for k in ("x", "y", "width", "height"))
-            by_parent.setdefault(c.get("parent"), []).append((cid, label, box))
+            by_parent.setdefault(c.get("parent"), []).append((cid, label, box, style_of(c).get("fillColor")))
     for sibs in by_parent.values():
-        for i, (a, la, ba) in enumerate(sibs):
-            for b, lb, bb in sibs[i + 1:]:
-                if boxes_overlap(ba, bb):
-                    found.append(f"shapes overlap: {la or a!r} and {lb or b!r}")
+        for i, (a, la, ba, fa) in enumerate(sibs):
+            for b, lb, bb, fb in sibs[i + 1:]:
+                if not boxes_overlap(ba, bb):
+                    continue
+                if encloses(ba, bb) or (encloses(bb, ba) and fb == "none"):
+                    continue
+                found.append(f"shapes overlap: {la or a!r} and {lb or b!r}")
     return [f"[{name}] {f}" for f in found]
 
 
