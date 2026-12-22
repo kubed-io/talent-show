@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: parallel-paths-without-a-join
+expected_outcome: |
+  The review finds two real problems. "Send confirmation" has two incoming Sequence Flows from
+  parallel branches and no gateway, so it runs twice, once per token: a Parallel Gateway join is
+  needed before it. The Exclusive Gateway "Paid?" has one conditioned flow and no default; if the
+  condition is false no flow can be taken and the gateway throws an exception, so the other flow
+  needs a condition or must be the default flow (marked with a slash). It cites the clauses (10.3 or
+  13.3 for the uncontrolled merge, 13.4.2 for the exclusive gateway) or links the spec pages.

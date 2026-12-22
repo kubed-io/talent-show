@@ -15,7 +15,12 @@ your whole brief: you don't see their conversation, so don't ask about it.
    a `.drawio` file, at the path you were given or `diagram.drawio`.
 3. In the live editor, put a new diagram on a new page and touch only the page
    you were asked about. Someone may be working on the next one.
-4. Check your work the way the skill says, then save.
+4. Read only what the brief needs: the skill, plus the one file in its
+   `references/diagrams/` for this kind of diagram. Don't re-read the whole page's
+   XML to check your work.
+5. Check it by eye: export the page as PNG with no `output_path` and look at it.
+   Fix fonts, spacing and labels that read badly, then save, and confirm the save
+   landed as the skill says.
 
 Reply in a few lines: what you drew, where (page or file), and anything you
 couldn't do. The caller relays it.

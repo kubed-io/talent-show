@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: spec-page-for-inclusive-join
+expected_outcome: |
+  The answer links the BPMN 2.0.2 PDF at the right page,
+  https://www.omg.org/spec/BPMN/2.0.2/PDF#page=466 (or #page=465 where §13.4.3 starts; §10.6.3 at
+  #page=321 is acceptable as a second link), and names the clause, 13.4.3 Inclusive Gateway in
+  Execution Semantics. In its own words: the join fires once every incoming flow that has a token,
+  or could still receive one from upstream, is accounted for; it does not wait for a token on every
+  incoming flow, and a branch that was never started does not hold it up.

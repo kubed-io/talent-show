@@ -49,8 +49,10 @@ Cheapest first:
    in about half the bytes of `list-paged-model`'s JSON. Without `size: "page"`
    it exports every page.
 
-Never export PNG or SVG to look at your work: that is 12–30 KB of markup you
-cannot see. Check the geometry in the XML instead.
+To *see* the page, export it as PNG with no `output_path`: the server returns an
+image you can look at, at about the cost of a screenshot. `scale` shrinks it (0.5
+keeps labels readable, 0.2 is a thumbnail). Never SVG: that is 12–30 KB of markup
+you can't see.
 
 ### Change
 
@@ -89,12 +91,17 @@ and their labels have room.
 
 ### Check, then say what is saved
 
-- Re-read only the cells you touched (`list-paged-model` with `ids`), or the
-  page as XML. Look for overlaps, edges missing a source or target, and empty
-  labels.
-- `export-diagram`'s `output_path` writes on the machine running the MCP server,
-  not yours. A "directory does not exist" error means that machine; don't retry.
-  To keep the export, use the text the call returns.
+- **Look at it.** Export the page as PNG (no `output_path`) once you've finished
+  drawing, and fix what reads badly. Geometry checks miss most of what makes a
+  diagram hard to read: fonts too small, a crushed title, empty strips, a lane
+  with almost nothing in it, labels wrapping into three short lines, a label on a
+  border, a long detour, wasted space.
+- Then re-read only the cells you touched (`list-paged-model` with `ids`), not the
+  whole page's XML, to check for overlaps, edges missing a source or target, and
+  empty labels.
+- Don't pass `output_path`. It writes on the machine running the MCP server, not
+  yours, and a server with no writable export folder fails with "Cannot access
+  export directory … ENOENT". Take the image or text the call returns.
 - `get-selected-cell`, `import-diagram` and selection exports work through the
   visible page and may switch what the user is looking at.
 - **Save, then say so.** Edits live in the open tab until its host saves them.
@@ -102,6 +109,10 @@ and their labels have room.
   closing that tab drops every MCP edit since the last save. Call
   `save-document` when you finish, in any host (it runs File ▸ Save, and can open
   a prompt), then tell the user it is saved.
+- **Check the save landed.** In the VS Code extension, a save right after an
+  import has reported success while the file stayed unchanged (0 bytes on a new
+  file). When you know the file's path, compare its size or modification time
+  before and after, and save again if nothing changed.
 
 ## File mode
 
@@ -121,6 +132,7 @@ Load only the one you need.
 | XML skeleton, cells, edges, containers, layers, decoding | [references/xml.md](references/xml.md) |
 | Colours, shapes, sizes, spacing, a review checklist | [references/style.md](references/style.md) |
 | A particular kind of diagram, or a picture | [references/diagrams/](references/diagrams/) — one file per kind |
+| BPMN: what the diagram must mean, and its terms | the **bpmn** skill in the `modeling` plugin (`skill://modeling/bpmn/SKILL.md`); its styles are in [diagrams/bpmn.md](references/diagrams/bpmn.md) |
 | Anything else: a style key, an icon name, CSV import, embed mode | [references/docs-map.md](references/docs-map.md). Look it up rather than guess |
 
 ## Common mistakes
@@ -128,8 +140,10 @@ Load only the one you need.
 | Mistake | Instead |
 |---|---|
 | `list-paged-model` with `page_size: 200` to find one shape | Filter, or ask the user to select it |
-| SVG or PNG export to check the result | XML of the page, or the touched ids |
-| Retrying `output_path` after "directory does not exist" | It is the server's disk. Use the returned text |
+| SVG export, or the whole page's XML, to check the result | One PNG export with no `output_path`: you see the image |
+| Finishing without looking at the page | Export it as PNG and fix what reads badly |
+| Passing `output_path`, or retrying it after an ENOENT or "directory does not exist" | It's the server's disk. Use the returned image or text |
+| Trusting `save-document`'s success in VS Code | Check the file's size or time changed; save again if not |
 | `import-diagram` with no `mode` | `add` or `new-page`; the default replaces the page |
 | `edit-cell` with only the key you wanted to change in `style` | Send the whole style string |
 | Hunting the shape library for Kubernetes icons | [diagrams/kubernetes.md](references/diagrams/kubernetes.md) |
