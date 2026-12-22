@@ -53,19 +53,27 @@ plugins/<plugin>/
 
 ## Links between skills
 
-A plugin's skills get read two ways: installed (Claude Code reads the files) and served
-over MCP by kubed-io/mcp-kb (the client reads `skill://` resources, often through a
-gateway that adds `kb` to the address). Write each link in the form that works in both:
+No standard covers this. The Agent Skills spec and MCP's skills extension (SEP-2640) both say
+only that a skill's own files are linked by a path relative to the skill's root. Claude Code's
+`${CLAUDE_SKILL_DIR}` and `${CLAUDE_PLUGIN_ROOT}` stop at the plugin's own folder. SEP-2640
+adds one thing that matters here: a `SKILL.md` read as a plain resource is not a loaded skill,
+so another skill should be reached through the host's way of loading skills, not by address.
 
-| Link to | Write | Installed | Served by mcp-kb |
+A plugin's skills get read two ways: installed (Claude Code reads the files) and served over
+MCP by kubed-io/mcp-kb (the client reads `skill://` resources, often through a gateway that
+adds `kb` to the address). Our standard, so each link works in both:
+
+| # | Link to | Write | Status |
 |---|---|---|---|
-| A file of the same skill | `[glossary](references/glossary.md)` | Resolves from the skill's folder | Resolves against the file's URI; mcp-kb resolves `..` itself (**docs** mcp-kb wiki *Skills*) |
-| Another skill of the same plugin | `[xml](../xml/SKILL.md)` | Same | Same: a plugin's skills are siblings |
-| A skill of another plugin | `[uml](modeling:uml)`, the skill's Skill-tool name; name a deeper file in words ("its `references/use-case.md`") | The model loads it with the Skill tool, if that plugin is installed | Rewritten to the skill's address in the caller's library, where that plugin is served with this one; otherwise left as a name |
-| A script to run | `${CLAUDE_PLUGIN_ROOT}/skills/xml/scripts/check.py`, or a path relative to "this skill's folder" | Substituted in SKILL.md and command bodies | Rewritten to its `skill://` address, which kb-agents lets Bash run |
+| 1 | A file of the same skill | `[glossary](references/glossary.md)` | Works everywhere: resolves from the skill's folder, or against its `skill://` URI (mcp-kb resolves `..` itself) |
+| 2 | Another skill, in any plugin | `[style](drawio:style)`, its Skill-tool name | Works installed, and through kb-agents ([below](#a-name-no-installed-plugin-has)). mcp-kb rewrites it to an address only in a root `SKILL.md`, agent and command bodies until kubed-io/mcp-kb#172. Until then a relative `[xml](../xml/SKILL.md)` is fine between skills of one plugin |
+| 3 | A file of another skill | Name the skill and the file: the [uml](modeling:uml) skill's `references/use-case.md` | A one-token form, `modeling:uml/references/use-case.md`, is proposed for the quick-mcp spec; don't write it yet |
+| 4 | A script to run | `${CLAUDE_SKILL_DIR}/scripts/check.py`, or a path from "this skill's folder" | Substituted in SKILL.md bodies installed; rewritten to its `skill://` address served, which kb-agents lets Bash run |
+| 5 | A section several files share | `@${CLAUDE_PLUGIN_ROOT}/shared/x.md` on its own line, in a SKILL.md or command body | Inlined installed ([`@` includes](#-includes)). Served, plain text until kubed-io/quick-mcp#235 |
+| 6 | A plugin whose skills you name | Nothing, usually: a name no one has stays a name | A `dependencies` entry makes the other plugin **required**: `"dependencies": ["modeling"]` in drawio's `plugin.json` passed `validate`, and drawio then didn't load at all without modeling, its skills gone. **tested** 2.1.341 (`--plugin-dir`). Declare one only for a hard need |
 
-Never write a `skill://<library>/…` address into a plugin. An address is only right in
-the library it was written for: a link from the drawio library to `skill://kb/modeling/sbvr/SKILL.md`
+Never write a `skill://<library>/…` address into a plugin. An address is only right in the
+library it was written for: a link from the drawio library to `skill://kb/modeling/sbvr/SKILL.md`
 read "Resource not found", because that library serves the plugin at
 `skill://kb/drawio/modeling/…`. Installed, a `skill://` address names nothing at all.
 **tested** 2026-12-22, through the live drawio route. The gateway's `kb` prefix is added to
@@ -75,9 +83,20 @@ What mcp-kb rewrites, and where: `<plugin>:<skill>` names and `${CLAUDE_PLUGIN_R
 skill's root `SKILL.md`, an agent's body and a command's body. A skill's other files and
 every rule are served as written (**code** mcp-kb `skills.py` `rewrite()` at ba48d97; wiki
 *Plugins*: "kb renders nothing in a rule"). quick-mcp's own `to_mcp_form` covers every text
-file of a skill (**spec** PLUG-60); kb doesn't use it yet. So until that changes, a
-`modeling:uml` in a reference file reaches a kb reader as a plain name. A rule reaches the
-model through kb-agents exactly as kb served it.
+file of a skill (**spec** PLUG-60); kb doesn't use it yet (kubed-io/mcp-kb#172). A rule reaches
+the model through kb-agents exactly as kb served it.
+
+### A name no installed plugin has
+
+The Skill tool answers a name it doesn't know with an error, `Unknown skill: <name>`
+(**tested** 2.1.341). kb-agents 0.9 answers such a call itself when a connected server serves
+`…/<plugin>/<skill>/SKILL.md`: the plugin as a library of its own or as a folder in another,
+the plugin's own library first. The call's result must keep the Skill tool's shape (`success`,
+`commandName`, `status: 'inline'`, `fromMcpServer: true`; a bare string was refused as "does
+not match its output shape"), and the skill's text goes with it as `context`. Claude Code then
+shows "Launching skill from an MCP server: modeling:bpmn". `readOnly: true` made it say "Nothing
+was executed; delegate execution to a worker" instead, so leave it out. **tested** 2.1.341,
+`modeling:bpmn` loaded through the drawio route with no modeling plugin installed.
 
 ### `@` includes
 

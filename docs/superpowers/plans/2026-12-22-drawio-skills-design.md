@@ -102,6 +102,14 @@ Links, after a pass over how each form survives (kubed-harness, providers skill,
   skill's reference files and in rules (today only a root `SKILL.md`, agent and command bodies),
   and inline `@${CLAUDE_PLUGIN_ROOT}/…` the way Claude Code does, in quick-mcp so every server on
   it gets it. Until then a `modeling:uml` in a reference reaches a kb reader as a plain name.
+- **The link standard** is written down in kubed-harness ("Links between skills"): no spec covers
+  links between skills, so it sets six rules. A repo rule, `.claude/rules/plugin-links.md`,
+  points anyone editing a plugin's markdown at it.
+- **kb-agents 0.9 loads a skill by name when only a server has it.** Claude Code answers an unknown
+  name "Unknown skill"; the mod then answers with the served `SKILL.md`. So a `modeling:uml` in a
+  rule or reference works for a kb-only session before mcp-kb#172.
+- **drawio does not declare `dependencies: [modeling]`.** Declared, it made modeling required:
+  drawio alone didn't load at all (tested). Left for Dr K to decide.
 
 ## After merge (cluster)
 
