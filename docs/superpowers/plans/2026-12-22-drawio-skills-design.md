@@ -67,6 +67,24 @@ brief and took 75 calls.
 - **The diagrammer preloads `skills: [editor, style]` by plain name,** which kb resolves among its
   own plugin's skills. Its body falls back to reading both when they aren't in its prompt.
 
+From the first real run (seven diagrammer jobs on a four-page BPMN document: four draws, two
+restyles, one fresh review):
+
+- **`check.py --bpmn`.** An author exported a page as PNG four times and missed an end event
+  nothing flowed into; only the reviewer's own XML script found it. The check covers missing
+  incoming and outgoing flows, flows across the wrong pool border, and splitting gateways. It is
+  `--bpmn`, not `--model`: the rules are BPMN's, and a reviewer of a UML page told to run
+  `--model` would get a false all-clear. The spec doesn't require a default flow, so the gateway
+  rule is that each outgoing flow has a condition label or is the one default. On that document
+  it found the reviewer's two errors and one more, and nothing else.
+- **The review reads the modeling skill for the page's kind.** Told to, a reviewer read BPMN's
+  for a state-machine page and asked for "a working state".
+- **One emphasis colour is allowed,** with a heavier stroke and its own key entry. A restyle kept
+  red on the terminating end and a reviewer called it a second meaning; the rule settles it.
+- **A later page copies the first page's key layout,** and the key's container is `key`, which the
+  BPMN check skips.
+- **The generator-script pattern is named in `xml`.** Every draw run wrote one unasked.
+
 ## After merge (cluster)
 
 - The drawio entry in `ai/mcp/mcp-kb/config.yaml`: `prompts: ["prompts/**/*.md", "commands/note.md"]`,

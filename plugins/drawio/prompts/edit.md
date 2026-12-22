@@ -14,7 +14,8 @@ describes but doesn't name, and you can't find by its label, is a doubt to repor
 Anything beyond the change (restyling, tidying) is for the style or tidy brief.
 
 **Look at it.** Export the page as PNG with no `output_path` and fix what reads badly, as the
-editor skill says. Then re-read only the cells you touched.
+editor skill says. On a BPMN page where you added or rewired a flow, also run the xml skill's
+`check.py --bpmn`. Then re-read only the cells you touched.
 
 **Save and confirm.** Call `save-document`. If you know the file's path, compare its size or
 modification time before and after, and save again if nothing changed.

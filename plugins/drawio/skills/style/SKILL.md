@@ -31,6 +31,7 @@ them. Either way the answers get written down.
 | Rule | Why |
 |---|---|
 | Colour has **one** meaning in a diagram, and the key says what | Two meanings for one colour can't be read |
+| At most **one** exception: an emphasis colour on the thing a reader must see first, paired with a heavier stroke and given its own key entry | One exception, keyed, reads as intended. A second, or one with no key entry, reads as a second meaning |
 | Shape carries the element's kind. Notation shapes (BPMN events, UML classes) keep draw.io's monochrome default | Readers already know the shapes. Colouring by kind adds nothing and costs the colour's one meaning |
 | Never colour alone: pair it with a shape, a stroke weight, a dash or a label | [WCAG 1.4.1](https://www.w3.org/WAI/WCAG21/Understanding/use-of-color.html). About 1 in 12 men can't tell some hues apart |
 | Text at least 4.5:1 on the fill behind it (3:1 at 24 px, or 19 px bold) | [WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) |
@@ -38,6 +39,7 @@ them. Either way the answers get written down.
 | Pick hues from a colour-blind-safe set: tint them for fills, darken them for strokes | [references/palettes.md](references/palettes.md) has the set with its contrast worked out |
 | Emphasis by stroke weight or a label, colour only as well | It survives printing and colour-blindness |
 | Every colour that means something has a key entry | A colour nobody can decode is decoration |
+| The pages of one document share one key: a later page copies the first page's key (place, width, order) and lists only its own entries. Give the key's container the id `key` | A reader flipping pages finds the key where it was. `check.py --bpmn` skips the sample shapes inside a container named `key` |
 | Colour sparingly. Flow left to right (or top down), no crossing flows, default symbol sizes | [Camunda's readable-models practice](https://docs.camunda.io/docs/components/best-practices/modeling/creating-readable-process-models) |
 
 Check the contrast, don't eyeball it: `check.py --contrast` in the
@@ -74,5 +76,6 @@ on a multi-page document, restyle in place or confirm that first.
 | Green start, amber gateway, red end | Nothing in BPMN or draw.io asks for it. Keep events and gateways monochrome; colour, if any, marks the system |
 | draw.io's swatch strokes (`#82b366`, `#d6b656`, `#d79b00`) on white or a tint | They come out under 3:1. Use the darkened strokes in palettes.md |
 | A colour with no key entry | Add it to the key, or drop the colour |
+| A red stroke on the one terminating end, unexplained | Allowed as the one emphasis, with a heavier stroke and its own key entry; otherwise it reads as a second meaning |
 | A subagent styling by taste and reporting only "done" | Answer the questions, list the answers first, then what changed |
 | Shrinking the font to fit | Widen the shape or shorten the label. 12 px is the floor for labels, 11 for edge labels |

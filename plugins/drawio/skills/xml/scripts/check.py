@@ -1,12 +1,19 @@
 """Check a draw.io file, or XML exported from the editor, for silent mistakes.
 
-usage: python3 check.py [--allow-overlap] [--contrast] <file.drawio | page.xml> [page name]
+usage: python3 check.py [--allow-overlap] [--contrast] [--bpmn] <file.drawio | page.xml> [page name]
 
 --allow-overlap skips the overlap check, for illustrations where shapes overlap on purpose.
 --contrast also checks colour contrast (WCAG 2.x): a label's fontColor against the fill behind
 it, at least 4.5:1 (3:1 for large text), and a shape's or edge's strokeColor against what it sits
 on (its lane, pool or container, else the page), at least 3:1. Unset colours are draw.io's
 defaults: black text and strokes, white fills.
+--bpmn also checks a BPMN page's model, which a picture hides when two shapes sit side by side
+unjoined: every flow node but a start or boundary event has an incoming sequence flow, every one
+but an end has an outgoing one (link events, event sub-processes and compensation activities
+excepted); sequence flows stay inside one pool and message flows go between pools; each outgoing
+flow of a splitting exclusive or inclusive gateway has a condition label or is the one default.
+Sample shapes in a key are skipped: those inside a container whose id or label says key or legend,
+and, on a page with pools, unjoined shapes outside every pool.
 
 Prints one line per problem and exits 1, or prints "ok" and exits 0.
 """
@@ -108,7 +115,115 @@ def contrast(model, rows):
     return found
 
 
-def check(name, model, allow_overlap=False, colours=False):
+def bpmn_kind(st):
+    """('start'|'intermediate'|'boundary'|'end'|'gateway'|'activity', detail) for a draw.io BPMN shape."""
+    shape, outline = st.get("shape", ""), st.get("outline", "")
+    if shape == "mxgraph.bpmn.event":
+        kind = {"standard": "start", "eventInt": "start", "eventNonint": "start", "boundInt": "boundary",
+                "boundNonint": "boundary", "end": "end"}.get(outline, "intermediate")
+        return kind, f"{outline}/{st.get('symbol', '')}"
+    if shape == "mxgraph.bpmn.gateway2":
+        if outline == "end":
+            return "gateway", "inclusive"
+        if outline in ("catching", "standard"):
+            return "gateway", "event"
+        return "gateway", st.get("gwType", "exclusive")
+    if shape in ("mxgraph.bpmn.task2", "mxgraph.bpmn.task"):
+        return "activity", st.get("bpmnShapeType", "")
+    return None, None
+
+
+def bpmn(model, rows):
+    """The model rules a picture hides: flows missing between shapes, and flows across the wrong border."""
+    by_id = {cid: c for cid, c, _ in rows}
+    names = {cid: label for cid, _, label in rows}
+    labels = {}
+    for cid, c, label in rows:
+        if label.strip() and by_id.get(c.get("parent"), {}).get("edge") == "1":
+            labels[c.get("parent")] = label
+
+    def is_lane(c):
+        return "swimlane" in style_of(c) or style_of(c).get("shape") == "swimlane"
+
+    def pool(cid):
+        """The outermost swimlane around a cell (itself included), or None on a page with no pools."""
+        out, seen = None, set()
+        while cid in by_id and cid not in seen:
+            seen.add(cid)
+            if is_lane(by_id[cid]):
+                out = cid
+            cid = by_id[cid].get("parent")
+        return out
+
+    def in_key(cid):
+        """A sample shape in the page's key: inside a container whose id or label says key or legend."""
+        cid = by_id[cid].get("parent")
+        while cid in by_id:
+            if re.search(r"\b(key|legend)\b", f"{cid} {names.get(cid, '')}", re.I):
+                return True
+            cid = by_id[cid].get("parent")
+        return False
+
+    pools = any(is_lane(c) for _, c, _ in rows)
+    joined = {e for _, c, _ in rows if c.get("edge") == "1" for e in (c.get("source"), c.get("target"))}
+    nodes = {}
+    for cid, c, _ in rows:
+        if c.get("vertex") == "1":
+            kind, detail = bpmn_kind(style_of(c))
+            unpooled_sample = pools and pool(cid) is None and cid not in joined
+            if kind and not in_key(cid) and not unpooled_sample:
+                nodes[cid] = (kind, detail, style_of(c))
+    if not nodes:
+        return []
+
+    ins, outs, found = {n: [] for n in nodes}, {n: [] for n in nodes}, []
+
+    def name(cid):
+        return f"{cid} {names.get(cid, '')[:30]!r}"
+
+    for cid, c, label in rows:
+        if c.get("edge") != "1":
+            continue
+        st = style_of(c)
+        src, dst = c.get("source"), c.get("target")
+        if st.get("dashed") == "1" or st.get("shape") == "link":
+            if st.get("startArrow") == "oval" and src in by_id and dst in by_id and pool(src) == pool(dst):
+                found.append(f"bpmn message flow {name(cid)}: {name(src)} and {name(dst)} are in the same pool; "
+                             "message flows go between pools")
+            continue
+        if src in nodes and dst in nodes:
+            outs[src].append((cid, label or labels.get(cid, ""), st))
+            ins[dst].append(cid)
+            if pool(src) != pool(dst):
+                found.append(f"bpmn sequence flow {name(cid)} crosses from one pool to another; "
+                             "between pools it is a message flow")
+
+    for n, (kind, detail, st) in nodes.items():
+        symbol = st.get("symbol", "")
+        what = f"{kind} event" if kind in ("start", "boundary", "intermediate", "end") else kind
+        link_catch = kind == "intermediate" and detail.startswith("catching") and symbol == "link"
+        link_throw = kind == "intermediate" and detail.startswith("throwing") and symbol == "link"
+        loose = kind == "activity" and (detail == "subprocess" or st.get("isLoopComp") == "1")
+        if kind in ("start", "boundary") and ins[n]:
+            found.append(f"bpmn {what} {name(n)} has an incoming sequence flow")
+        if kind not in ("start", "boundary") and not (link_catch or loose) and not ins[n]:
+            found.append(f"bpmn {what} {name(n)} has no incoming sequence flow")
+        if kind == "end" and outs[n]:
+            found.append(f"bpmn {what} {name(n)} has an outgoing sequence flow")
+        if kind != "end" and not (link_throw or loose) and not outs[n] and symbol != "compensation":
+            found.append(f"bpmn {what} {name(n)} has no outgoing sequence flow")
+        if kind == "gateway" and detail in ("exclusive", "inclusive") and len(outs[n]) > 1:
+            defaults = [e for e, _, est in outs[n] if est.get("startArrow") == "dash"]
+            if len(defaults) > 1:
+                found.append(f"bpmn gateway {name(n)} has {len(defaults)} default flows; at most one")
+            for e, label, est in outs[n]:
+                if not label.strip() and est.get("startArrow") != "dash":
+                    found.append(f"bpmn gateway {name(n)} splits, and flow {e} has no condition label "
+                                 "and isn't the default")
+    return found
+
+
+def check(name, model, allow_overlap=False, colours=False, model_rules=False):
     found, ids = [], {}
     rows = list(cells(model))
     for cid, c, _ in rows:
@@ -144,6 +259,8 @@ def check(name, model, allow_overlap=False, colours=False):
                 found.append(f"vertex {cid}: HTML in the label but no html=1 in the style")
     if colours:
         found += contrast(model, rows)
+    if model_rules:
+        found += bpmn(model, rows)
     if allow_overlap:
         return [f"[{name}] {f}" for f in found]
     # sibling vertices that overlap (a container and its own children never count)
@@ -162,10 +279,11 @@ def check(name, model, allow_overlap=False, colours=False):
 
 
 def main():
-    flags = {"--allow-overlap", "--contrast"}
+    flags = {"--allow-overlap", "--contrast", "--bpmn"}
     args = [a for a in sys.argv[1:] if a not in flags]
     allow = "--allow-overlap" in sys.argv[1:]
     colours = "--contrast" in sys.argv[1:]
+    model_rules = "--bpmn" in sys.argv[1:]
     try:
         root = ET.parse(args[0]).getroot()
     except ET.ParseError as e:
@@ -175,7 +293,7 @@ def main():
     problems = []
     for name, model in pages(root):
         if want is None or name == want:
-            problems += check(name, model, allow, colours)
+            problems += check(name, model, allow, colours, model_rules)
     print("\n".join(problems) or "ok")
     sys.exit(1 if problems else 0)
 

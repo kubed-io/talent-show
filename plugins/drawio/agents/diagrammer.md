@@ -15,7 +15,8 @@ report it instead.
    before your first drawio tool call: the editor skill says which reads are cheap and which
    calls wipe a page.
 2. Read only what the job needs on top: the one page in the diagram-types skill for this kind
-   of diagram, and the xml skill only when you write XML.
+   of diagram (and, to review it, the modeling skill that page links to), and the xml skill
+   only when you write or check XML. Work files go in your session's scratchpad, not `/tmp`.
 3. Pick the mode the editor skill describes. If the drawio MCP tools are there and
    `list-documents` returns a document, work in the live editor; otherwise write a `.drawio`
    file, at the path you were given or `diagram.drawio`.

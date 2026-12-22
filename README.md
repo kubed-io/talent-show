@@ -35,7 +35,8 @@ the diagram you have open: one new box, one re-pointed arrow, while you watch. N
 - **A page per kind of diagram.** BPMN, UML, SysML, ArchiMate, Kubernetes, cloud architecture and
   more: the shapes and styles that render, linked both ways to the
   [modeling](https://github.com/kubed-io/talent-show/tree/main/plugins/modeling) plugin's page on
-  what each diagram means.
+  what each diagram means. `check.py --bpmn` finds the flows a picture hides: an end event
+  nothing reaches, a sequence flow between pools.
 - **Four skills, loaded as needed.** `editor`, `style`, `diagram-types` and `xml`, plus a rule that
   reminds any agent touching a `.drawio` file which one to load.
 - **Grows as you use it.** `/drawio:note` files what a session learned back into the right skill.

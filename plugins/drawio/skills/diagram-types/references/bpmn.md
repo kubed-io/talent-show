@@ -130,7 +130,8 @@ The sidebar's Message Flow ends in a filled `blockThin` arrowhead. The spec's is
 Events, Gateways and Data Objects keep draw.io's monochrome default: shape tells their kind.
 Colour, if any, marks the system or the Lane, as in the worked example in the style skill's
 [palettes](../../style/references/palettes.md). Mark the one end that stops everything with a
-heavier stroke (`strokeWidth=3`), not colour alone. Give outside labels `labelWidth`.
+heavier stroke (`strokeWidth=3`), not colour alone; a colour on it as well is the diagram's
+one emphasis and gets its own key entry. Give outside labels `labelWidth`.
 
 Everything else: the [style](../../style/SKILL.md) skill.
 
@@ -141,4 +142,6 @@ Everything else: the [style](../../style/SKILL.md) skill.
 - `symbol=terminate` is the Terminate End Event. `symbol=terminate2`, which the
   sidebar's plain "End" uses, draws a plain None End Event.
 - A Sequence Flow from one Pool into another draws without complaint in draw.io, but
-  it is wrong BPMN. Check the diagram against the bpmn skill's rules.
+  it is wrong BPMN. So does an End Event nothing flows into, when it sits right after the
+  last Task: the PNG looks joined. Run `check.py --bpmn` from the [xml](../../xml/SKILL.md)
+  skill on the page's XML, and check the rest against the bpmn skill's rules.

@@ -15,7 +15,9 @@ rules for it. Write the whole page as XML (the xml skill) and load it with one `
 `list-pages` and `rename-page` it if the editor ignored it.
 
 **Look at it.** Export the page as PNG with no `output_path` and fix what reads badly, as the
-editor skill says. Then re-read only the cells you touched.
+editor skill says. On a BPMN page, also run the xml skill's `check.py --bpmn` on the page's XML:
+the picture doesn't show a flow missing between two shapes side by side. Then re-read only the
+cells you touched.
 
 **Save and confirm.** Call `save-document`. If you know the file's path, compare its size or
 modification time before and after, and save again if nothing changed.

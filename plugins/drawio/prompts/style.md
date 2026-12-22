@@ -10,8 +10,9 @@ guess: report what you found and stop.
 
 **Choose.** Answer the style skill's questions from the task; where it says nothing, choose and
 note it. Read the kind's page in the diagram-types skill for what is specific to it. Then apply the
-style skill's rules: one meaning for colour, shape for kind, colour-blind-safe hues, a key entry
-for every colour that means something.
+style skill's rules: one meaning for colour plus at most one emphasis, shape for kind,
+colour-blind-safe hues, a key entry for every colour that means something, and on a later page
+the first page's key layout.
 
 **Restyle.** Read the page's XML once and rewrite the style strings in one pass. On a one-page
 document, load it back with one `import-diagram` `mode: replace` on that page: it keeps ids,

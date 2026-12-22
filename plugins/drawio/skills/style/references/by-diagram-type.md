@@ -11,8 +11,10 @@ links on to what the diagram means.
 
 Events, gateways and data objects stay monochrome: their shape is their kind. Colour,
 if used, marks the system or lane, as in the worked example in
-[palettes](palettes.md). The one end that stops everything gets `strokeWidth=3`. Outside
-labels need `labelWidth`. Left to right, no crossing flows.
+[palettes](palettes.md). The one end that stops everything gets `strokeWidth=3`, and may
+be the diagram's one emphasis colour, with its own key entry. Outside labels need
+`labelWidth`. Left to right, no crossing flows. Before handing it over, `check.py --bpmn` in
+the [xml](../../xml/SKILL.md) skill: the PNG doesn't show a missing flow.
 Page: [bpmn](../../diagram-types/references/bpmn.md).
 
 ### Flowchart
