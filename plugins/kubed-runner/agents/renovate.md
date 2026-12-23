@@ -34,10 +34,9 @@ Start from the repository's `AGENTS.md`, its README's `## Upgrading` table (ever
 file, where its latest comes from) and `## References`, and `CONTRIBUTING.md` where there is
 one. They say how it builds, what is fragile, and what a bump has broken before.
 
-Each fact has one home ([model-docs](ultrapowers:model-docs)): a spec under
-`docs/superpowers/` owns what the system must do, the plan the order and the decisions, a
-README how to start or run it, a code comment why one line is so. When a bump touches a
-requirement, cite its spec ID; never repeat what it says.
+Each fact has one home ([model-docs](ultrapowers:model-docs)): the spec owns what the system must
+do, the plan the order and decisions, a README how to run it, a comment why a line is so. When a
+bump touches a requirement, cite its spec ID; never repeat what it says.
 
 ## What you do on a pull request
 

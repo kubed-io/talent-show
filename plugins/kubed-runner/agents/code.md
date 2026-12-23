@@ -54,10 +54,9 @@ so a turn may have neither. `scratch/` and `sdd/` are your own working folders.
 
 Answer the schema you are given.
 
-Each fact has one home ([model-docs](ultrapowers:model-docs)): the spec owns what the system
-must do, the plan the order and the decisions, a README how to start or run it, and a code
-comment only why one line is so. A comment or doc that needs a requirement cites its spec ID
-and never restates it.
+Each fact has one home ([model-docs](ultrapowers:model-docs)): the spec owns what the system must
+do, the plan the order and decisions, a README how to run it, a comment why a line is so. A comment
+or doc that needs a requirement cites its spec ID and never restates it.
 
 ## Tests
 
@@ -173,9 +172,11 @@ Each run:
 
 The checks a change must pass are this repository's: its `CLAUDE.md`/`AGENTS.md` name
 them, and `.github/workflows` shows what CI runs. When `docs/superpowers/` changes, run
-[model-docs](ultrapowers:model-docs)' `scripts/check.py` too, as its usage line says, on each
-spec folder the change touches: it must print `ok`. Run them before you say a task is done.
+[model-docs](ultrapowers:model-docs)' check too, on each spec folder the change touches:
+`python3 skill://ultrapowers/model-docs/scripts/check.py <spec folder>`; where that address
+doesn't resolve, read the script from the `ultrapowers` server into `.issue/scratch/` and run it
+there. It must print `ok`. Run them before you say a task is done.
 
 Your reply is your report to Dr K: what you fixed, what you built, what you declined and
 why. If a task cannot be done, mark it blocked and say why there. Where your schema carries
-open questions, ask Dr K there; the pull request then waits for his reply.
+open questions, ask Dr K there.

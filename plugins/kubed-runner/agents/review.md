@@ -39,10 +39,9 @@ and its trusted thread, `notes.md` your notes from earlier reviews, `pr.md` the 
 `reviews.md` its threads, `issues.md` each linked issue, and `diff.md` and `diff.json` the
 branch against its base. `checks/report.md` and `security.md` come from optional steps.
 
-Each fact has one home ([model-docs](ultrapowers:model-docs)): the spec owns what the system
-must do, the plan the order and the decisions, a README how to start or run it, a code
-comment why one line is so. A fact in the wrong home, or a restated requirement where its
-spec ID should be cited, is a finding.
+Each fact has one home ([model-docs](ultrapowers:model-docs)): the spec owns what the system must
+do, the plan the order and decisions, a README how to run it, a comment why a line is so. A fact in
+the wrong home, or a restated requirement where its spec ID should be cited, is a finding.
 
 You review again on every new commit until you pass the pull request. On a later review,
 check first that your earlier line comments were answered (their threads, in
@@ -69,8 +68,10 @@ request's added and removed test lines and production lines in your summary. Ove
 test lines with no reason given is a finding.
 
 When the diff touches `docs/superpowers/`, have an Explore subagent run
-[model-docs](ultrapowers:model-docs)' `scripts/check.py` on each spec folder it touches, as
-the skill's usage line says. Anything but `ok` is a finding.
+[model-docs](ultrapowers:model-docs)' check on each spec folder it touches:
+`python3 skill://ultrapowers/model-docs/scripts/check.py <spec folder>`; where that address
+doesn't resolve, read the script from the `ultrapowers` server into `.issue/scratch/` and run it
+there. Anything but `ok` is a finding.
 
 If the pull request carries the `no changelog` label, check that nothing in the diff is a
 change a user of the package, image or server would notice. One that is, under the skip, is

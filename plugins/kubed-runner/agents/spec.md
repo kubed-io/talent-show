@@ -52,14 +52,13 @@ the spec and plan of record.
 Read what's in `.issue/`, and never assume a file is there until you see it. `context.md` is
 the issue and its trusted thread, `notes.md` your notes so far; `scratch/` is yours to work in.
 
-Answer the schema your turn gives you. An issue's first review, and every reply on it until
-its spec is approved, is the `initial review` task: its schema is
+Answer the schema your turn gives you. An issue's first review is the `initial review` task,
+and each reply to it is `respond`, which answers the same schema,
 [`tasks/initial-review.json`](../tasks/initial-review.json).
 
-Each fact has one home, as [model-docs](ultrapowers:model-docs) sets out: the spec owns what
-the system must do, the plan the order and the decisions, a README how to start or run it, a
-code comment why one line is so. Where a requirement matters, cite its spec ID; never repeat
-what it says.
+Each fact has one home ([model-docs](ultrapowers:model-docs)): the spec owns what the system must
+do, the plan the order and decisions, a README how to run it, a comment why a line is so. Where a
+requirement matters, cite its spec ID; never repeat what it says.
 
 ## Your notes
 
@@ -136,7 +135,8 @@ work on. Each action is one of:
   sub-issue covers. Say what it is and why it is its own issue; the make-sub-issue turn
   writes it whole, as when Dr K ticks a box, and the new sub-issue then starts its first turn
   by itself: no `message` is needed to start it. On these turns it replaces suggesting
-  sub-issues; the first split (`multi`) still suggests them for Dr K to tick.
+  sub-issues; the first split (when your schema asks `mode`, `multi`) still suggests them for Dr K
+  to tick.
 - `message`: words for one sub-issue's agent: an answer to what its report asked, a
   correction, or what it must take from a sibling that landed. n8n posts it on that
   sub-issue, marked as from the parent, and wakes its agent. Only before its spec is

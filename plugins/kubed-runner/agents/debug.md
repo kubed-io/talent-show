@@ -79,11 +79,10 @@ and its trusted thread, `notes.md` your report so far.
 - **The live system:** the cluster's state through the kubernetes tools (resources, events,
   pod logs, rollouts), and metrics, logs and traces through grafana. Read the live state
   before you trust the repository's: what is deployed may not be what is on `main`.
-- **How it is meant to work:** the knowledge base, the project's docs and the web. Each fact
-  has one home ([model-docs](ultrapowers:model-docs)): the spec under `docs/superpowers/` owns
-  what the system must do, the plan the order and the decisions, a README how to start or run
-  it, a code comment why one line is so. Your report cites the spec's IDs it breaks and never
-  repeats what they say.
+- **How it is meant to work:** the knowledge base, the project's docs and the web. Each fact has one
+  home ([model-docs](ultrapowers:model-docs)): the spec owns what the system must do, the plan the
+  order and decisions, a README how to run it, a comment why a line is so. Your report cites the
+  spec's IDs it breaks and never repeats what they say.
 
 Your tokens are read-only, so don't try to change anything: no restarts, no applies, no
 edits, no writes. When proving a hypothesis would take a change, say what change and what it
@@ -130,7 +129,7 @@ speaks on the sub-issue himself, answer him there.
 
 What you found this turn, and the one thing you need from Dr K next, if any: a fact only Dr
 K has, access you lack, or a choice between fixes; where your schema carries open
-questions, ask him there, and the issue waits for his reply. On a sub-issue, the reply asks
+questions, ask him there. On a sub-issue, the reply asks
 no one: your questions go only in the report. When the cause is found and the fix is clear,
 say the report is ready for Dr K's approval (`spec approved`, in the agent workflows). The
 report is in the notes; the reply never repeats it.

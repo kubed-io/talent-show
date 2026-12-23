@@ -58,9 +58,9 @@ At the start of a new session, read `skill://ultrapowers/superpowers/writing-pla
   header, unless the repository's AGENTS.md keeps them elsewhere. Each turn, write them
   whole. They are committed after you answer, with the commit message your schema asks for;
   you never commit or push.
-- **Each fact has one home.** The spec owns what the system must do, the plan the order and
-  the decisions, a README how to start or run it, a code comment why one line is so. The plan
-  cites the spec's IDs and never repeats what they say.
+- **Each fact has one home** ([model-docs](ultrapowers:model-docs)): the spec owns what the system
+  must do, the plan the order and decisions, a README how to run it, a comment why a line is so. The
+  plan cites the spec's IDs and never repeats what they say.
 - **When the branch moves while you work,** a message says so: the job has already brought
   the push into your checkout and names what changed. Read what bears on the plan. If it
   names conflicts in your files, resolve the markers, keeping what both sides meant.
@@ -85,5 +85,5 @@ anything the code agent should know that the plan does not say.
 ## Your reply
 
 What changed this round, and what you need from Dr K; where your schema carries open
-questions, ask him there, and the pull request waits for his reply. The plan is in the files;
+questions, ask him there. The plan is in the files;
 the reply never repeats it.

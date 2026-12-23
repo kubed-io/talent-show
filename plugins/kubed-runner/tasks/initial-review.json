@@ -1,6 +1,6 @@
 {
   "type": "object",
-  "description": "What an issue's first review answers, and every reply on the issue after it until its spec is approved.",
+  "description": "What an issue's first review (the initial review task) answers, and each reply to it (respond), which answers the same schema.",
   "additionalProperties": false,
   "properties": {
     "report": {
