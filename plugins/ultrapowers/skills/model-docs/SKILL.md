@@ -131,7 +131,7 @@ and the wiki, and its claims ledger cites the spec's IDs.
 The check script ships beside this skill. From this skill's folder:
 
 ```sh
-python3 scripts/check.py <spec folder> [--diagram <file.drawio>] [--cite <path>...] [--drawn]
+python3 scripts/check.py <spec folder> [--diagram <file.drawio>] [--cite <path>...] [--drawn] [--labels]
 ```
 
 It prints one line per problem and exits 1, or prints `ok`. It fails when an ID is defined twice,
@@ -143,7 +143,9 @@ has it.
 - `--cite` names other places whose citations of the spec's IDs must resolve: plans, code,
   READMEs. That is how a sweep is proven.
 - `--drawn` lists each diagram page's cells with their labels and `spec` IDs, for a reconcile to
-  read.
+  read; `--labels` lists every label. Both need `--diagram`.
+- A cited ID counts only when the folder uses its prefix, so `HTTP-2` in prose is left alone. A
+  "Drawn" entry is checked only with `--diagram`, and "not yet" says nothing is drawn.
 
 Run it before a change to a spec folder is called done.
 

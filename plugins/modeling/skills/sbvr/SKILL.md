@@ -84,7 +84,7 @@ Where such a file sits in a spec folder: see [model-docs](ultrapowers:model-docs
 |---|---|
 | A rule that uses a word nobody defined | Every noun and verb in a rule is a term or verb concept in the vocabulary. Define it first |
 | Entries for implementation names (a folder, a table, a class) | The vocabulary is the business's. A container's name isn't a domain concept |
-| "Rule" for something that can't be checked ("n8n only decides") | That's a policy. Break it into rules someone could observe being kept or broken (§16.1.3) |
+| "Rule" for something that can't be checked ("the scheduler only decides") | That's a policy. Break it into rules someone could observe being kept or broken (§16.1.3) |
 | Calling a changeable house rule "definitional" | If the business can decide otherwise tomorrow, it's behavioural |
 | *may* in a rule without *only* | Plain *may* is an advice of permission. A permission rule needs *only if* (§18.2.1) |
 | Words that depend on the reader: "you", "here", "now", "recently" | A practicable rule can be read anywhere, any time, without help (§16.1.2) |

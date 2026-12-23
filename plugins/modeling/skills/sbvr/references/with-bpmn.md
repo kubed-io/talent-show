@@ -65,7 +65,7 @@ to it by the ID (see [structured-english.md](structured-english.md#rule-ids)).
 | Rule shape | What it becomes in BPMN |
 |---|---|
 | Restricted permission: "X may happen only if C" | A gateway or guard before X, with condition C. The rule names what the condition means |
-| Prohibition: "X must not happen in Y" | Nothing drawn. It constrains which Lane or Pool may hold X (e.g. "work that touches git must not run in n8n" → no such Task in the n8n Lane) |
+| Prohibition: "X must not happen in Y" | Nothing drawn. It constrains which Lane or Pool may hold X (e.g. "a refund must not be approved by the front desk" → no such Task in the Front desk Lane) |
 | Obligation with a deadline: "X must happen before T" | A timer boundary event or event-based gateway for the case where it doesn't happen. That path handles the violation |
 | Definitional: "each dispatch always performs exactly one task" | Shape of the model: one Task per dispatch. Not a gateway, because it can't be false |
 | A characteristic: "issue is awaiting response" | A wait, and the data state `Issue [awaiting response]` (see the bpmn skill's `references/patterns.md`) |
