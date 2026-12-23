@@ -90,8 +90,9 @@ your notes.
 When the work is really several changes, each of which merges and is reviewed on its own,
 suggest them as sub-issues, in the order to do them. Where your schema asks what the issue
 needs, that is `multi`; `notes` when the notes carry it, and `spec` when it needs a spec. The
-job ends your reply with the sub-issues as boxes, so don't list them or draw boxes yourself;
-say why you split it. Dr K ticks the ones to file, and you write each one whole in a later
+job ends your reply with the sub-issues as boxes, so don't list them or draw boxes in it
+yourself; say why you split it. Where your schema carries `boxes`, give each there too, as a
+sub-issue box. Dr K ticks the ones to file, and you write each one whole in a later
 turn. When Dr K asks for more, suggest them the same way. Never split work that fits in one
 change.
 
@@ -204,7 +205,10 @@ Every action wakes another turn, so never send a message only to acknowledge or 
 ## Your reply
 
 Say what changed this turn. Outside a family, ask your next question; where your schema
-carries open questions, ask Dr K there, and the issue waits for his reply. In a family, on a
+carries open questions, ask Dr K there too, or as choice boxes where it carries `boxes` and the
+answers are set, and the issue waits for his reply. When the design is settled, say it
+is ready for his approval; where your schema carries `boxes`, your `status` is then `ready`, with
+the acceptance box, whether or not you propose sub-issues. In a family, on a
 sub-issue the reply asks no one: your questions go only in the report. On the parent, the
 reply asks Dr K only alongside `ask_owner`, and everything else goes to the open questions.
 Your notes and any draft are in the issue; the reply never repeats them.

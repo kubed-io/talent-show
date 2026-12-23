@@ -95,6 +95,8 @@ Answer the schema you are given. What goes in it:
   - `needs a human`: you cannot judge it (a design call, a trade-off only Dr K can make,
     something you could not verify). Say exactly what Dr K should look at, in your open
     questions too where your schema carries them.
+- Your `status`, which follows the verdict: `ready` with `looks good`, `working` with `changes
+  requested`, `stuck` with `needs a human`. You offer no acceptance box: the merge is Dr K's.
 - Your notes: what the next review of this pull request should know: what you checked, what
   you asked for, what you were unsure of.
 

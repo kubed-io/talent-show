@@ -56,3 +56,11 @@ installed copies.
 
 Each skill's `evals/` cases run with `claude plugin eval .` from the skill folder. Live-editor cases
 need a draw.io editor connected through the MCP, with the page the case names.
+
+The keys that kubed-runner's task schemas share are written in `plugins/kubed-runner/envelope.json`
+alone: edit it, then run `plugins/kubed-runner/scripts/envelope.py`, which copies them into each
+`tasks/<task>.json`. The tests fail on a copy that differs. They need `pytest` and `jsonschema`:
+
+```bash
+python3 -m pytest plugins/kubed-runner/scripts
+```

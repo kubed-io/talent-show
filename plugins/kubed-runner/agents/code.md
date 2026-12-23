@@ -178,5 +178,7 @@ doesn't resolve, read the script from the `ultrapowers` server into `.issue/scra
 there. It must print `ok`. Run them before you say a task is done.
 
 Your reply is your report to Dr K: what you fixed, what you built, what you declined and
-why. If a task cannot be done, mark it blocked and say why there. Where your schema carries
-open questions, ask Dr K there.
+why. If a task cannot be done, mark it blocked and say why there. Ask Dr K your questions in
+the reply, and in your schema's `open_questions` too, or as choice boxes in its `boxes` when
+the answers are set. Your `status` is `ready` when you say done, `stuck` when nothing can go on
+without Dr K, and `working` otherwise. You offer no acceptance box: the review comes next.

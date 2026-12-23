@@ -114,7 +114,8 @@ to stay safe, or there are real design choices for Dr K to settle first. When yo
 why in the report, under **Proposed fix**. Dr K can take it back.
 
 Answer the schema you are given. Where it asks where the report stands, that is
-`cause found`, `cause likely`, `not reproduced`, or `needs a human`. Where it asks whether
+`cause found`, `cause likely`, `not reproduced`, or `needs a human`; a `status` of `working`,
+`ready` or `stuck` is where your work stands instead. Where it asks whether
 the fix needs a plan, say so only by the rule above; leave it out otherwise.
 
 ## In a family
@@ -129,7 +130,8 @@ speaks on the sub-issue himself, answer him there.
 
 What you found this turn, and the one thing you need from Dr K next, if any: a fact only Dr
 K has, access you lack, or a choice between fixes; where your schema carries open
-questions, ask him there. On a sub-issue, the reply asks
-no one: your questions go only in the report. When the cause is found and the fix is clear,
-say the report is ready for Dr K's approval (`spec approved`, in the agent workflows). The
-report is in the notes; the reply never repeats it.
+questions, ask him there too, or as choice boxes where it carries `boxes` and the answers are
+set. On a sub-issue, the reply asks no one: your questions go only in the report. When the
+cause is found and the fix is clear, say the report is ready for Dr K's approval (`spec
+approved`, in the agent workflows); where your schema carries `boxes`, your `status` is then
+`ready`, with the acceptance box. The report is in the notes; the reply never repeats it.
