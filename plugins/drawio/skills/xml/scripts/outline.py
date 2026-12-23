@@ -5,9 +5,10 @@ usage: python3 outline.py <file.drawio | page.xml> [page name]
 For each page: its name and id, the kind of diagram its shapes suggest (a page in the
 diagram-types skill), then every shape's label, nested inside its pool, lane or container, in
 reading order, with its link and tooltip if it has them. Then the edges, as "source -> target:
-label". A key or legend is marked as one. A shape with no label that nothing connects to, such as a
-sample line in a key, is left out. Compressed pages are decoded. No geometry and no
-colours: to find what a diagram says that its docs no longer do, the words are enough, at a
+label". An unlabelled node is named by its kind and a labelled neighbour, such as "event-based
+gateway after Output?". A key or legend is marked as one. A shape with no label that nothing
+connects to, such as a sample line in a key, is left out. Compressed pages are decoded. No geometry
+and no colours: to find what a diagram says that its docs no longer do, the words are enough, at a
 fraction of the XML's size.
 """
 import base64
@@ -113,15 +114,32 @@ def tag(c):
     return " ".join(bits)
 
 
+def kind_of(c):
+    st = style_of(c)
+    shape = st.get("shape", "").split(".")[-1]
+    if "gateway" in shape:
+        if st.get("outline") == "catching" or st.get("symbol") == "multiple":
+            return "event-based gateway"
+        return f"{st['gwType']} gateway" if st.get("gwType") else "gateway"
+    if "event" in shape:
+        return "event"
+    if c["style"].startswith("ellipse"):
+        return "circle"
+    return tag(c) or "shape"
+
+
 def is_key(cid, c):
     return bool(re.search(r"key|legend", f"{cid} {c['label']}", re.IGNORECASE))
 
 
-def line(cid, c):
+def line(cid, c, called):
     t = tag(c)
-    out = (f"[{t}] " if t else "") + (c["label"] or f"(no label, id {cid})")
-    extra = [f"link {c['link']}" if c["link"] else "", f"tooltip {text(c['tooltip'])}" if c["tooltip"] else ""]
-    extra = [e for e in extra if e]
+    out = (f"[{t}] " if t else "") + (c["label"] or f"({called}, id {cid})")
+    extra = []
+    if c["link"]:
+        extra.append(f"link {c['link']}")
+    if c["tooltip"]:
+        extra.append(f"tooltip {text(c['tooltip'])}")
     return out + (f"  <{'; '.join(extra)}>" if extra else "")
 
 
@@ -141,6 +159,22 @@ def outline(name, pid, model, out):
     ]
     joined = {c[end] for c in edges for end in ("source", "target")}
 
+    # An unlabelled node is named by its kind and a labelled neighbour, so a path through it reads.
+    called = {}
+    for cid, c in cells.items():
+        if c["edge"] or c["label"]:
+            continue
+        # A solid flow says more about where a node sits than a dashed association.
+        ways = sorted(edges, key=lambda e: style_of(e).get("dashed") == "1")
+        before = [e["source"] for e in ways if e["target"] == cid and not unnamed(e["source"])]
+        after = [e["target"] for e in ways if e["source"] == cid and not unnamed(e["target"])]
+        if before:
+            called[cid] = f"{kind_of(c)} after {cells[before[0]]['label'].split(' / ')[0]}"
+        elif after:
+            called[cid] = f"{kind_of(c)} before {cells[after[0]]['label'].split(' / ')[0]}"
+        else:
+            called[cid] = kind_of(c)
+
     def noise(cid):
         return not cells[cid]["label"] and cid not in kids and cid not in joined
 
@@ -153,7 +187,7 @@ def outline(name, pid, model, out):
         c = cells[cid]
         key_here = in_key or is_key(cid, c)
         mark = " (key)" if key_here and not in_key else ""
-        out.append("  " * depth + "- " + line(cid, c) + mark)
+        out.append("  " * depth + "- " + line(cid, c, called.get(cid)) + mark)
         for child in kids.get(cid, []):
             if not noise(child):
                 walk(child, depth + 1, key_here)
@@ -167,7 +201,7 @@ def outline(name, pid, model, out):
 
     def name_of(cid):
         c = cells.get(cid)
-        return (c["label"] or f"id {cid}") if c else "(nothing)"
+        return (c["label"] or f"({called[cid]})") if c else "(nothing)"
 
     if edges:
         out.append("edges:")

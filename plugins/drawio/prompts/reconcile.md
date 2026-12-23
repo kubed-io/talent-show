@@ -7,14 +7,15 @@ guidance; the diagrammer does the drawing. The user confirms the plan before any
 
 **Find the docs.** Use the ones the task names. Otherwise find them: paths and links in the
 diagram's own text, docs that name the diagram's file, and what changed in the docs folders since
-the diagram's last commit (`git log --since=<that commit's date> --name-only -- <docs folders>`).
-Read each doc as it stands now. If it keeps a history or a list of decisions, read what changed since
-the diagram's date first. Say which docs you used.
+the diagram's last commit (`git log -1 --format=%H -- <diagram>`, then
+`git diff --stat <that commit> -- <docs folders>`). `git diff -U0 <that commit> -- <doc>` prints
+each changed line, and each hunk's `+start` header gives the line number to cite; a new doc comes
+whole. Read each doc as it stands now, starting with what changed. Say which docs you used.
 
 **Read the diagram as words.** Run the xml skill's `scripts/outline.py` on the file. For each page
-it prints the page's kind, every label nested in its pool, lane or container, the edges, and the key.
-If the diagram is only open in the editor, export each page as XML with `size: "page"` and pass that
-instead. What is out of date shows in the words.
+it prints the page's kind, every label nested in its pool, lane or container, the edges, and the
+key. If the diagram is only open in the editor, export each page as XML with `size: "page"` and pass
+that instead. What is out of date shows in the words.
 
 **Look at it once.** If the drawio tools are connected, export each page as a PNG with no
 `output_path` and a `scale` of 0.5. The words don't show how full a page is, where its key sits, or
@@ -24,8 +25,8 @@ isn't a review.
 **Plan.** For each page, list:
 - **out of date**: what the page shows that the docs no longer say.
 - **missing**: what the docs say belongs on this page, but the page doesn't show.
-- **renamed**: a name the docs changed, such as a state, a task or a lane. The diagram uses the docs'
-  words, so a rename applies on every page and in the key.
+- **renamed**: a name the docs changed, such as a state, a task or a lane. The diagram uses the
+  docs' words, so a rename applies on every page and in the key.
 
 Cite each item's doc and line. Then list what the docs describe that no page shows: a candidate new
 page, with its kind. When a design changed its architecture, not just its steps, it usually needs a
@@ -40,8 +41,10 @@ dozens of edits in place.
 **Ask.** Show the plan as a short table for each page, then stop. The user confirms it, trims it or
 adds to it. Draw nothing until they have answered.
 
-**Guide the diagrammer.** Give the diagrammer one page at a time, with the edit brief
-(`/drawio:edit`, or `prompt://drawio/edit.md` through kb-agents) and your notes for that page:
+**Guide the diagrammer.** Give the diagrammer one page at a time, and wait for each before the next:
+every page is in the same open document, so two diagrammers at once would collide on its saves and
+its current page. Hand it the edit brief (`/drawio:edit`, or `prompt://drawio/edit.md` through
+kb-agents) and your notes for that page:
 - The document, the page's id and the file's path.
 - The confirmed items, using the docs' exact words for every name.
 - Whether it is an edit or a redraw.
@@ -54,9 +57,9 @@ A new page goes to the diagrammer with the draw brief instead. Tell it to match 
 palette and key layout.
 
 **Check.** When the pages are done, give each changed page to a fresh diagrammer with the review
-brief. Pass it the confirmed items as the brief the page was drawn to. Then run `outline.py` again and
-hold it against the plan: every confirmed item is on its page, and every rename has reached every
-page.
+brief. Pass it the confirmed items as the brief the page was drawn to. Then run `outline.py` again
+and hold it against the plan: every confirmed item is on its page, and every rename has reached
+every page.
 
 **Report** for each page: what changed, what you left out and why, what the review found that is
 still open, and whether the save landed.
