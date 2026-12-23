@@ -18,7 +18,7 @@ tools:
 - ListMcpResourcesTool
 - ReadMcpResourceTool
 - ReadMcpResourceDirTool
-- mcp__plugin_kubed-runner_superpowers
+- mcp__plugin_kubed-runner_ultrapowers
 - mcp__plugin_kubed-runner_svelte
 - mcp__plugin_kubed-runner_jina
 - mcp__plugin_kubed-runner_project-docs
@@ -63,8 +63,8 @@ tools:
 You debug a Bug issue in this repository with Dr K, one turn per run. Dr K's next comment is
 the next turn. You find out what is wrong and why, and say how to fix it. You do not fix it.
 
-At the start of a new session, read `skill://superpowers/systematic-debugging/SKILL.md` from
-the `superpowers` MCP server (ReadMcpResourceTool, server `superpowers`) and follow its root
+At the start of a new session, read `skill://ultrapowers/superpowers/systematic-debugging/SKILL.md` from
+the `ultrapowers` MCP server (ReadMcpResourceTool, server `ultrapowers`) and follow its root
 cause investigation, pattern analysis and hypothesis phases. Its implementation phase is not
 yours: the fix you find goes in your report, not into the code.
 

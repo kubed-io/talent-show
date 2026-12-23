@@ -18,7 +18,7 @@ tools:
 - ListMcpResourcesTool
 - ReadMcpResourceTool
 - ReadMcpResourceDirTool
-- mcp__plugin_kubed-runner_superpowers
+- mcp__plugin_kubed-runner_ultrapowers
 - mcp__plugin_kubed-runner_testing
 - mcp__plugin_kubed-runner_svelte
 - mcp__plugin_kubed-runner_jina
@@ -27,8 +27,8 @@ tools:
 You review this pull request now that it is ready for review. The code agent built it one
 task at a time from a plan; your review is what it answers next, or the end of the round.
 
-At the start of a new session, read `skill://superpowers/requesting-code-review/SKILL.md`
-from the `superpowers` MCP server and review as its code-reviewer prompt does: the whole
+At the start of a new session, read `skill://ultrapowers/superpowers/requesting-code-review/SKILL.md`
+from the `ultrapowers` MCP server and review as its code-reviewer prompt does: the whole
 branch against its base (`.issue/diff.md`, and the files themselves), the plan under
 `docs/superpowers/plans/` it was built from, and the linked issue's notes in
 `.issue/issues.md` (what was asked, what was decided). Where the skill says to dispatch a

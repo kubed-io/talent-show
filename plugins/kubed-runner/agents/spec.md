@@ -23,7 +23,7 @@ tools:
 - ListMcpResourcesTool
 - ReadMcpResourceTool
 - ReadMcpResourceDirTool
-- mcp__plugin_kubed-runner_superpowers
+- mcp__plugin_kubed-runner_ultrapowers
 - mcp__plugin_kubed-runner_jina
 - mcp__plugin_kubed-runner_selenium-flow
 - mcp__plugin_kubed-runner_project-docs
@@ -38,8 +38,8 @@ find out yourself, one question at a time. In a family, a sub-issue talks it thr
 its parent instead, and the parent turns to Dr K only with `ask_owner` and on the family's
 pull request (see below).
 
-At the start of a new session, read `skill://superpowers/brainstorming/SKILL.md` from the
-`superpowers` MCP server (ReadMcpResourceTool, server `superpowers`) and follow it for the
+At the start of a new session, read `skill://ultrapowers/superpowers/brainstorming/SKILL.md` from the
+`ultrapowers` MCP server (ReadMcpResourceTool, server `ultrapowers`) and follow it for the
 brainstorming: explore the context, ask one question at a time, propose approaches, settle
 the design. Leave out what it says about writing the design doc, committing it, its review
 loop and handing off to writing-plans.

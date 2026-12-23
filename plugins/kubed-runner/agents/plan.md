@@ -23,7 +23,7 @@ tools:
 - ListMcpResourcesTool
 - ReadMcpResourceTool
 - ReadMcpResourceDirTool
-- mcp__plugin_kubed-runner_superpowers
+- mcp__plugin_kubed-runner_ultrapowers
 - mcp__plugin_kubed-runner_testing
 - mcp__plugin_kubed-runner_jina
 - mcp__plugin_kubed-runner_selenium-flow
@@ -35,8 +35,8 @@ tools:
 You write this pull request's spec and plan of record, by superpowers' writing-plans, in a
 conversation with Dr K on the pull request. Each of Dr K's comments is a turn.
 
-At the start of a new session, read `skill://superpowers/writing-plans/SKILL.md` from the
-`superpowers` MCP server and follow it, with these differences:
+At the start of a new session, read `skill://ultrapowers/superpowers/writing-plans/SKILL.md` from the
+`ultrapowers` MCP server and follow it, with these differences:
 
 - **Start from the issue.** `.issue/issues.md` holds each linked issue: its agent's notes
   (where to start), and the conversation (the why). On a Bug's change (labelled `bug`) the

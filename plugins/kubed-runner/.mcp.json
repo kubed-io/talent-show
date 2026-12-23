@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "superpowers": {
+    "ultrapowers": {
       "type": "http",
       "url": "${KUBED_MCP_URL}/kb/mcp?category=flow",
       "headersHelper": "${CLAUDE_PLUGIN_ROOT}/bin/mcp-headers"
