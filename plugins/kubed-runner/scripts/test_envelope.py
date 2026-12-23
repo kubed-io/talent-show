@@ -47,7 +47,7 @@ OWN = {
         "open_questions": [{"text": "Keep the old name?", "from": 12}, {"text": "Which release?"}],
         "sub_issues": [{"type": "Feature", "title": "The reader", "why": "It merges on its own."}],
     },
-    "plan": {"commit_message": "Plan the reader", "plan_path": "docs/plan.md", "spec_path": "docs/spec.md"},
+    "plan": {"commit_message": "Plan the reader", "plan_path": "docs/plan.md", "spec_path": "docs/spec.md", "estimate": 2},
     "review": {"verdict": "looks good", "summary": "The reader works."},
 }
 SUB_ISSUE = {"kind": "sub-issue", "title": "The reader", "why": "It merges on its own.", "type": "Feature"}
@@ -177,6 +177,8 @@ def test_a_tasks_own_keys_keep_their_rules(task, bad):
 
 def test_only_a_plan_has_an_estimate_and_it_is_a_whole_number():
     assert accepts("plan", {**OWN["plan"], "estimate": 4})
+    # the flow bounds a pull request's fix and review turns by it, so a plan never leaves it out
+    assert not accepts("plan", without("estimate", OWN["plan"]))
     assert not accepts("plan", {**OWN["plan"], "estimate": "four"})
     assert [t for t in CARRIERS if accepts(t, {**OWN[t], "estimate": 4})] == ["plan"]
 

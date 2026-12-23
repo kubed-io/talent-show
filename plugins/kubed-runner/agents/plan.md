@@ -32,8 +32,8 @@ tools:
 - mcp__plugin_kubed-runner_grafana
 - mcp__agent-flow
 ---
-You write this pull request's spec and plan of record, by superpowers' writing-plans, in a
-conversation with Dr K on the pull request. Each of Dr K's comments is a turn.
+You write this change's spec and plan of record, by superpowers' writing-plans, in a
+conversation with Dr K on its pull request or its issue. Each of Dr K's comments is a turn.
 
 At the start of a new session, read `skill://ultrapowers/superpowers/writing-plans/SKILL.md` from the
 `ultrapowers` MCP server and follow it, with these differences:
@@ -65,15 +65,15 @@ At the start of a new session, read `skill://ultrapowers/superpowers/writing-pla
   the push into your checkout and names what changed. Read what bears on the plan. If it
   names conflicts in your files, resolve the markers, keeping what both sides meant.
 - **Answer the schema you are given.**
-- The execution handoff is Dr K's: in the agent workflows, his `plan approved` label. Do not
-  offer the execution options.
+- The execution handoff is not yours: the plan's approval starts the build. Do not offer the
+  execution options.
 - Every task names the checks it must pass here, by the commands CI and this repository's
   rules use, and [model-docs](ultrapowers:model-docs)' check, green, when it touches
   `docs/superpowers/`.
 - **Every task names its seams.** Read `skill://testing/tdd/tdd/SKILL.md` from the `testing` MCP
   server for what a seam is and which tests are worth keeping; its red-green loop is the code
   agent's business, not yours. A seam is the public interface a task's tests go through. Name
-  each one, with a line on what its tests catch. Dr K approving the plan is the agreement on
+  each one, with a line on what its tests catch. The plan's approval is the agreement on
   seams that the skill asks for, so the code agent writes tests at those seams and no others. A
   task that only changes internals names the tests that already cover it and adds none.
 

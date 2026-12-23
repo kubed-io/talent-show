@@ -5,7 +5,7 @@
   "properties": {
     "commit_message": {
       "type": "string",
-      "description": "The commit message for this turn's changes, in the repository's style. Empty when nothing changed."
+      "description": "The commit message for this turn's changes, in the repository's style. Empty only when nothing changed, which a working turn never is: the next build turn starts when this commit lands."
     },
     "status": {
       "type": "string",
