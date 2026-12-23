@@ -134,6 +134,7 @@
   },
   "required": [
     "commit_message",
-    "plan_path"
+    "plan_path",
+    "estimate"
   ]
 }
