@@ -47,8 +47,8 @@ adds to it. Draw nothing until they have answered.
 
 **Guide the diagrammer.** Give the diagrammer one page at a time, and wait for each before the next:
 every page is in the same open document, so two diagrammers at once would collide on its saves and
-its current page. Hand it the edit brief (`/drawio:edit`, or `prompt://drawio/edit.md` through
-kb-agents) and your notes for that page:
+its current page. Hand it the edit brief (`/drawio:edit`, or `prompt://drawio/prompts/edit.md`
+through kb-agents) and your notes for that page:
 - The document, the page's id and the file's path.
 - The confirmed items, using the docs' exact words for every name, and each cell's IDs from the
   spec, for its `spec` property.

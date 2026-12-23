@@ -18,7 +18,9 @@ gives a cell's IDs from a spec, set them with `set-cell-data`, key `spec`, as in
 XML with `size: "page"`, write the whole page with the changes in it (the xml skill), keeping the
 ids of the cells that stay, and check it with `check.py`. A cell with spec IDs goes in as
 `<object label="…" spec="…" id="…">`, its id kept. Then load it with one `import-diagram` in
-`replace` mode on the page's id. Check its name with `list-pages` afterwards.
+`replace` mode on the page's id: the page keeps its name, its id and the cell ids you kept. An
+edge inside a pool takes its waypoints relative to the pool, and `check.py` catches one that
+isn't.
 
 **Look at it.** Export the page as PNG with no `output_path` and fix what reads badly, as the
 editor skill says. On a BPMN page where you added or rewired a flow, also run the xml skill's

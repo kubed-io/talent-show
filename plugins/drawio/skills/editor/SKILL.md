@@ -19,19 +19,19 @@ lines.
 
 | Job | Brief (`prompts/`) | kb address |
 |---|---|---|
-| A new diagram on its own page | `draw.md` | `prompt://drawio/draw.md` |
-| One change, leaving the rest alone | `edit.md` | `prompt://drawio/edit.md` |
-| Fix the layout: overlaps, loose edges, spacing, alignment (never colours) | `tidy.md` | `prompt://drawio/tidy.md` |
-| Colours, fonts, a key, by the style rules | `style.md` | `prompt://drawio/style.md` |
-| Read-only: what a page shows, then what reads badly | `review.md` | `prompt://drawio/review.md` |
+| A new diagram on its own page | `draw.md` | `prompt://drawio/prompts/draw.md` |
+| One change, leaving the rest alone | `edit.md` | `prompt://drawio/prompts/edit.md` |
+| Fix the layout: overlaps, loose edges, spacing, alignment (never colours) | `tidy.md` | `prompt://drawio/prompts/tidy.md` |
+| Colours, fonts, a key, by the style rules | `style.md` | `prompt://drawio/prompts/style.md` |
+| Read-only: what a page shows, then what reads badly | `review.md` | `prompt://drawio/prompts/review.md` |
 
 After a draw of more than a few shapes, or of any page that will be published, have a
 **fresh** diagrammer run `review` on it: the author misses what reads badly in its own work.
 
 To bring a diagram back in line with docs that changed since it was drawn, follow the
-`reconcile.md` brief yourself (`/drawio:reconcile`, `prompt://drawio/reconcile.md`). It is not
-a diagrammer's brief. You plan what is out of date, the user confirms the plan, then you guide
-the diagrammer through each page with the edit brief and your notes.
+`reconcile.md` brief yourself (`/drawio:reconcile`, `prompt://drawio/prompts/reconcile.md`).
+It is not a diagrammer's brief. You plan what is out of date, the user confirms the plan, then
+you guide the diagrammer through each page with the edit brief and your notes.
 
 The subagent is `drawio:diagrammer` where the plugin is installed, and
 `kb-agents:drawio_diagrammer` where kb serves it. Through kb-agents, make the
