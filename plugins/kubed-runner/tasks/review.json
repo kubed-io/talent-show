@@ -130,6 +130,7 @@
     }
   },
   "required": [
-    "verdict"
+    "verdict",
+    "status"
   ]
 }

@@ -159,6 +159,7 @@
   },
   "required": [
     "commit_message",
-    "done"
+    "done",
+    "status"
   ]
 }

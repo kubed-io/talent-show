@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Copies the output envelope, ../envelope.json, into each task schema in ../tasks.
 
-The envelope is the keys every task's output has beside its own. Without arguments it writes the
-files that differ; with --check it only names them, and exits 1 if there are any.
+The envelope is the keys every task's output has beside its own, and which of them an output must
+have. Without arguments it writes the files that differ; with --check it only names them, and exits
+1 if there are any.
 """
 import json
 import sys
@@ -17,8 +18,11 @@ WITHOUT = {"assess-bug", "renovate", "spec-turn"}
 
 def with_envelope(text, envelope):
     schema = json.loads(text)
-    own = {key: value for key, value in schema["properties"].items() if key not in envelope}
-    schema["properties"] = {**own, **envelope}
+    shared = envelope["properties"]
+    own = {key: value for key, value in schema["properties"].items() if key not in shared}
+    schema["properties"] = {**own, **shared}
+    required = [key for key in schema.get("required", []) if key not in shared]
+    schema["required"] = [*required, *envelope["required"]]
     return json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
 
 
