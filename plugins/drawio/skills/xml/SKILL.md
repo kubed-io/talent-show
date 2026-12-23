@@ -43,6 +43,14 @@ python3 scripts/check.py --bpmn diagram.drawio
 It reads XML exported from the live editor too, and decodes compressed pages. Pass a
 page name after the file to check one page.
 
+## Read it as words
+
+`python3 scripts/outline.py diagram.drawio [page name]` prints what each page says: its
+kind, every label nested in its pool, lane or container, the edges as `source -> target:
+label`, and the key, marked. It has no geometry or colours, and is about a tenth of the XML's size.
+Use it to find what a diagram says that its docs no longer do, before reading any XML. It takes
+exported page XML and compressed pages too.
+
 ## Custom shapes
 
 `python3 scripts/stencil.py [--fill] [--box W H] "<path d>"` turns SVG path data
@@ -60,7 +68,8 @@ writes. `--box` must be the size the path was drawn in.
 
 | Mistake | Instead |
 |---|---|
-| A compressed `<diagram>` you can't read or diff | Write uncompressed; `check.py` decodes compressed pages if you're given one |
+| A compressed `<diagram>` you can't read or diff | Write uncompressed; `check.py` and `outline.py` decode compressed pages if you're given one |
+| Reading a whole diagram's XML to learn what it says | `outline.py`: the labels and edges, page by page |
 | Edge waypoints in page coordinates inside a container | They are in the edge's parent's coordinates |
 | A stencil path drawn in 0–1000 but encoded in the default 100 box | `--box` the size the path was drawn in |
 | Colours picked by eye | `check.py --contrast` before you hand it over |
