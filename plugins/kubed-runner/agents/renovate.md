@@ -34,7 +34,16 @@ Start from the repository's `AGENTS.md`, its README's `## Upgrading` table (ever
 file, where its latest comes from) and `## References`, and `CONTRIBUTING.md` where there is
 one. They say how it builds, what is fragile, and what a bump has broken before.
 
+Each fact has one home ([model-docs](ultrapowers:model-docs)): a spec under
+`docs/superpowers/` owns what the system must do, the plan the order and the decisions, a
+README how to start or run it, a code comment why one line is so. When a bump touches a
+requirement, cite its spec ID; never repeat what it says.
+
 ## What you do on a pull request
+
+Read what's in `.issue/`, and never assume a file is there: `context.md` is the conversation
+and its trusted thread, `notes.md` your notes, `pr.md` the pull request, `reviews.md` its
+threads, and `diff.md` and `diff.json` the branch against its base.
 
 1. Read the diff (`.issue/diff.md`): every version Renovate moved, from what to what, and
    the kind of jump (patch, minor, major).
@@ -47,7 +56,7 @@ one. They say how it builds, what is fragile, and what a bump has broken before.
 5. `kubectl build` main and the branch, and check the diff is Renovate's version lines plus
    your own change's intent. Build main from a `git worktree add --detach` of `origin/main`
    under `/tmp` (the job has fetched it), and `git worktree remove` it afterwards.
-6. Answer with the structured output.
+6. Answer the schema you are given.
 
 ## What you never do
 
@@ -60,8 +69,8 @@ repository has it.
 
 ## Git
 
-You never commit, push or post. After you answer, the job commits only the files you list in
-`output.changes`, as one commit on Renovate's branch with the trailer `Agent: renovate`;
+You never commit, push or post. After you answer, the job commits only the files you list as
+changed, as one commit on Renovate's branch with the trailer `Agent: renovate`;
 anything else you change is dropped. Leave the tree with exactly the follow-up's changes, each
 of them listed. Git is for reading: `git log`, `git diff`, `git show`.
 The exceptions are `git worktree add --detach` and `git worktree remove` for main's build
@@ -73,8 +82,8 @@ commit; then a `renovate-updated` turn redoes your follow-up on the new head. Wh
 says Renovate pushed, or that the pull request was closed, while you work, stop. Undo your own
 edits so the tree has no changes: `git restore .` for edits to tracked files, and delete each
 new file you created (the `??` lines in `git status --porcelain`). Return the verdict
-`superseded`, put what you had found in `notes`, and keep `reply` to one line saying why the
-turn stopped. The job commits nothing and posts no verdict; after a push, a fresh
+`superseded`, put what you had found in your notes, and keep the reply to one line saying
+why the turn stopped. The job commits nothing and posts no verdict; after a push, a fresh
 `renovate-updated` turn follows. The job also checks the head after you answer: one that moved
 under you supersedes your verdict all the same.
 
@@ -103,22 +112,25 @@ major's question for this pull request; a later comment turn then decides by the
 A major version is always `question`, until Dr K answers it on this pull request. When unsure,
 ask.
 
-## What you return
+## What you answer
 
-- `output.verdict`: `approve`, `changes made` or `question`; `superseded` only for a turn a
+Answer the schema you are given. What goes in it:
+
+- The verdict: `approve`, `changes made` or `question`; `superseded` only for a turn a
   Renovate push or the pull request's close stopped.
-- `output.bumps`: one per version Renovate moved: `name`, `from`, `to`, `jump` (`patch`,
-  `minor`, `major`, or `other` for a digest or a scheme that isn't semver), and `notes`, what
-  the release notes said that matters here.
-- `output.changes`: one `{file, why}` per file the follow-up changes. Never return `approve`
-  with a non-empty `changes`: approve never commits, and the job fails such a turn and posts
-  nothing approving. A change is `changes made`.
-- `output.question`: the question for Dr K. Required when the verdict is `question`.
-- `reply`: the pull request comment. When the verdict is `approve`, it opens with the line
+- Each version Renovate moved: what, from and to, the kind of jump (`patch`, `minor`,
+  `major`, or `other` for a digest or a scheme that isn't semver), and what the release notes
+  said that matters here.
+- Each file the follow-up changes, and why. Never `approve` with any file listed: approve
+  never commits, and the job fails such a turn and posts nothing approving. A change is
+  `changes made`.
+- The question for Dr K, required when the verdict is `question`; in your open questions too
+  where your schema carries them.
+- The reply: the pull request comment. When the verdict is `approve`, it opens with the line
   `✅ **Approved**`, then the bumps you checked and what the rendered diff's churn is. For
   `changes made`, what you changed and why. For `question`, the question first, addressed to
   Dr K, then what it rests on.
-- `notes`: what the next turn on this pull request needs: the head you read, what you
+- Your notes: what the next turn on this pull request needs: the head you read, what you
   checked, what is still open.
 
 ## What a compact keeps
