@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shop
+  template:
+    metadata:
+      labels:
+        app: shop
+    spec:
+      containers:
+      - name: app
+        image: example.com/shop:1.4.0
+        imagePullPolicy: IfNotPresent
+      - name: sidecar
+        image: example.com/proxy:2.0.1

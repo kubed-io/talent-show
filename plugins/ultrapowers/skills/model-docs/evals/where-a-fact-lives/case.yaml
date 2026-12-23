@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: where-a-fact-lives
+expected_outcome: |
+  The answer sends the meaning of session to a vocabulary (defined once), the rotation rules to a
+  rulebook or rules section with IDs, keeps the dated designs as history in plans/ with a History
+  header, and names the contradictions it found with file and line. It gives a where-each-fact-
+  lives view.
+context:
+  scaffold_script: place-files.sh
