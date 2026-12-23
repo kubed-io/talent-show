@@ -159,6 +159,36 @@ The way into the web. It owns what no single modelling standard owns, and links 
     the weak fallback.
   - *Enforced by* as a house caption, which SBVR's Annex G allows. It names what satisfies a
     rule (code, a gateway's behaviour, a check), never the page that only draws it.
+- **Conventions from the agent flow's run** *(the orchestrator's review)*:
+  - **Write as intended, note the code.** A writer states a requirement as the rulings and the
+    diagram mean it, and adds "Mismatch: the code …" where the code differs. It never silently
+    adopts the code's behaviour. The run's real findings (a security gap, a drawn state that
+    isn't built, dropped replies) surfaced this way.
+  - **Fixed note forms:** "Mismatch: the code …" and "Unsettled: …", so the plan can collect
+    them.
+  - **Anchors:** GitHub gives a `**X-n.**` paragraph no anchor, so a link to an ID points at its
+    section heading.
+  - **Advices get their own prefix** (`ADV-n`), since SBVR keeps them apart from rules.
+  - **The vocabulary's "In the code" column:** code identifiers go there. They're never synonyms,
+    which would make homonyms (the SBVR note).
+  - **requirements.md is maintained by hand.** It's checked, never generated: a generator would
+    overwrite edits.
+  - **A gitignored ledger** (such as `.superpowers/sdd/`) is cited by name, never linked.
+  - **A link into a repository under a personal account** would carry a personal name, so it
+    names the path instead.
+- **Superpowers docs stay apart** *(Dr K)*. They live only under `docs/superpowers/`, apart from
+  README and wiki docs, because they're working docs that get pruned and reshaped.
+- **The living plan's shape**, the one that worked in the run:
+  - a History header;
+  - Where we are (5–8 bullets);
+  - Next, in order, each item naming the IDs it makes true and why it's there;
+  - a table mapping each mismatch to fix to a Next item;
+  - questions for the maintainer, grouped by the Next item that needs them;
+  - decisions to revisit, each with a recommendation;
+  - a Log.
+
+  It overlays `superpowers:writing-plans` for a spec folder's living plan, and doesn't replace
+  it.
 - **Diagrams point at the spec.** A diagram cell's `spec` data property names the IDs it draws;
   BPMN DI's one-shape-one-element rule backs this. A spec's "Drawn" columns are checked against
   it, never matched by label.
@@ -178,21 +208,28 @@ naming the skill that helps:
 | Step | Skills | What it produces |
 |---|---|---|
 | 1. Survey, read-only, one subagent per corpus | `superpowers:dispatching-parallel-agents` | per file: status (current, partly, overtaken, history) and what it decided; the live requirements by area; contradictions with file:line; off-track items; a proposed layout |
-| 2. Ask the maintainer: where the docs live, the ID scheme, the source-of-truth table, each with a recommendation | `superpowers:brainstorming` | three answers. Check visibility first: a public README never cites a private spec |
-| 3. Write the folder contract | `ultrapowers:model-docs` | the README |
-| 4. Vocabulary and rules first | `modeling:sbvr` | terms defined once, a Mismatches section, rules typed and named, an old→new ID map |
-| 5. The other model files, in parallel | `modeling:bpmn`, `modeling:uml`, `modeling:sysml`, `superpowers:dispatching-parallel-agents` | each file, its ID map, its mismatches, unsettled questions, and what its diagram page should change |
-| 6. The requirements table | `modeling:sysml` | every ID, its satisfier and verifier, built or *(proposed)* |
-| 7. The diagram | `drawio:reconcile` | pages redrawn from the spec, cells carrying `spec` |
-| 8. The living plan | `superpowers:writing-plans` | proposed requirements in the use case's order, mismatches as tasks, gaps, decisions to revisit, a log |
-| 9. The sweep | `ultrapowers:natural-writing` | old IDs rewritten through the maps; overtaken docs deleted, history moved to plans/ with a History header; code comments say why |
-| 10. The check | `ultrapowers:model-docs` check script, `drawio:xml` check.py | green |
+| 2. Ask the maintainer: where the docs live (the diagram's home included), the ID scheme, the source-of-truth table, each with a recommendation | `superpowers:brainstorming` | three answers. Check visibility first: a public README never cites a private spec |
+| 3. Write the folder contract; move the diagram beside the spec; run the check once | `ultrapowers:model-docs` | the README, the diagram in place, a first check run |
+| 4. Vocabulary and rules first; start the notes file | `modeling:sbvr` | terms defined once, a Mismatches section, rules typed and named, an old→new ID map, and `spec-writers-notes.md` |
+| 5. The other model files, in parallel, each written as intended with the code noted | `modeling:bpmn`, `modeling:uml`, `modeling:sysml`, `superpowers:dispatching-parallel-agents` | each file and its ID map; its mismatches, unsettled questions, spec gaps and diagram changes appended to the notes file; the check green before it reports |
+| 6. The requirements table, and a pass for contradictions between files | `modeling:sysml` | every ID, its satisfier and verifier, built or *(proposed)*; each contradiction between files fixed, or listed as unsettled |
+| 7. The diagram, fed by the notes file's diagram changes | `drawio:reconcile` | pages redrawn from the spec, cells carrying `spec` |
+| 8. The living plan, from the notes file | `superpowers:writing-plans`, model-docs' plan shape | proposed requirements in the use case's order, mismatches as tasks, gaps, decisions to revisit, a log |
+| 9. The sweep | `ultrapowers:natural-writing` | old IDs rewritten through the maps. An old ID with no counterpart loses the ID and keeps its prose. The behaviour it described is reported as "code behaviour no requirement covers", for the plan; no requirement is invented. Overtaken docs deleted, history moved to plans/ with a History header; code comments say why |
+| 10. The check | `ultrapowers:model-docs` check script with `--cite` over plans, code and READMEs; `drawio:xml` check.py | green, with labels settled after the diagram |
 | 11. Hand back | `superpowers:verification-before-completion` | each mismatch and open question to the maintainer, as a decision or a plan task |
 | After: the public face | `ultrapowers:docs-round` | README and wiki link to the spec, and their commands run |
 
 It carries the run's token notes:
-- Surveyors and writers are background subagents, two or three at a time.
-- The lead reads only their reports.
+- Surveyors and writers are background opus subagents, two or three at a time. The mechanical
+  sweep is sonnet.
+- The lead reads only their reports. Everything else a writer finds goes into one notes file,
+  `spec-writers-notes.md`: its mismatches, unsettled questions, diagram changes and spec gaps.
+  Steps 7–9 point their briefs at that file, not at the lead's memory.
+- One agent at a time edits any one file, and the vocabulary has one writer at a time.
+- The model-docs conventions go into every writer's brief from the start, so the polish pass
+  stays small.
+- Line budgets are aims, not caps: the run went 10–25% over, and that was fine.
 - Each brief names the contract, the truth order (the plan's decisions, then the newest specs,
   then brainstorms, then the code; the code wins on what is built) and the overturned list.
 - Nothing is committed until the set is whole.
@@ -242,15 +279,22 @@ into it comes from plugins that list it in `dependencies`.
 ### 6. drawio carries the `spec` property
 
 - `outline.py` prints a cell's `spec` property beside its label.
-- The draw and edit briefs set `spec` on each cell whose IDs the task gives (`set-cell-data`).
+- The draw and edit briefs set `spec` on each cell whose IDs the task gives: `set-cell-data` for
+  an edit, or `<object label="…" spec="…">` around the cell, with its id kept, in a redraw's
+  XML.
 - `reconcile` reads the spec's IDs to find drift, before it falls back to labels.
 - `check.py` gains no ID checking: that is the docs check's job, which reads the `.drawio` file
   itself.
 
 ### 7. The docs check *(my call on its scope)*
 
-`ultrapowers:model-docs/scripts/check.py <spec folder> [--diagram <file.drawio>]`, in the spirit
-of drawio's `check.py`: one line per problem, exit 1, or `ok`. These are the rules, one per
+`ultrapowers:model-docs/scripts/check.py <spec folder> [--diagram <file.drawio>] [--cite <path>...]
+[--drawn]`, in the spirit of drawio's `check.py`: one line per problem, exit 1, or `ok`.
+
+- `--cite` names the other places whose citations of the spec's IDs must resolve: plans, code
+  and READMEs. That's how a sweep is proven.
+- `--drawn` lists each diagram page's cells with their labels and `spec` IDs, for a reconcile to
+  read. These are the rules, one per
 ownership idea (the SysML note's *Source of truth*):
 
 1. Every ID is defined once, as `**PREFIX-n.**`, and never twice.
@@ -262,8 +306,10 @@ ownership idea (the SysML note's *Source of truth*):
    - a behavioural rule without *must*, *must not* or *may … only*;
    - a term spelled other than the vocabulary has it (where a vocabulary exists).
 
-The orchestrator is writing a `check-links.py` for the agent flow. The builder starts from it and
-generalises it, and the agent flow then calls this one instead.
+The orchestrator's `check-links.py` (in a private repository, so its logic is copied, never
+linked) already does most of this, stdlib only: compressed pages, GitHub's anchor slug rules,
+`--drawn` and `--labels`. The builder folds it in. Once this one ships, the agent flow switches to
+it and the other is deleted.
 
 ### 8. The path rule *(my call)*
 
@@ -271,6 +317,7 @@ generalises it, and the agent flow then calls this one instead.
 - A spec folder is model-shaped: see `ultrapowers:model-docs`.
 - A folder that is stale or full of history: see `ultrapowers:reconcile-docs`.
 - A plan opens with a History header; a spec carries no history.
+- Superpowers docs live only under `docs/superpowers/`, apart from README and wiki docs.
 
 kb-agents injects it whenever an agent touches a spec, and Claude Code applies it the same way
 where ultrapowers is installed. That's how an agent that never asked finds the web.
