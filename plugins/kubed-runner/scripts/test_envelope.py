@@ -127,9 +127,9 @@ def test_a_review_that_is_stuck_gives_no_verdict():
     assert accepts("review-pr", {"status": "stuck", "open_questions": [{"text": "Is the cache in scope?"}]})
 
 
-def test_a_task_with_a_prompt_has_a_schema_of_the_same_name():
-    prompts = sorted(p.stem for p in (PLUGIN / "commands").glob("*.md"))
-    assert prompts == sorted([*NEW_FLOW, "initial-review", "plan"])
+@pytest.mark.parametrize("task", [*NEW_FLOW, "initial-review", "plan"])
+def test_a_new_flow_task_has_a_prompt_of_its_name_in_ultrapowers(task):
+    assert (PLUGIN.parent / "ultrapowers" / "commands" / f"{task}.md").is_file()
 
 
 @pytest.mark.parametrize("task", CARRIERS)
