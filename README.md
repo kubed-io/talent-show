@@ -206,8 +206,8 @@ plugin option, so nothing here names a host.
 claude -p --settings '{"agent":"kubed-runner:code","enabledPlugins":{"kubed-runner@talent-show":true}}'
 ```
 
-kubed-runner also carries the `settings.json` a job runs each agent with (its tools included), in
-[`roles/`](https://github.com/kubed-io/talent-show/tree/main/plugins/kubed-runner/roles), and the output
+kubed-runner also carries the settings a job runs each agent with (its tools included), one file per
+agent in [`settings/`](https://github.com/kubed-io/talent-show/tree/main/plugins/kubed-runner/settings), and the output
 schema of each task in [`tasks/`](https://github.com/kubed-io/talent-show/tree/main/plugins/kubed-runner/tasks),
 named for the task, such as `initial-review.json` or `build.json`. Claude Code doesn't load them: a
 caller passes their paths.
