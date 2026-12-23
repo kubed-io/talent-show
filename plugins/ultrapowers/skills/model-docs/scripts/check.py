@@ -258,6 +258,9 @@ class Spec:
                 if HEADING.match(line) or REF_DEF.match(line):
                     continue
                 prose = re.sub(r"\]\([^)]*\)", "]", line)
+                # A rule's Name (SBVR A.6.2) is italic Title Case, after its ID or quoted alone, and
+                # keeps its capitals.
+                prose = re.sub(r"(?<!\*)\*[A-Z][\w'-]*(?:\s+[A-Z0-9][\w'-]*)+\.?\*(?!\*)", "", prose)
                 for term, pattern in patterns:
                     for m in pattern.finditer(prose):
                         seen = m.group(0)

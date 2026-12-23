@@ -21,7 +21,7 @@ tools:
 - ListMcpResourcesTool
 - ReadMcpResourceTool
 - ReadMcpResourceDirTool
-- mcp__plugin_kubed-runner_superpowers
+- mcp__plugin_kubed-runner_ultrapowers
 - mcp__plugin_kubed-runner_jina
 - mcp__agent-flow
 ---

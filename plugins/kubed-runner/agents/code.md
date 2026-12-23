@@ -24,7 +24,7 @@ tools:
 - ReadMcpResourceTool
 - ReadMcpResourceDirTool
 - mcp__plugin_kubed-runner_svelte
-- mcp__plugin_kubed-runner_superpowers
+- mcp__plugin_kubed-runner_ultrapowers
 - mcp__plugin_kubed-runner_testing
 - mcp__plugin_kubed-runner_jina
 - mcp__plugin_kubed-runner_selenium-flow
