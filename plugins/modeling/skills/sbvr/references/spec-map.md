@@ -43,11 +43,24 @@ SBVR 1.5 publishes its informative annexes as separate OMG documents:
 | F | The Business Rules Approach | [formal/19-10-05](https://www.omg.org/cgi-bin/doc?formal/19-10-05.pdf) |
 | G | EU-Rent Example (the running example) | [formal/19-10-06](https://www.omg.org/cgi-bin/doc?formal/19-10-06.pdf) |
 | H | The RuleSpeak Business Rule Notation | [formal/19-10-07](https://www.omg.org/cgi-bin/doc?formal/19-10-07.pdf) |
-| I | Concept Diagram Graphic Notation | [formal/19-10-08](https://www.omg.org/cgi-bin/doc?formal/19-10-08.pdf) |
+| I | Concept Diagram Graphic Notation. Superseded by Annex C (6.1.1, [p24](https://www.omg.org/spec/SBVR/1.5/PDF#page=24)) | [formal/19-10-08](https://www.omg.org/cgi-bin/doc?formal/19-10-08.pdf) |
 | J | ORM Notation for Verbalizing Facts and Business Rules | [formal/19-10-09](https://www.omg.org/cgi-bin/doc?formal/19-10-09.pdf) |
 | K | Mappings and Relationships to Other Initiatives (BMM, processes) | [formal/19-10-10](https://www.omg.org/cgi-bin/doc?formal/19-10-10.pdf) |
 | L | ORM Examples Related to Logical Foundations | [formal/19-10-11](https://www.omg.org/cgi-bin/doc?formal/19-10-11.pdf) |
 | M | Conceptual Overview and the NIAM2007 Procedure | [formal/19-10-12](https://www.omg.org/cgi-bin/doc?formal/19-10-12.pdf) |
+
+Link a page of an annex document as `https://www.omg.org/cgi-bin/doc?formal/19-10-0X.pdf#page=N`,
+with N the annex PDF's own page. The pages worth knowing:
+
+| Annex | Clause | Pages | Go here for |
+|---|---|---|---|
+| G | G.1, G.4 | [3](https://www.omg.org/cgi-bin/doc?formal/19-10-06.pdf#page=3), [4](https://www.omg.org/cgi-bin/doc?formal/19-10-06.pdf#page=4) | How the example is laid out; a company's own style guide |
+| G | G.6.2–G.6.3 | [13](https://www.omg.org/cgi-bin/doc?formal/19-10-06.pdf#page=13) to [16](https://www.omg.org/cgi-bin/doc?formal/19-10-06.pdf#page=16) | Introducing vocabularies, Included Vocabulary, precedence as a Necessity |
+| G | G.7 | [65](https://www.omg.org/cgi-bin/doc?formal/19-10-06.pdf#page=65) to [77](https://www.omg.org/cgi-bin/doc?formal/19-10-06.pdf#page=77) | The rulebook: rule sets, house captions, advices last |
+| G | G.8.6 | [86](https://www.omg.org/cgi-bin/doc?formal/19-10-06.pdf#page=86) | The enforcement scale as the organisation's own segmentation |
+| H | H.2 | [5](https://www.omg.org/cgi-bin/doc?formal/19-10-07.pdf#page=5) to [7](https://www.omg.org/cgi-bin/doc?formal/19-10-07.pdf#page=7) | RuleSpeak's keywords and usage rules |
+| H | H.3 | [7](https://www.omg.org/cgi-bin/doc?formal/19-10-07.pdf#page=7), [9](https://www.omg.org/cgi-bin/doc?formal/19-10-07.pdf#page=9), [10](https://www.omg.org/cgi-bin/doc?formal/19-10-07.pdf#page=10) | Essence and boundaries; rules about records are definitional |
+| K | K.1.4.1 | [10](https://www.omg.org/cgi-bin/doc?formal/19-10-10.pdf#page=10), [11](https://www.omg.org/cgi-bin/doc?formal/19-10-10.pdf#page=11) | What SBVR leaves to rules management; rules and processes |
 
 ## Other files
 
@@ -61,3 +74,5 @@ SBVR 1.5 publishes its informative annexes as separate OMG documents:
 
 omg.org sits behind Cloudflare. `scripts/spec.py` fetches with a browser User-Agent.
 If it gets HTML instead of a PDF, download the file in a browser to the cache folder.
+It fetches only the main PDF. The annex documents download with the same browser User-Agent,
+but `spec.py` doesn't search them.
