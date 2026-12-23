@@ -168,9 +168,9 @@ For a server whose plugins change while it runs (mcp-kb):
 - `admits` runs only when a build is made, and the build is reused for its key, so the key
   must carry everything `admits` decides on (**spec** PLUG-53, PLUG-55).
 - `mcp.add_rewriter(fn(site, text) -> str)` rewrites every text file a build serves;
-  `kubed.mcp.plugins.to_mcp_form` turns `${CLAUDE_PLUGIN_ROOT}/…` and
-  `<plugin>:<skill>` into served addresses (**spec** PLUG-56, PLUG-60), in every text file of a
-  skill. mcp-kb doesn't use it yet: its own rewriter covers only a root `SKILL.md`, agent and
+  `kubed.mcp.plugins.to_mcp_form` turns `${CLAUDE_PLUGIN_ROOT}/…`, `<plugin>:<skill>` and,
+  from 0.16, `<plugin>:<skill>/<path>` into served addresses (**spec** PLUG-56, PLUG-60), in
+  every text file of a skill. mcp-kb doesn't use it yet: its own rewriter covers only a root `SKILL.md`, agent and
   command bodies (**code** mcp-kb `skills.py` at ba48d97). Which link forms survive both: the
   providers skill's `claude/references/plugins.md`, "Links between skills". Rewriters run when
   a build is made, never on a read, so a skill's digests, its `_manifest` and its reads
@@ -182,6 +182,17 @@ For a server whose plugins change while it runs (mcp-kb):
   cheap (**spec** PLUG-55; **docs** <https://github.com/kubed-io/mcp-kb/issues/125>).
 - `mcp.command_reader(fn)` reads commands in another dialect, and `mcp.agent_meta(fn)`
   adds the server's own `_meta` keys to each agent (**spec** PLUG-62, PLUG-73).
+- From 0.16 a line of a `SKILL.md` or command body holding only `@${CLAUDE_PLUGIN_ROOT}/<path>`
+  (or `@${CLAUDE_SKILL_DIR}/<path>` in a `SKILL.md`) is served with that file's text in its
+  place, one level deep, when the plugin is read: before any rewriter, and never in a fence, an
+  agent's body, a skill's other files or a rule. Nothing to turn on (**spec** PLUG-87).
+- From 0.16 a plugin's skill names its plugin, `_meta["io.kubed/skill"] = {"plugin": "<name>"}`,
+  on its `SKILL.md` row in `resources/list` and its `skills/list` and `skills/get` entries: the
+  plugin's name, never its namespace or folder. kb-agents finds a `<plugin>:<skill>` by it
+  (**spec** PLUG-86).
+- From 0.16 an agent's `skills:` may name another plugin's skill, `<plugin>:<skill>`, resolved
+  among the plugins the view admits; a deep name, `<plugin>:<skill>/<path>`, resolves to nothing
+  (**spec** PLUG-33).
 
 ## Common mistakes
 

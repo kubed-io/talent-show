@@ -31,8 +31,10 @@ back once with the rewritten command, which the model sends again.
 
 A skill linked by name, `[style](drawio:style)`, loads with the Skill tool even when no
 installed plugin has it: Claude Code answers "Unknown skill", and the mod answers instead with the
-`SKILL.md` a connected server serves under that plugin's name (`…/drawio/style/SKILL.md`, the
-plugin as a library of its own or as a folder in another), behind a line naming its address.
+`SKILL.md` a connected server serves as that plugin's, behind a line naming its address. A
+server on quick-mcp 0.16 or later names each skill's plugin on its listing row
+(`_meta["io.kubed/skill"]`); for an older one the mod goes by the address,
+`…/drawio/style/SKILL.md`: the plugin as a library of its own or as a folder in another.
 
 The mod also applies the rules the servers serve (`rule://`), as Claude Code does its own: always-on
 rules from the first prompt and in each subagent's start, and a `paths:` rule with the call that

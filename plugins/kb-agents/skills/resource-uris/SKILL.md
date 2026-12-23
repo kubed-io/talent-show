@@ -62,6 +62,10 @@ at `…/drawio/style/SKILL.md`, behind a line naming that address. The skill's o
 relative to it: read them with `ReadMcpResourceTool`. An installed plugin's skill always wins,
 and a refused call stays refused.
 
+A link to one of a skill's files, `[use cases](modeling:uml/references/use-case.md)`, is no
+skill name: the Skill tool doesn't know it. Load the skill, `modeling:uml`, then read the path
+under the skill's folder or its address.
+
 ## Subagents in the background
 
 A background subagent never gets `ListMcpResourcesTool` or `ReadMcpResourceTool`, whatever its
