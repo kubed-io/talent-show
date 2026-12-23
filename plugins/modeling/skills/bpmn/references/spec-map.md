@@ -22,7 +22,10 @@ few pages off, so trust the clause number.
 | 7.6 | [Flow Object Connection Rules](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=70) | 70 | What can connect to what, by Sequence Flow (Table 7.3) and Message Flow (Table 7.4). The tables are images |
 | 7.7 | [Extensibility](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=72) | 72 | Extension attributes and what they may not change |
 | 8 | [Core Structure](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=77) | 77 | Definitions, Import, BaseElement, Documentation, extensions |
+| 8.3.2 | [Documentation](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=84) | 84 | The `documentation` every element may carry: text plus a MIME `textFormat` (Table 8.6). Where a Markdown write-up fits the model |
+| 8.3.4 | [External Relationships](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=89) | 89 | Typed links from model elements to anything outside the model, such as traceability or "governed by" (Table 8.15, p91) |
 | 8.4 | [Common Elements](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=94) | 94 | Artifacts (Association, Group, Text Annotation), Correlation, Error, Escalation, Expressions, Item Definition, Message, Resources, Sequence Flow (§8.4.13, p125) |
+| 8.4.6 | [Expressions](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=112) | 112 | Conditions in natural language (the underspecified Expression) versus FormalExpression |
 | 8.5 | [Services](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=131) | 131 | Interface, Operation, EndPoint |
 | 9 | [Collaboration](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=137) | 137 | Pools and Participants (§9.3, p141), Message Flow (§9.4, p149), Conversations (§9.5, p153) |
 | 10 | [Process](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=173) | 173 | The longest clause: everything inside a Pool |
@@ -35,6 +38,7 @@ few pages off, so trust the clause number.
 | 10.9 | [Process Instances, Unmodeled Activities, Public Processes](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=338) | 338 | Instance attributes and states |
 | 11 | [Choreography](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=345) | 345 | Choreography Tasks, Sub-Choreographies, events and gateways in a choreography |
 | 12 | [Notation and Diagrams (BPMN DI)](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=397) | 397 | The DI metamodel (p398), the depiction library: which attribute values draw which picture (§12.3, p410), worked examples (p442) |
+| 12.2.1 | [BPMN DI Meta-model: Overview](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=398) | 398 | Each shape or edge references exactly one model element. An element is drawn at most once per diagram, and a diagram may leave elements out |
 | 13 | [Execution Semantics](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=455) | 455 | Instantiation (p456), Activity lifecycle (p458), Gateways (p464, Inclusive join p466), Events (p469), Compensation (p471), End Events (p473) |
 | 14 | [Mapping to WS-BPEL](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=475) | 475 | Of historical interest only |
 | 15 | [Exchange Formats](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=505) | 505 | XSD vs XMI, how the XSD files reference each other |
@@ -81,3 +85,7 @@ normative text outranks an informative annex.
 | §13.5.1 (p470) | An Event-Based Gateway is the only Gateway that can lack an incoming flow | §10.6.1 lets any Gateway without an incoming flow fire when its process starts, if there is no Start Event |
 | Annex C | Stale entries from BPMN 1.x | Listed in [glossary.md](glossary.md#stale-entries-in-annex-c) |
 | Clause 7 | "See page N" cross-references | Off by a few pages. Use the clause number |
+| §8.3.2, Table 8.6 (p84) and the XSD (p93) | `textFormat` defaults to `text/plain` in the table, `textplain` in the schema | `text/plain` is the MIME type the text asks for. Write it in full |
+| §8.4.1, "Group" (p98) | The Group's label joins the Category name and value with ":" in the text and "." in Table 8.21 | The spec doesn't settle it. Pick one and use it in every diagram |
+| §7.2.1 (p51), Table 10.1 (p176) | Execution semantics are in Clause 14 | Clause 14 is the WS-BPEL mapping. Execution semantics are Clause 13 |
+| §2.2.2, Table 2.2 (p34) | Lists `eventGatewayType` on the inclusive gateway | Only the event-based gateway has that attribute |

@@ -10,8 +10,10 @@ Annex A files it under clause 11, but most of its notation is defined in clauses
 
 | § | Title | Page |
 |---|---|---|
+| 7.2.3.2 | Comments, and their notation (7.2.4) | [64](https://www.omg.org/spec/UML/2.5.1/PDF#page=64) |
 | 7.3 | Templates | [64](https://www.omg.org/spec/UML/2.5.1/PDF#page=64) |
 | 7.5 | Types and Multiplicity | [74](https://www.omg.org/spec/UML/2.5.1/PDF#page=74) |
+| 7.6 | Constraints | [77](https://www.omg.org/spec/UML/2.5.1/PDF#page=77) |
 | 7.7 | Dependencies | [79](https://www.omg.org/spec/UML/2.5.1/PDF#page=79) |
 | 9.2 | Classifiers (Generalization, Substitution) | [141](https://www.omg.org/spec/UML/2.5.1/PDF#page=141) |
 | 9.4 | Features | [149](https://www.omg.org/spec/UML/2.5.1/PDF#page=149) |
@@ -40,6 +42,8 @@ Annex A files it under clause 11, but most of its notation is defined in clauses
 | Static feature | Underlined | Belongs to the classifier, not each instance | [9.4.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=152) |
 | Inherited member | `^` before the member | Shown on the subclass, defined in a superclass | [9.2.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=144) |
 | Template | Dashed rectangle on the upper-right corner listing the parameters | A parameterized classifier | [7.3.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=68) |
+| Comment | Note: a rectangle with a folded corner, joined by dashed lines to the elements it annotates | Text for the reader. Adds no semantics ([7.2.3.2](https://www.omg.org/spec/UML/2.5.1/PDF#page=64), [7.8.2](https://www.omg.org/spec/UML/2.5.1/PDF#page=83)) | [7.2.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=64) |
+| Constraint | `{[name:] boolean-expression}` beside the element, in a note, or on a dashed line between two elements (an arrowhead orders them) | An assertion every valid realisation must satisfy. Written in OCL, a programming language or natural language; a name lets others cite it ([7.6.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=77), [7.6.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=78)) | [7.6.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=78), [79](https://www.omg.org/spec/UML/2.5.1/PDF#page=79) |
 | AssociationClass | Class box joined to the association line by a dashed line | One element that is both an Association and a Class | [11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=244) |
 | Qualifier | Small rectangle at an association end, holding attributes | Partitions the linked instances by key | [11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=245) |
 
@@ -58,6 +62,7 @@ Annex A files it under clause 11, but most of its notation is defined in clauses
 | Dependency | Dashed line, open arrowhead at the supplier | The client is incomplete without the supplier | [7.7.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=81) |
 | Usage | Dependency with `«use»` | The client needs the supplier to work | [7.7.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=81) |
 | Realization / InterfaceRealization | Dashed line, hollow triangle at the specification; or a ball on the class | The client implements the supplier | [7.7.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=81), [10.4.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=214) |
+| Abstraction | Dependency, often with `«Trace»`, `«Refine»` or `«Derive»` | The same concept at different levels or viewpoints. Its mapping may be formal or informal. [profile.md](profile.md#traceability-stereotypes) says what each stereotype means | [7.7.3.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=80), [7.8.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=82) |
 | Substitution | Dependency with `«substitute»` | Substitutable at run time without inheritance | [9.2.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=144) |
 | Template binding | Dashed arrow to the template with `«bind»` and the substitutions | The bound element is the template with actuals filled in | [7.3.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=68) |
 

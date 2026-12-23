@@ -78,7 +78,7 @@ Task types, shown by a marker in the top-left corner (§10.3.3):
 | Receive | Hollow envelope | Waits for a Message. With `instantiate=true` and no incoming flow it can start the Process |
 | User | Person | A person does it with software help (a work-list item) |
 | Manual | Hand | A person does it with no process engine involved |
-| Business Rule | Table | Evaluates a rule set (often a DMN decision) |
+| Business Rule | Table | Sends data to a business rules engine and reads back its result. It holds no rule ([p191](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=191)). BPMN 2.0.2 never mentions DMN, so a DMN decision behind the task is a choice made outside the spec |
 | Script | Scroll | The engine runs a script |
 
 Markers at the bottom centre. These can be combined, except loop with
@@ -156,7 +156,8 @@ Rules:
 | Strip inside a Pool, its own name band | Lane. Lanes can nest |
 | Pool with `|||` at its bottom | Multi-instance participant (several suppliers, say) |
 | Dash-dot rounded rectangle | Group. It can cross Lanes and Pools |
-| Open bracket with text | Text Annotation |
+| Open bracket with text | Text Annotation. Its text takes a MIME `textFormat`, as `documentation` does ([p99](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=99)) |
+| Not drawn | Category and CategoryValue: user-defined tags for documentation or analysis, such as customer versus support work. A Group draws one CategoryValue ([§8.4.1, p98–99](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=98)) |
 
 The spec allows any colours, sizes and label positions, with three exceptions: throw
 markers must be filled, a non-initiating Choreography participant band must be
@@ -179,7 +180,7 @@ A tool that claims process modelling conformance supports one of three sub-class
 
 | Sub-class | Elements | Who it's for |
 |---|---|---|
-| Descriptive (Table 2.1) | Pool, Lanes, unconditional Sequence Flow, Message Flow, Exclusive and Parallel Gateways, None, User and Service Tasks, Sub-Process (collapsed or expanded), Call Activity, Data Object, Data Store, Text Annotation, Association, Group. Events: None Start and End, Message Start and End, Timer Start, Terminate End | A readable map of a business process |
+| Descriptive (Table 2.1) | Pool, Lanes, unconditional Sequence Flow, Message Flow, Exclusive and Parallel Gateways, None, User and Service Tasks, Sub-Process (collapsed or expanded), Call Activity, Data Object, Data Store, Text Annotation, Association, Group. Events: None Start and End, Message Start and End, Timer Start, Terminate End. The `documentation` attribute, which the table counts though it isn't drawn ([p34](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=34)) | A readable map of a business process |
 | Analytic (Table 2.2) | Descriptive, plus conditional and default flows, Send and Receive Tasks, loop and multi-instance, Inclusive and Event-Based Gateways, Link events, and Message, Timer, Signal, Conditional, Error and Escalation events in the positions Table 10.93 allows, including the non-interrupting boundary ones | Analysts modelling the exceptions and the real logic |
 | Common Executable (Tables 2.3, 2.4) | The attributes an engine needs to run a Process. Data types in XML Schema, service interfaces in WSDL, data access in XPath | Process engines |
 

@@ -76,6 +76,25 @@ under clause 12 Packages and gives it no frame kind; a Profile is a kind of Pack
 | Uses the profile | Applies the profile | ProfileApplication, `«apply»` ([12.3.3.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=301)) |
 | `<<name>>` | `«name»` | Double angle brackets are a fallback only when guillemets are not available ([Annex C](https://www.omg.org/spec/UML/2.5.1/PDF#page=787)) |
 
+## Traceability stereotypes
+
+Three stereotypes of the Standard Profile link elements across levels or models. Each applies to
+an Abstraction, drawn as a dependency from client to supplier ([class.md](class.md)), and every
+conforming tool must support them ([§22.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=721)).
+
+| Stereotype | Client → supplier means | § |
+|---|---|---|
+| «Trace» | The same concept in two models. For tracking requirements and changes. Its direction "can often be ignored" and its mapping is rarely computable | [Table 22.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=724) |
+| «Refine» | The client is the supplier at another semantic level, such as design refining analysis | [Table 22.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=723) |
+| «Derive» | The client can be computed from the supplier | [Table 22.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=722) |
+
+Two models of one system may be linked by «Refine» and «Trace». Neither link changes either
+model; they record refinements and cross-references
+([§12.2.3.11](https://www.omg.org/spec/UML/2.5.1/PDF#page=289), [290](https://www.omg.org/spec/UML/2.5.1/PDF#page=290)).
+
+«satisfy» and «verify» are not UML. They come from SysML: the [sysml](modeling:sysml) skill's
+`references/v1-requirements.md`. In a plain UML model, use «Trace».
+
 ## Known issues in the spec
 
 - Profile imports. 12.3.3.1 says that when profile P1 imports P2 the references are combined "at the P1 level" ([296](https://www.omg.org/spec/UML/2.5.1/PDF#page=296)); 12.3.3.2 repeats the sentence with "at the P2 level" ([301](https://www.omg.org/spec/UML/2.5.1/PDF#page=301)). P1, the importer, is the one that makes sense.
