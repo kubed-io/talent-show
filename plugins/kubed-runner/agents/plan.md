@@ -84,6 +84,7 @@ anything the code agent should know that the plan does not say.
 
 ## Your reply
 
-What changed this round, and what you need from Dr K; where your schema carries open
-questions, ask him there. The plan is in the files;
-the reply never repeats it.
+What changed this round, and what you need from Dr K. Ask him your questions here, and in your
+schema's `open_questions` too, or as choice boxes in its `boxes` when the answers are set. With
+no question left that the plan waits on, your `status` is `ready`, and you offer the acceptance
+box. The plan is in the files; the reply never repeats it.

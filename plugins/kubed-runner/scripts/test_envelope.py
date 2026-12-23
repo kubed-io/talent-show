@@ -1,0 +1,157 @@
+"""The task schemas in tasks/: the output envelope is the same in each, and each takes the outputs it should."""
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+
+PLUGIN = Path(__file__).resolve().parent.parent
+ENVELOPE = json.loads((PLUGIN / "envelope.json").read_text())
+CARRIERS = ["build", "initial-review", "plan", "review"]
+OLD_FLOW = ["assess-bug", "renovate", "spec-turn"]
+
+# What each task's agent sends without the envelope, which the workflows act on.
+OWN = {
+    "build": {
+        "task": {"number": 2, "title": "The reader", "status": "blocked"},
+        "commit_message": "Add the reader",
+        "done": False,
+        "rerun": False,
+        "no_changelog": "",
+    },
+    "initial-review": {
+        "report": "The homework is done.",
+        "open_questions": [{"text": "Keep the old name?", "from": 12}, {"text": "Which release?"}],
+        "sub_issues": [{"type": "Feature", "title": "The reader", "why": "It merges on its own."}],
+    },
+    "plan": {"commit_message": "Plan the reader", "plan_path": "docs/plan.md", "spec_path": "docs/spec.md"},
+    "review": {"verdict": "looks good", "summary": "The reader works."},
+}
+SUB_ISSUE = {"kind": "sub-issue", "title": "The reader", "why": "It merges on its own.", "type": "Feature"}
+CHOICE = {"kind": "choice", "question": "Which store?", "answer": "Redis", "pick_one": True}
+FULL = {
+    "status": "ready",
+    "boxes": [{"kind": "acceptance"}, CHOICE, {**CHOICE, "answer": "A file"}, SUB_ISSUE],
+    "open_questions": [{"text": "Which release?"}],
+}
+
+
+def schema(task):
+    return json.loads((PLUGIN / "tasks" / f"{task}.json").read_text())
+
+
+def accepts(task, output):
+    return Draft202012Validator(schema(task)).is_valid(output)
+
+
+def without(key, box):
+    return {k: v for k, v in box.items() if k != key}
+
+
+def run(plugin, *args):
+    script = plugin / "scripts" / "envelope.py"
+    return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, check=False)
+
+
+@pytest.fixture
+def copy(tmp_path):
+    for part in ("scripts", "tasks"):
+        shutil.copytree(PLUGIN / part, tmp_path / part)
+    shutil.copy(PLUGIN / "envelope.json", tmp_path)
+    return tmp_path
+
+
+def test_no_task_file_has_drifted():
+    result = run(PLUGIN, "--check")
+    assert result.returncode == 0, result.stdout
+
+
+def test_every_task_carries_the_envelope_but_the_old_flows():
+    assert sorted(p.stem for p in (PLUGIN / "tasks").glob("*.json")) == sorted(CARRIERS + OLD_FLOW)
+    for task in CARRIERS:
+        properties = schema(task)["properties"]
+        assert {key: properties.get(key) for key in ENVELOPE} == ENVELOPE, task
+    for task in OLD_FLOW:
+        assert "boxes" not in schema(task)["properties"], task
+
+
+def test_drift_is_named_and_a_run_mends_it(copy):
+    task = copy / "tasks" / "review.json"
+    before = task.read_text()
+    drifted = json.loads(before)
+    drifted["properties"]["status"]["enum"].append("done")
+    task.write_text(json.dumps(drifted, indent=2) + "\n")
+
+    check = run(copy, "--check")
+    assert (check.returncode, "review.json" in check.stdout, "plan.json" in check.stdout) == (1, True, False)
+    assert run(copy).returncode == 0
+    assert task.read_text() == before
+    assert run(copy, "--check").returncode == 0
+
+
+@pytest.mark.parametrize("task", CARRIERS)
+def test_an_output_without_the_envelope_is_accepted(task):
+    assert accepts(task, OWN[task])
+
+
+@pytest.mark.parametrize("task", CARRIERS)
+def test_the_envelope_is_accepted_beside_the_tasks_own_keys(task):
+    assert accepts(task, {**OWN[task], **FULL})
+    assert accepts(task, {**OWN[task], "status": "stuck", "boxes": [], "open_questions": []})
+
+
+@pytest.mark.parametrize("task", CARRIERS)
+@pytest.mark.parametrize("bad", [
+    {"status": "done"},
+    {"boxes": [{"kind": "approval"}]},
+    {"boxes": [{}]},
+    {"boxes": [{"kind": "acceptance", "question": "Which store?"}]},
+    {"boxes": [without("pick_one", CHOICE)]},
+    {"boxes": [without("question", CHOICE)]},
+    {"boxes": [without("why", SUB_ISSUE)]},
+    {"boxes": [{**SUB_ISSUE, "type": "Epic"}]},
+    {"open_questions": ["Which release?"]},
+    {"verdicts": "looks good"},
+], ids=json.dumps)
+def test_a_bad_envelope_is_refused(task, bad):
+    assert not accepts(task, {**OWN[task], **bad})
+
+
+@pytest.mark.parametrize(("task", "bad"), [
+    ("build", {"task": {"number": 2, "title": "The reader", "status": "ready"}}),
+    ("initial-review", {"sub_issues": [{"type": "Feature", "title": "The reader"}]}),
+    ("plan", {"plan_path": None}),
+    ("review", {"verdict": "ready"}),
+])
+def test_a_tasks_own_keys_keep_their_rules(task, bad):
+    assert not accepts(task, {**OWN[task], **bad})
+
+
+def test_only_a_plan_has_an_estimate_and_it_is_a_whole_number():
+    assert accepts("plan", {**OWN["plan"], "estimate": 4})
+    assert not accepts("plan", {**OWN["plan"], "estimate": "four"})
+    assert [t for t in CARRIERS if accepts(t, {**OWN[t], "estimate": 4})] == ["plan"]
+
+
+# https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules
+KEYWORDS = {"type", "description", "properties", "required", "additionalProperties", "items", "enum", "const", "anyOf"}
+
+
+def nodes(node):
+    yield node
+    children = [*node.get("properties", {}).values(), *node.get("anyOf", []), *filter(None, [node.get("items")])]
+    for child in children:
+        yield from nodes(child)
+
+
+@pytest.mark.parametrize("task", CARRIERS)
+def test_a_schema_uses_only_what_structured_outputs_take(task):
+    for node in nodes(schema(task)):
+        assert set(node) <= KEYWORDS, node
+        if "anyOf" in node:
+            assert set(node) <= {"anyOf", "description"}, node
+        if node.get("type") == "object":
+            assert node["additionalProperties"] is False, node

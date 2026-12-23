@@ -210,7 +210,8 @@ kubed-runner also carries the settings a job runs each agent with (its tools inc
 agent in [`settings/`](https://github.com/kubed-io/talent-show/tree/main/plugins/kubed-runner/settings), and the output
 schema of each task in [`tasks/`](https://github.com/kubed-io/talent-show/tree/main/plugins/kubed-runner/tasks),
 named for the task, such as `initial-review.json` or `build.json`. Claude Code doesn't load them: a
-caller passes their paths.
+caller passes their paths. The keys the agent flow's tasks share are written once, in
+[`envelope.json`](https://github.com/kubed-io/talent-show/tree/main/plugins/kubed-runner/envelope.json).
 
 After a push, run [`scripts/sync`](scripts/sync) wherever `CLAUDE_CONFIG_DIR` is shared (code-server
 and the claude runners): Claude Code's own marketplace refresh times out on an NFS clone, so a push

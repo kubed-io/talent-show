@@ -1,0 +1,115 @@
+{
+  "status": {
+    "type": "string",
+    "enum": [
+      "working",
+      "ready",
+      "stuck"
+    ],
+    "description": "Every turn: where your work on this task stands. working: there is more to do. ready: nothing is left to do. stuck: there is no way on without Dr K. While you settle a spec, a bug report or a plan with him, a question he has yet to answer is working, not stuck."
+  },
+  "boxes": {
+    "type": "array",
+    "description": "Every turn: everything you offer Dr K to tick, each as one checkbox. Empty when there is nothing.",
+    "items": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Ticking it approves your work. Offer one, and only when status is ready and what you wrote waits for Dr K's approval: an issue's spec or bug report, or a pull request's plan.",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "acceptance"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "One set answer to a question. A question with two to four set answers has one of these for each answer, one after the other.",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "choice"
+            },
+            "question": {
+              "type": "string",
+              "description": "The question, in one short line; the same words in each of its boxes."
+            },
+            "answer": {
+              "type": "string",
+              "description": "The answer this box stands for, in a few words."
+            },
+            "pick_one": {
+              "type": "boolean",
+              "description": "true when the question takes one answer, false when Dr K may tick several; the same in each of its boxes."
+            }
+          },
+          "required": [
+            "kind",
+            "question",
+            "answer",
+            "pick_one"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "A sub-issue you propose. Ticking it has the sub-issue written and filed.",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "sub-issue"
+            },
+            "title": {
+              "type": "string",
+              "description": "The issue's title."
+            },
+            "why": {
+              "type": "string",
+              "description": "One line: what this part is, and why it is its own issue."
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "Feature",
+                "Bug"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "title",
+            "why",
+            "type"
+          ]
+        }
+      ]
+    }
+  },
+  "open_questions": {
+    "type": "array",
+    "description": "Every turn: the whole running list of questions and problems for Dr K that he answers in words, those that don't block the work included, kept current. Empty when there are none. A question with two to four set answers goes in boxes instead.",
+    "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The question or problem, in one short line."
+        },
+        "from": {
+          "type": "integer",
+          "description": "The sub-issue it came from, if any."
+        }
+      },
+      "required": [
+        "text"
+      ]
+    }
+  }
+}
