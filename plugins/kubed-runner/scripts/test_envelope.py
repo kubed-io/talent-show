@@ -10,11 +10,31 @@ from jsonschema import Draft202012Validator
 
 PLUGIN = Path(__file__).resolve().parent.parent
 ENVELOPE = json.loads((PLUGIN / "envelope.json").read_text())
-CARRIERS = ["build", "initial-review", "plan", "review"]
+# The old agent workflows read these too, so no envelope key is required in them.
+SHARED = ["build", "initial-review", "plan", "review"]
+NEW_FLOW = ["approve-sub-issue", "build-task", "fix", "review-pr", "write-sub-issue"]
+CARRIERS = SHARED + NEW_FLOW
 OLD_FLOW = ["assess-bug", "renovate", "spec-turn"]
 
-# What each task's agent sends without the envelope, which the workflows act on.
+# What each task's agent sends without the envelope, which the workflows act on. A new-flow task
+# requires `status`, so it is here with its own keys.
+COMMENT = {"path": "reader.py", "line": 12, "body": "This reads the file twice."}
 OWN = {
+    "approve-sub-issue": {"decision": "message", "message": "The reader skips the cache.", "status": "working"},
+    "build-task": {"commit_message": "Add the reader", "status": "working"},
+    "fix": {
+        "commit_message": "",
+        "rerun": True,
+        "threads": [{"id": "T_1", "reply": "Fixed.", "resolve": True}],
+        "status": "ready",
+    },
+    "review-pr": {
+        "verdict": "changes requested",
+        "review": {"comments": [COMMENT, {**COMMENT, "start_line": 10, "suggestion": "text = read()"}]},
+        "summary": "The reader works.",
+        "status": "working",
+    },
+    "write-sub-issue": {"type": "Feature", "title": "The reader", "body": "Read the file once.", "status": "ready"},
     "build": {
         "task": {"number": 2, "title": "The reader", "status": "blocked"},
         "commit_message": "Add the reader",
@@ -92,9 +112,24 @@ def test_drift_is_named_and_a_run_mends_it(copy):
     assert run(copy, "--check").returncode == 0
 
 
-@pytest.mark.parametrize("task", CARRIERS)
+@pytest.mark.parametrize("task", SHARED)
 def test_an_output_without_the_envelope_is_accepted(task):
     assert accepts(task, OWN[task])
+
+
+@pytest.mark.parametrize("task", NEW_FLOW)
+def test_a_new_flow_task_requires_status(task):
+    assert accepts(task, OWN[task])
+    assert not accepts(task, without("status", OWN[task]))
+
+
+def test_a_review_that_is_stuck_gives_no_verdict():
+    assert accepts("review-pr", {"status": "stuck", "open_questions": [{"text": "Is the cache in scope?"}]})
+
+
+@pytest.mark.parametrize("task", [*NEW_FLOW, "initial-review", "plan"])
+def test_a_new_flow_task_has_a_prompt_of_its_name_in_ultrapowers(task):
+    assert (PLUGIN.parent / "ultrapowers" / "commands" / f"{task}.md").is_file()
 
 
 @pytest.mark.parametrize("task", CARRIERS)
@@ -125,6 +160,12 @@ def test_a_bad_envelope_is_refused(task, bad):
     ("initial-review", {"sub_issues": [{"type": "Feature", "title": "The reader"}]}),
     ("plan", {"plan_path": None}),
     ("review", {"verdict": "ready"}),
+    ("approve-sub-issue", {"decision": "merge"}),
+    ("build-task", {"done": True}),
+    ("fix", {"threads": [{"id": "T_1", "reply": "Fixed."}]}),
+    ("review-pr", {"verdict": "needs a human"}),
+    ("review-pr", {"review": {"comments": [{"path": "reader.py", "body": "Twice."}]}}),
+    ("write-sub-issue", {"type": "Epic"}),
 ])
 def test_a_tasks_own_keys_keep_their_rules(task, bad):
     assert not accepts(task, {**OWN[task], **bad})

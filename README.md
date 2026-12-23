@@ -90,6 +90,9 @@ issue-to-pull-request agent flow, and the docs and prose an agent leaves behind.
   plan; `plan-approved` and `next-task` build it a task at a time; `checks-failed`,
   `review-came-in` and `review` answer checks and reviews, with a subagent's security pass;
   `debug-report` and `fix-approved` assess a bug, then fix it test-first.
+- **A prompt for each task.** Where a decider dispatches the flow one task at a time, the prompt
+  has the task's name, and so has its output schema in kubed-runner's `tasks/`: `initial-review`,
+  `write-sub-issue`, `plan`, `build-task`, `fix`, `review-pr` and `approve-sub-issue`.
 - **Issues in parts, and Renovate.** `make-sub-issue`, `sub-issue`, `sub-issue-added`,
   `sub-issue-closed`, `review-sub-issue`, `sub-issue-reported` and `parent-message` carry an
   issue through its sub-issues. `renovate-opened`, `renovate-comment` and `renovate-updated`
