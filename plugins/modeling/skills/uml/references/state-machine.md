@@ -25,6 +25,7 @@ Events and triggers come from clause 13.
 | Element | Drawn as | Means | § |
 |---|---|---|---|
 | State | Rounded rectangle; optional compartments: name, internal behaviours, internal transitions | A condition the object stays in while it waits | [14.2.4.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=361) |
+| State invariant | Not drawn in a behaviour state machine. In a protocol state machine, `[invariant]` under the name ([14.4.4.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=386)) | What holds while the state is active. Usually only implied by the name; `stateInvariant` makes it a Constraint ([14.2.3.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=350), [14.5.9](https://www.omg.org/spec/UML/2.5.1/PDF#page=397)) | [14.5.9](https://www.omg.org/spec/UML/2.5.1/PDF#page=397) |
 | Internal behaviours | `entry / expr`, `exit / expr`, `do / expr` lines in the state | Run on entry, on exit, and while in the state | [14.2.4.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=362) |
 | Composite state | State with a decomposition compartment holding a nested diagram | Has substates | [14.2.4.4.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=363) |
 | Region | Part of a composite state, split from the others by dashed lines | Orthogonal (concurrent) part; one substate active in each | [14.2.4.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=361) |
@@ -44,7 +45,17 @@ Events and triggers come from clause 13.
 
 Label syntax: `trigger[, trigger]* [guard] / effect`. Several triggers are "or"
 ([14.2.4.8](https://www.omg.org/spec/UML/2.5.1/PDF#page=373),
-[14.2.3.8](https://www.omg.org/spec/UML/2.5.1/PDF#page=356)).
+[14.2.3.8](https://www.omg.org/spec/UML/2.5.1/PDF#page=356)). Every part is optional, the
+whole label included ([PDF page 373](https://www.omg.org/spec/UML/2.5.1/PDF#page=373)). An
+internal transition, a line inside the state, has a grammar of its own: triggers with no commas
+between them, then the guard and effect
+([14.2.4.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=363)).
+
+The guard is a Constraint, and evaluating it must have no side effects
+([14.5.11](https://www.omg.org/spec/UML/2.5.1/PDF#page=402)). A Constraint may be written in
+natural language and may have a name ([7.6.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=78)), so
+a guard can name a business rule, `[RULE-3]`, rather than restate it. The [class.md](class.md)
+Comment and Constraint rows give the notation.
 
 | Trigger | Written | Fires when | § |
 |---|---|---|---|
@@ -138,6 +149,74 @@ model ill formed; give it an `[else]` ([14.2.3.7](https://www.omg.org/spec/UML/2
 | Concurrent states | Orthogonal regions | One state with several regions, not several states ([14.2.4.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=361)) |
 | End state | FinalState or terminate | One completes a region, the other kills the machine ([14.2.3.7](https://www.omg.org/spec/UML/2.5.1/PDF#page=355)) |
 | Statechart | State machine diagram | Harel's statecharts are the origin; UML's semantics differ in detail ([14.2.3.4.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=351)) |
+
+## Writing it as a table
+
+UML 2.5.1 has no tabular notation for state machines. Its only table is Annex D, for sequence
+diagrams ([Annex D][u791]), although §6.4.1 speaks of "alternative tabular notations"
+([§6.4.1 Specification Format][u58]). UML 2.2's Annex E said the approach should also apply to
+state machines and defined no table ([UML 2.2 Superstructure][uml22], printed pp. 707–710). So the
+tables below are a convention, ours, not UML. Each column is still a property UML defines, so a
+row says nothing the model couldn't.
+
+One file per state machine. Where it sits in a spec folder is the folder's rule: see
+[model-docs](ultrapowers:model-docs).
+
+```markdown
+# Order
+
+stm Order. Context: the Order class. Regions: one.
+
+## States
+
+| ID | State | Kind | Holds while | entry / do / exit | Defers | Drawn |
+|---|---|---|---|---|---|---|
+| STATE-1 | `placed` | simple | the order has at least one line | entry / reserve stock | — | page 2, `st-placed` |
+| STATE-2 | `confirmed` | simple | the supplier has confirmed every line | — | `cancel` | page 2, `st-confirmed` |
+| STATE-3 | `closed` | final | — | — | — | page 2, `st-closed` |
+
+## Transitions
+
+| ID | Source | Trigger | Guard | Effect | Target | Kind | Drawn |
+|---|---|---|---|---|---|---|---|
+| T-1 | `placed` | `supplierConfirmed` | [RULE-3] | notify customer | `confirmed` | external | page 2, `tr-confirm` |
+| T-2 | `confirmed` | `after 30 days` | — | — | `closed` | external | page 2, `tr-close` |
+| T-3 | `placed` | `note(text)` | — | log the note | `placed` | internal | not yet |
+```
+
+| Column | Grounded in |
+|---|---|
+| State, Kind | Kinds of states ([§14.2.3.4.1][u350]); FinalState ([§14.2.4.5][u369]) |
+| Holds while | `stateInvariant : Constraint` ([§14.5.9][u397]); a state is a situation in which an invariant holds ([§14.2.3.4][u350]) |
+| entry / do / exit | `entry`, `doActivity`, `exit` ([§14.5.9][u397]); the compartment syntax ([§14.2.4.4][u362]) |
+| Defers | `deferrableTrigger` ([§14.5.9][u397]) |
+| Source, Target | Exactly one each ([§14.5.11][u402]) |
+| Trigger | `trigger [0..*]` in the grammar of [§13.3.4][u335]. Blank means a completion transition ([§14.2.3.8.3][u356]) |
+| Guard | `guard : Constraint [0..1]`, side-effect free ([§14.5.11][u402]). Natural language, or a rule's ID in brackets ([§7.6.4][u78]) |
+| Effect | `effect : Behavior [0..1]` ([§14.5.11][u402]) |
+| Kind | external (the default), local or internal ([§14.2.3.8.1][u356]) |
+| Drawn | The page and the cell ID, or "not yet". Annex D's tables carry a column naming the diagram, the same idea ([Annex D][u791]). Draw a named state once per diagram ([§14.2.4.4][u362]) |
+
+The ID column is the folder's, not UML's. A table may add "Label as drawn", the label written in
+the [§14.2.4.8][u373] grammar, so a check can compare it with the cell's label.
+
+A guard that names a rule points from the transition to the rule, never the reverse: the rule
+lives once, in the [sbvr](modeling:sbvr) skill's rulebook. A step in a process that moves a thing
+into a state cites the state's ID; that is a «Trace» between two models of one system
+([profile.md](profile.md#traceability-stereotypes)).
+
+[u58]: https://www.omg.org/spec/UML/2.5.1/PDF#page=58
+[u78]: https://www.omg.org/spec/UML/2.5.1/PDF#page=78
+[u335]: https://www.omg.org/spec/UML/2.5.1/PDF#page=335
+[u350]: https://www.omg.org/spec/UML/2.5.1/PDF#page=350
+[u356]: https://www.omg.org/spec/UML/2.5.1/PDF#page=356
+[u362]: https://www.omg.org/spec/UML/2.5.1/PDF#page=362
+[u369]: https://www.omg.org/spec/UML/2.5.1/PDF#page=369
+[u373]: https://www.omg.org/spec/UML/2.5.1/PDF#page=373
+[u397]: https://www.omg.org/spec/UML/2.5.1/PDF#page=397
+[u402]: https://www.omg.org/spec/UML/2.5.1/PDF#page=402
+[u791]: https://www.omg.org/spec/UML/2.5.1/PDF#page=791
+[uml22]: https://www.omg.org/spec/UML/2.2/Superstructure/PDF
 
 ## Tools
 

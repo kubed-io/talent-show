@@ -11,7 +11,9 @@ Annex A, which is informative; §4.5 points there
 | § | Title | Page |
 |---|---|---|
 | 4.5 | SysML Diagrams | [42](https://www.omg.org/spec/SysML/1.7/PDF#page=42) |
+| 7.1.1 | Model Elements: View and Viewpoint | [51](https://www.omg.org/spec/SysML/1.7/PDF#page=51) |
 | 7.2 | Model Elements: Diagram Elements (package diagram) | [52](https://www.omg.org/spec/SysML/1.7/PDF#page=52) |
+| 7.3.2 | Model Elements: Stereotypes (Conform, ElementGroup, Expose, Stakeholder, View, Viewpoint) | [56](https://www.omg.org/spec/SysML/1.7/PDF#page=56) |
 | 8.2 | Blocks: Diagram Elements (bdd, ibd) | [63](https://www.omg.org/spec/SysML/1.7/PDF#page=63) |
 | 10.2 | Constraint Blocks: Diagram Elements (par) | [144](https://www.omg.org/spec/SysML/1.7/PDF#page=144) |
 | 11.2 | Activities: Diagram Elements | [152](https://www.omg.org/spec/SysML/1.7/PDF#page=152) |
@@ -37,7 +39,7 @@ Figure A.1 sorts them into three groups: same as UML 2, modified from UML 2, and
 | Sequence | `sd` | Same as UML | Which messages pass between parts over time | Interaction | [12.2](https://www.omg.org/spec/SysML/1.7/PDF#page=171) | [sequence.md](../../uml/references/sequence.md) |
 | State machine | `stm` | Same as UML | Which states a block goes through on which events | State machine | [13.2](https://www.omg.org/spec/SysML/1.7/PDF#page=177) | [state-machine.md](../../uml/references/state-machine.md) |
 | Use case | `uc` | Same as UML | What the system offers to its actors | Package | [14.2](https://www.omg.org/spec/SysML/1.7/PDF#page=183) | [use-case.md](../../uml/references/use-case.md) |
-| Package | `pkg` | Same as UML | How the model is organised, and views and viewpoints | Package or model | [7.2](https://www.omg.org/spec/SysML/1.7/PDF#page=53), [17.2](https://www.omg.org/spec/SysML/1.7/PDF#page=215) | [package.md](../../uml/references/package.md) |
+| Package | `pkg` | Same as UML | How the model is organised, and views and viewpoints (see [Views and viewpoints](#views-and-viewpoints)) | Package or model | [7.2](https://www.omg.org/spec/SysML/1.7/PDF#page=53), [17.2](https://www.omg.org/spec/SysML/1.7/PDF#page=215) | [package.md](../../uml/references/package.md) |
 
 The "frame names" column is the second list in Annex A
 ([PDF page 227](https://www.omg.org/spec/SysML/1.7/PDF#page=227)). The headings are the
@@ -60,6 +62,32 @@ behaviours as blocks and their parameters on a bdd
 | Package merge (`«merge»`) | Not included | [7.3.1.1](https://www.omg.org/spec/SysML/1.7/PDF#page=55) |
 | N-ary and qualified associations, arrowheads on both ends, the `x` and the ownership dot, association-like attribute notation, `«primitive»` | Excluded from the bdd | [8.3.1.3](https://www.omg.org/spec/SysML/1.7/PDF#page=74) |
 
+## Views and viewpoints
+
+Clause 7 defines them, and they are drawn on a package diagram. They follow ISO 42010: the
+system model is one model, and the views and viewpoints are a second model, of what to show
+whom ([7.1.1](https://www.omg.org/spec/SysML/1.7/PDF#page=51)).
+
+| Element | Drawn as / keyword | Means | § |
+|---|---|---|---|
+| Viewpoint | Class with `«viewpoint»` | The conventions for making a view for some stakeholders' concerns. Attributes: `stakeholder`, `purpose` (required), `presentation`, `/method`, `language`, `concernList`, `/concern` | [7.3.2.8](https://www.omg.org/spec/SysML/1.7/PDF#page=60), [page 61](https://www.omg.org/spec/SysML/1.7/PDF#page=61) |
+| Stakeholder | Classifier with `«stakeholder»` | A role, group or individual whose concerns a view addresses | [7.3.2.6](https://www.omg.org/spec/SysML/1.7/PDF#page=59) |
+| View | Class with `«view»` | A real artifact for stakeholders, made by querying models with the viewpoint's method. It may own other views as ordered properties, so a document is a view of section views | [7.3.2.7](https://www.omg.org/spec/SysML/1.7/PDF#page=59), [page 60](https://www.omg.org/spec/SysML/1.7/PDF#page=60) |
+| Conform | `«conform»` on a generalization, view → viewpoint | The view meets the viewpoint. A view conforms to exactly one viewpoint, and its stakeholders come from it | [7.3.2.1](https://www.omg.org/spec/SysML/1.7/PDF#page=56), [7.3.2.7](https://www.omg.org/spec/SysML/1.7/PDF#page=60) |
+| Expose | `«expose»` dependency, view → element | Each element the view's query starts from; the method decides what else comes in | [7.3.2.3](https://www.omg.org/spec/SysML/1.7/PDF#page=58) |
+| ElementGroup | Comment with `«elementGroup»` | Groups elements by a stated criterion, such as a release or a risk level, without owning them | [7.3.2.2](https://www.omg.org/spec/SysML/1.7/PDF#page=57) |
+
+- A viewpoint says what the view contains, its modelling language, its presentation format
+  and the file format of the artifact
+  ([7.1.1](https://www.omg.org/spec/SysML/1.7/PDF#page=52)).
+- The artifact lives outside the model. The view inside the model is its specification
+  ([7.1.1](https://www.omg.org/spec/SysML/1.7/PDF#page=52)).
+- Annex D builds a verification plan as a view of requirement, rationale, trace and test
+  views ([D.4.7.5, Figure D.30](https://www.omg.org/spec/SysML/1.7/PDF#page=271)).
+- A spec file written as a view, with its viewpoint as a header line: the
+  [model-to-docs.md](model-to-docs.md) reference. v2's views are in
+  [v2-views.md](v2-views.md).
+
 ## The frame and heading
 
 | Rule | § |
@@ -71,7 +99,7 @@ behaviours as blocks and their parameters on a bdd
 | The frame border may carry ports, entry/exit points, gates, activity parameters or constraint parameters of the framed element | [A.1](https://www.omg.org/spec/SysML/1.7/PDF#page=227) |
 | An ibd heading must name a block; everything inside belongs to that block | [8.3.1.2.2](https://www.omg.org/spec/SysML/1.7/PDF#page=72) |
 | A diagram usage (`«ContextDiagram»` and the like) goes above the kind in the header. Define one by stereotyping a SysMLDiagram from Annex B | [A.1](https://www.omg.org/spec/SysML/1.7/PDF#page=228) |
-| A diagram description (version, description, completion status, reference, user fields) is a comment on the frame | [A.1](https://www.omg.org/spec/SysML/1.7/PDF#page=228) |
+| A diagram description is a comment on the frame: version, description, references, how complete the modeller asserts it is, user fields, and the view and viewpoint it belongs to | [A.1](https://www.omg.org/spec/SysML/1.7/PDF#page=228) |
 | Tables and matrices may be framed with a bold `«table»` or `«matrix»` heading; graphs and trees with `«graph»` or `«tree»`. Their layout is left to tools | [A.2](https://www.omg.org/spec/SysML/1.7/PDF#page=229) |
 
 ## Rules that trip people up

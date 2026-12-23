@@ -49,3 +49,9 @@ main constructs, and each file in this folder lists the clauses its diagram need
 
 omg.org sits behind Cloudflare. `scripts/spec.py` fetches with a browser User-Agent.
 If it gets HTML instead of a PDF, download the file in a browser to the cache folder.
+
+## Known issues in the spec
+
+| Where | Says | Resolution |
+|---|---|---|
+| §6.4.1 ([p58](https://www.omg.org/spec/UML/2.5.1/PDF#page=58)) | Annex D holds "some alternative tabular notations" | Annex D has one, for sequence diagrams only ([p791](https://www.omg.org/spec/UML/2.5.1/PDF#page=791)). UML 2.2's Annex E had a one-paragraph E.2 saying the approach should apply to other diagrams, and defined no table for them ([UML 2.2 Superstructure](https://www.omg.org/spec/UML/2.2/Superstructure/PDF), printed pp. 707–710). A state machine table is a convention: see [state-machine.md](state-machine.md#writing-it-as-a-table) |

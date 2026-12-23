@@ -42,6 +42,7 @@ Each definition here paraphrases the spec's. Page numbers are PDF pages, so
 | prohibited designation | A designation a speech community forbids for a meaning. The same signifier may be preferred for another meaning | — | 75 |
 | subject field | A field of specific knowledge. It qualifies an ambiguous signifier: `token (authentication)` | namespace | 72 |
 | namespace | A set of designations and wordings told apart by their signifiers | subject field | 146 |
+| vocabulary namespace | A namespace derived from a vocabulary. A separate one can hold designations that differ only by subject field | — | 147 |
 | definition | A statement of a concept's characteristics that tells it apart from related concepts | a description or note | 85 |
 
 ## Propositions and states
@@ -84,7 +85,12 @@ Each definition here paraphrases the spec's. Page numbers are PDF pages, so
 | body of shared concepts / of shared guidance | Its concepts / its guidance | — | 138–139 |
 | terminological dictionary | A collection with at least one designation or definition for each of a set of concepts | rulebook | 143 |
 | rulebook | A collection with at least one statement per element of guidance, plus the terminology they need | terminological dictionary | 144 |
-| rule set | Annex A's name for a set of guidance entries, introduced by a name, a description and the vocabulary used | rulebook (the published collection) | 300 |
+| SBVR rulebook | A rulebook whose terminological dictionary has an entry for every designation its statements use that isn't implicitly understood. Synonym: *complete rulebook* | a rulebook that leaves terms to descriptive text | 145 |
+| rule set | A set of one or more elements of guidance within a body of shared guidance. Synonym: *ruleset*. Annex A introduces one by a name, a description and the vocabulary used (p300) | rulebook (the published collection) | 139 |
+| vocabulary | A set of designations and verb concept wordings, mostly from one language, for the concepts of a body of shared meanings. It has no definitions | terminological dictionary | 140 |
+| vocabulary incorporates vocabulary | The first vocabulary includes every designation and wording of the second. Annex A's Included Vocabulary caption; with several, the order of inclusion decides which definition wins | — | 141 |
+| speech community representation set | The representations a speech community chooses to express, in its language, all the meanings it shares. Another community's words for the same meanings make up that community's own set | synonyms | 142 |
+| owned definition / adopted definition | A definition a speech community creates and maintains / one it takes from an outside source by citing it | — | 149 |
 
 ## Words people misuse
 
@@ -94,5 +100,5 @@ Each definition here paraphrases the spec's. Page numbers are PDF pages, so
 | "Business rule" for a law | regulation the business complies with | Not under the business's jurisdiction (§16.1.2) |
 | "Constraint", "validation" | definitional or behavioural rule, depending on whether it can be broken | The distinction drives how it is enforced |
 | "Role", meaning a job | situational role, or just the term ("approver") | "Role" alone is SBVR's verb concept role |
-| "Glossary" | terminological dictionary | A glossary rarely has necessities, synonyms or subject fields |
+| "Glossary" | terminological dictionary | A glossary rarely has necessities, synonyms or subject fields, and an SBVR *vocabulary* has no definitions at all (§19.2.1, p140) |
 | "Alias" | synonym, with the preferred designation as the entry | — |

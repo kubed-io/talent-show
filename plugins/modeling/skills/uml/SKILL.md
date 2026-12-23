@@ -1,6 +1,6 @@
 ---
 name: uml
-description: "Use when drawing, reading, reviewing or explaining a UML diagram (class, object, package, component, composite structure, deployment, profile, use case, activity, state machine, sequence, communication, timing or interaction overview), when choosing which UML diagram fits a question, or when someone uses a UML term (association, composition, stereotype, lifeline, combined fragment, guard, include/extend) and the precise meaning matters. Also for pointing someone to the clause and page of the UML specification."
+description: "Use when drawing, reading, reviewing or explaining a UML diagram (class, object, package, component, composite structure, deployment, profile, use case, activity, state machine, sequence, communication, timing or interaction overview), when choosing which UML diagram fits a question, or when someone uses a UML term (association, composition, stereotype, lifeline, combined fragment, guard, include/extend) and the precise meaning matters. Also for writing a state machine down as a Markdown document, and for pointing someone to the clause and page of the UML specification."
 ---
 
 # UML
@@ -85,6 +85,13 @@ the actor and lifeline shapes. In text, PlantUML and Mermaid can draw most of th
 diagrams. Neither is part of UML, and both cut corners: check what they render
 against the notation in the matching reference here.
 
+## Writing it down
+
+A state machine written as a document, a states list and a transition table, is in
+[state-machine.md](references/state-machine.md#writing-it-as-a-table). UML has no tabular
+notation for it, so the table is a convention whose columns are UML's own properties. Where such
+a file sits in a spec folder: see [model-docs](ultrapowers:model-docs).
+
 ## Common mistakes
 
 | Mistake | Instead |
@@ -95,6 +102,7 @@ against the notation in the matching reference here.
 | `«import»` and `«access»` used interchangeably | Import is public and passes names on. Access is private ([§7.4.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=71)) |
 | Deploying a component on a node | Artifacts are deployed, and an artifact `«manifest»`s the component ([§19.5.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=703)) |
 | Drawing a stereotype extension as a generalization | Extension has a filled triangle, and applying a profile needs `«apply»` ([§12.3.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=304)) |
+| «satisfy» or «verify» drawn in a plain UML model | They are SysML, not UML. Use SysML, or «Trace» between the two models ([Table 22.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=724)) |
 | A connector treated as an association | A connector links only the parts' instances inside one whole ([§11.2.3.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=226)) |
 | «include» and «extend» arrows the same way | «include» points from base to included. «extend» points from extension to base ([§18.1.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=684)) |
 | Two flows straight into an activity action, expecting either to start it | That's an implicit join: the action waits for both. Put a merge node in front. BPMN behaves the opposite way ([§15.5.3.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=445)) |

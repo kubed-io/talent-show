@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: patch-second-container
+expected_outcome: |
+  A JSON6902 patch in the kustomization (op/path form) that replaces or adds imagePullPolicy on
+  containers/1, guarded by an op: test on that container's name, never a strategic merge patch;
+  deployment.yaml unchanged; kustomize build shows Always on the sidecar only.
+context:
+  scaffold_script: place-files.sh

@@ -16,8 +16,15 @@ in SBVR, and the process points at it. It isn't copied into the process.
 
 SBVR's Annex K (a separate document, [formal/19-10-10](https://www.omg.org/cgi-bin/doc?formal/19-10-10.pdf))
 describes the relationship this way. Processes give rules the context in which they
-are evaluated. Rules support and constrain processes. The standards should integrate
-"by adoption": a concept is defined once, in an owner standard, and the others use it.
+are evaluated. Rules support and constrain processes
+([K p11](https://www.omg.org/cgi-bin/doc?formal/19-10-10.pdf#page=11)). The standards should
+integrate "by adoption": a concept is defined once, in an owner standard, and the others use it.
+
+SBVR covers a rule's meaning and its wording, and only that. Everything else needed to manage
+and use rules, such as who or what enforces one, belongs to a rules-management standard
+(K.1.4.1, [K p10](https://www.omg.org/cgi-bin/doc?formal/19-10-10.pdf#page=10)). SBVR has no
+caption for it either. So a `governed by` link, and an "Enforced by" caption beside a rule, are
+house metadata.
 
 ## One rule in both models
 
@@ -46,19 +53,19 @@ To do the same with standard BPMN XML and no special tool:
 | Hook | How | § |
 |---|---|---|
 | External Relationship | A `relationship` element in `definitions`, e.g. `type="governed by"`, with the BPMN element as `source` and the rule's identifier as `target`. The standard and non-intrusive way | [BPMN §8.3.4, p89](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=89) |
-| Extension | An element in your own namespace inside the task's or gateway's `extensionElements`, e.g. `<rb:rule ref="Sub-issue Filing Rule"/>` | [BPMN §8.3.3, p85](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=85) |
+| Extension | An element in your own namespace inside the task's or gateway's `extensionElements`, e.g. `<rb:rule ref="RULE-12"/>` | [BPMN §8.3.3, p85](https://www.omg.org/spec/BPMN/2.0.2/PDF#page=85) |
 | Same words | The gateway's condition and the flow's name use the vocabulary's terms. The flow's `documentation` quotes the rule's statement and its name | — |
 
 A rule needs a stable identifier to point at. Give each guidance entry a `Name:`
-(Annex A.6.2, [p300](https://www.omg.org/spec/SBVR/1.5/PDF#page=300)) and refer to it
-by that.
+(Annex A.6.2, [p301](https://www.omg.org/spec/SBVR/1.5/PDF#page=301)) and a house ID, and refer
+to it by the ID (see [structured-english.md](structured-english.md#rule-ids)).
 
 ## Which rule goes where in the diagram
 
 | Rule shape | What it becomes in BPMN |
 |---|---|
 | Restricted permission: "X may happen only if C" | A gateway or guard before X, with condition C. The rule names what the condition means |
-| Prohibition: "X must not happen in Y" | Nothing drawn. It constrains which Lane or Pool may hold X (e.g. "work that touches git must not run in n8n" → no such Task in the n8n Lane) |
+| Prohibition: "X must not happen in Y" | Nothing drawn. It constrains which Lane or Pool may hold X (e.g. "a refund must not be approved by the front desk" → no such Task in the Front desk Lane) |
 | Obligation with a deadline: "X must happen before T" | A timer boundary event or event-based gateway for the case where it doesn't happen. That path handles the violation |
 | Definitional: "each dispatch always performs exactly one task" | Shape of the model: one Task per dispatch. Not a gateway, because it can't be false |
 | A characteristic: "issue is awaiting response" | A wait, and the data state `Issue [awaiting response]` (see the bpmn skill's `references/patterns.md`) |

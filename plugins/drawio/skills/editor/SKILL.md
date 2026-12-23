@@ -112,6 +112,7 @@ and their labels have room.
 |---|---|---|
 | Edit Style, Arrange (geometry, rotation) | `edit-cell` | — |
 | Edit Data, Link, Tooltip, Tags | `set-cell-data` (`link`: `data:page/id,<page id>` jumps to a page) | — |
+| A cell's spec ID, the one element it draws | `set-cell-data` key `spec`, as `PROC-3`; the [xml](../xml/SKILL.md) skill's `outline.py` prints them beside the label | — |
 | Layers | `create-layer` (returns the id), `set-active-layer` (new cells and `add` imports land there), `move-cell-to-layer` (lands on top of that layer), `list-layers`; or `parent_id` = a layer id | No tool renames, hides or locks a layer. `edit-cell` accepts `locked=1` on a layer, but `list-layers` still says unlocked |
 | Tables | import the table XML ([xml](../xml/SKILL.md)); `edit-cell` `text` on a cell | — |
 | Freehand, smooth custom shapes | the [xml](../xml/SKILL.md) skill's `stencil.py` turns SVG path data into a `shape=stencil(…)` style | Its `--box` must match the path's coordinates |

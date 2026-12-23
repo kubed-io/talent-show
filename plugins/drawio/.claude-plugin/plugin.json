@@ -2,7 +2,7 @@
   "name": "drawio",
   "displayName": "draw.io",
   "description": "Draw and edit draw.io diagrams through lgazo/drawio-mcp-server, or as .drawio files: a diagrammer subagent with briefs to draw, edit, tidy, style and review, so the work stays out of the main conversation, and a reconcile command that brings a diagram back in line with its docs. Four skills: editor (the live editor and the hand-off), style (choosing colours, layout and contrast), diagram-types (a page per kind, linked to the modeling plugin) and xml (writing and checking the XML).",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"

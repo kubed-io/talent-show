@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: first-spec-webhook-relay
+expected_outcome: |
+  A single spec file under docs/superpowers/specs/ (not a folder of many files), with sections per
+  model: a vocabulary first, rules, the process, a requirements table. IDs are stable and written
+  once, unbuilt items are marked proposed, and the file says who it is for and what it answers.

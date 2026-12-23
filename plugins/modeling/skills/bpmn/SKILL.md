@@ -1,6 +1,6 @@
 ---
 name: bpmn
-description: "Use when reading, drawing, reviewing or explaining a BPMN diagram (process, collaboration, choreography or conversation), writing or checking BPMN 2.0 XML (.bpmn files), or when someone uses a BPMN term and the wording matters: to use the right term, correct a misused one, or send them to the clause of the OMG specification that settles it."
+description: "Use when reading, drawing, reviewing or explaining a BPMN diagram (process, collaboration, choreography or conversation), writing or checking BPMN 2.0 XML (.bpmn files), or when someone uses a BPMN term and the wording matters: to use the right term, correct a misused one, or send them to the clause of the OMG specification that settles it. Also for writing a process down as a Markdown document."
 ---
 
 # BPMN
@@ -85,6 +85,10 @@ Open only the one you need.
 | Something BPMN has no single element for, such as a named state like "awaiting response" | [references/patterns.md](references/patterns.md) |
 | BPMN 2.0 XML: namespaces, a minimal file with layout, validating against the XSD | [references/xml.md](references/xml.md) |
 | A clause, its page, the XSDs, BPMN by Example, the interchange test suite, known errors in the spec | [references/spec-map.md](references/spec-map.md) |
+| Writing a process down as a document: a section per phase or lane, an ID paragraph per task, wait and event, and how deep to go | [references/write-up.md](references/write-up.md) |
+
+Where a write-up sits in a spec folder, beside the vocabulary, the rules and the diagram: see
+[model-docs](ultrapowers:model-docs).
 
 ## Drawing it
 
@@ -96,9 +100,8 @@ drawio plugin says how to get it on the page.
 ## Business rules and vocabulary
 
 BPMN puts business rules outside its scope (§7.2). A Business Rule Task only calls a
-rules engine. Write the rules and the shared terms with the [sbvr](../sbvr/SKILL.md) skill in
-this plugin. Its `references/with-bpmn.md` shows how to
-tie a gateway or task to a named rule.
+rules engine. Write the rules and the shared terms with the [sbvr](modeling:sbvr) skill. Its
+`references/with-bpmn.md` shows how to tie a gateway or task to a named rule.
 
 ## Correcting someone's terms
 
@@ -122,6 +125,7 @@ no element for, say so. Inventing a shape for it isn't BPMN.
 | Treating Annex C's glossary as current | It is informative and partly left over from BPMN 1.x. [glossary.md](references/glossary.md) lists its stale entries |
 | "BPMN 2.1" or "BPMN 3" | No such version. 2.0.2 is current |
 | A rule written as a chain of gateways ("if gold customer, then …" spread across a diagram) | State the rule once in SBVR, then let the gateway test it and name it |
+| A rule typed into a Text Annotation | A Text Annotation is for the reader and doesn't affect flow (§8.4.1). Write the rule in SBVR and let the element cite it by name |
 
 ## Add what you learn
 

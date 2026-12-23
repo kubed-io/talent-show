@@ -29,6 +29,8 @@ Annex A gives the frame kind `package`, short form `pkg`
 | Member visibility | `+` public or `-` private before the name | Packaged elements have no protected or package visibility | [12.2.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=290) |
 | Package URI | `{uri = <uri>}` after the name | A unique identifier; need not resolve | [12.2.3.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=284), [12.2.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=290) |
 | Model | Folder with a small triangle in the upper right (or by the name in the tab), or `«model»` | A complete description of a system from one viewpoint | [12.2.3.11](https://www.omg.org/spec/UML/2.5.1/PDF#page=289), [12.2.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=291) |
+| System model | Model with `«SystemModel»` | Holds several models of one system, and the relationships and constraints between their elements | [Table 22.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=724) |
+| Model library | Package with `«ModelLibrary»` | Elements meant for reuse by other packages, like a class library | [Table 22.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=723) |
 | Qualified name | `Outer::Inner::Element` | Names an element through its namespaces | [7.4.3.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=70) |
 | Package template | Folder with a dashed parameter rectangle | A package bound with `«bind»` | [7.3.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=68), [7.4.5](https://www.omg.org/spec/UML/2.5.1/PDF#page=72) |
 
@@ -47,6 +49,11 @@ Annex A gives the frame kind `package`, short form `pkg`
 ## Rules that trip people up
 
 - `«import»` is public and re-exports: a package that imports the importer gets those names too. `«access»` is private and does not ([7.4.3.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=71), [7.4.4](https://www.omg.org/spec/UML/2.5.1/PDF#page=71)).
+- Every element has exactly one owner, except a model's top-level packages. Define an element
+  once and refer to it by name everywhere else ([7.2.3.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=64)).
+- Two members of one namespace must be distinguishable: different names, or the same name on
+  unrelated metaclasses. Operations are told apart by signature instead
+  ([7.4.3.2](https://www.omg.org/spec/UML/2.5.1/PDF#page=70)).
 - Import adds names; it does not copy or own elements. Ownership is only by nesting ([7.4.3.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=70), [12.2.3.1](https://www.omg.org/spec/UML/2.5.1/PDF#page=283)).
 - If an imported name clashes with an owned one, or two imports clash, the name is not imported and must be qualified ([7.4.3.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=71)).
 - An ElementImport wins over a PackageImport of the same element. An import hides an outer name of the same spelling ([7.4.3.3](https://www.omg.org/spec/UML/2.5.1/PDF#page=70)).

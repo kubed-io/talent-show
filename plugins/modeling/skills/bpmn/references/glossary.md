@@ -20,6 +20,8 @@ Capitalised terms are BPMN element names, as the spec writes them: *Sequence Flo
 | Choreography | The expected message exchanges between participants, as a flow of Choreography Activities with no central controller. A contract, not anyone's process | Collaboration, and Conversation | 11 |
 | Conversation | A logical group of related message exchanges, often about one business object (an order, an invoice). Drawn as a hexagon between Pools in a Conversation diagram | Choreography, which orders the exchanges. A Conversation only groups them | 9.5 |
 | Definitions | The root element of every BPMN XML document. It holds Processes, Collaborations, global elements and diagrams | — | 8.2.1 |
+| Documentation | Text any element may carry, with a MIME `textFormat` (`text/plain` by default). Not drawn. A process write-up is this text: see [write-up.md](write-up.md) | Text Annotation, which is drawn and joined to the element | 8.3.2 |
+| Relationship (external) | A typed link from model elements (`sources`) to things outside the model (`targets`), with a free-text `type` and a direction. The spec names traceability and derivation as uses. A link to the rule that governs an element is another. Owned by Definitions, so it doesn't change the elements it links | Association, which links an Artifact inside the diagram | 8.3.4 |
 | BPMN DI | Diagram Interchange: the layout part of the XML (shapes, edges, bounds, waypoints), kept separate from the semantic model | The semantic model (`bpmn:` elements). A file without DI is valid BPMN, but has no layout | 12 |
 | Conformance (Descriptive, Analytic, Common Executable) | The three sub-classes of process modelling conformance, each a set of elements a tool must support. Descriptive is the small set business users need | "Level 1/2/3" palettes from training courses, which follow these roughly but are not the spec's terms | 2.2.2 |
 
@@ -64,6 +66,7 @@ Capitalised terms are BPMN element names, as the spec writes them: *Sequence Flo
 |---|---|---|---|
 | Sequence Flow | Solid arrow giving the order of Flow Objects inside one Process level. Carries tokens | Message Flow | 8.4.13 |
 | Conditional Sequence Flow | A Sequence Flow with a condition. When it leaves an Activity, it starts with a mini-diamond. When it leaves a Gateway, no diamond | — | 8.4.13 |
+| Expression | A condition or value. The plain Expression is "underspecified": natural-language text, not executable. A FormalExpression has a body in a named language, and may keep the natural-language text beside it | — | 8.4.6 |
 | Default Sequence Flow | Taken only when no other outgoing condition is true. Slash marker at its start. Allowed out of Exclusive, Inclusive and Complex Gateways and Activities | — | 8.4.13 |
 | Normal flow | The path tokens take from Start Events, not through boundary events | Exception flow | 7.3.2 |
 | Exception flow | The path out of a boundary Event | Compensation | 7.3.2 |
@@ -108,6 +111,7 @@ Capitalised terms are BPMN element names, as the spec writes them: *Sequence Flo
 | Artifact | Extra information that doesn't affect flow: Text Annotation and Group as standard, and tools may add more | Data | 8.4.1 |
 | Text Annotation | A note, an open bracket joined to an element by an Association | — | 8.4.1 |
 | Group | A dashed rounded box showing that elements share a Category. It can cross Lanes and Pools, and has no effect on flow | A Sub-Process, or a Lane | 8.4.1 |
+| Category / CategoryValue | A user-defined tag for documentation or analysis, such as a phase or customer versus support work. A Group draws one CategoryValue, and the elements inside it take that value | Lane, which partitions the process | 8.4.1 |
 
 ## Choreography
 

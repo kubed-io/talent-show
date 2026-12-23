@@ -18,6 +18,8 @@ and extends the language itself
 | 7.24 | Verification Cases | [173](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=173) |
 | 7.25 | Use Cases (include §7.25.3) | [177](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=177) |
 | 7.27 | Metadata (semantic metadata, user-defined keywords) | [189](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=189) |
+| 9.2.17.2.6 | VerificationMethod (Verification Cases library) | [537](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=537) |
+| 9.3 | Metadata Domain Library (modeling metadata §9.3.2, risk §9.3.3) | [552](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=552) |
 | 9.6 | Requirement Derivation Domain Library | [578](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=578) |
 | A.8–A.10 | Example Model: Requirements, Analysis, Verification | [682](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=682) |
 
@@ -104,10 +106,31 @@ use case def 'Provide Transportation' {
 
 Adapted from [§7.25.3, page 180](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=180).
 
+## Status, issues and rationale: the Metadata Domain Library
+
+The library's Modeling Metadata package holds metadata for the bookkeeping a requirement
+carries: its status, its issues and the rationale for it
+([§9.3.2, page 553](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=553)).
+
+| Metadata | Features | Means | § |
+|---|---|---|---|
+| `Issue` | `text` | An issue concerning the annotated element | [9.3.2.2.1, page 553](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=553) |
+| `Rationale` | `text` (required), `explanation` (optional, a reference to, for example, a trade study) | Why a choice about the element was made | [9.3.2.2.2, page 553](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=553) |
+| `Refinement` | annotates a dependency | The dependency is a refinement: its source is the more precise representation | [9.3.2.2.3, page 554](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=554) |
+| `StatusInfo` | `originator`, `owner`, `risk` (all optional), `status` (required) | The status of work on the element | [9.3.2.2.4, page 554](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=554), [page 555](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=555) |
+| `StatusKind` | `open`, `tbd` (to be determined), `tbr` (to be resolved), `tbc` (to be confirmed), `done`, `closed` | The values of `status` | [9.3.2.2.5, page 555](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=555) |
+| Risk metadata | `Level`, a number from 0.0 to 1.0; `LevelEnum`, low, medium and high at 25%, 50% and 75% | Probability levels for assessing risk | [9.3.3, page 555](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=555), [page 556](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=556) |
+
+How these become a requirement's status, notes and rationale link in a Markdown spec: the
+[model-to-docs.md](model-to-docs.md) reference.
+
 ## Rules that trip people up
 
 - A requirement's text is its `doc`; its ID is its short name, `<'1.1'>` ([7.21.2, page 165](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=165)).
 - The effective constraint is an implication: if every assumption is true, every required constraint must be true ([7.21.2, page 165](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=165)).
+- A requirement can only be satisfied by something that conforms to its subject's
+  definition: a requirement on a `Vehicle` is satisfied by a usage defined by `Vehicle`
+  ([7.21.1, page 161](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=161)).
 - The subject comes before every other parameter. An undeclared subject is `subj : Anything` ([7.21.2, page 166](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=166), [7.21.1, page 162](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=162)).
 - A nested composite requirement is a required constraint of its container, and shares its subject unless it declares one ([7.21.2, page 167](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=167)).
 - A requirement usage is a template use: redefine its attributes to bind values, as `massRequired = 2000[kg]` ([7.21.1, page 161](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=161)).
@@ -115,7 +138,7 @@ Adapted from [§7.25.3, page 180](https://www.omg.org/spec/SysML/2.0/Language/PD
 - `satisfy` with no `by` inside a definition or usage means the container is the satisfier ([7.21.4, page 168](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=168)).
 - Actors and stakeholders are part usages, so they need part definitions ([7.21.2, page 166](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=166)).
 - An analysis objective is about the result; a verification objective is about the subject ([7.23.2, page 172](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=172), [7.24.2, page 176](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=176)).
-- `verify` goes inside the objective, not in the case body ([7.24.2, page 176](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=176)). The verification method is metadata: `VerificationMethod` with `inspect`, `analyze`, `demo` or `test` ([7.24.2, page 176](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=176)).
+- `verify` goes inside the objective, not in the case body ([7.24.2, page 176](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=176)). The verification method is metadata: `VerificationMethod` with `inspect`, `analyze`, `demo` or `test` ([7.24.2, page 176](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=176)). It is an attribute definition in the `VerificationCases` library, and its `kind` is `[1..*]`, so one case can name several methods ([9.2.17.2.6, page 537](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=537)).
 - An included use case gets the container's subject by default, but its actors should be bound explicitly ([7.25.3, page 180](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=180)).
 - A metadata usage must give a value to every feature of its definition ([7.27.1, page 189](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=189)). With no `about`, it annotates its owning namespace ([7.27.2, page 192](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=192)).
 - A metadata definition can limit what it annotates by subsetting `annotatedElement` with a metaclass type ([7.27.2, page 192](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=192)).
@@ -126,10 +149,12 @@ Adapted from [§7.25.3, page 180](https://www.omg.org/spec/SysML/2.0/Language/PD
 |---|---|---|
 | Requirement (a text box) | Requirement definition or usage: a constraint, with `doc` as its text | [7.21.1, page 161](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=161) |
 | Requirement id property | Short name `<'1.1'>` | [7.21.2, page 165](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=165) |
+| Requirement status | `StatusInfo` metadata, its `status` a `StatusKind` | The library's metadata for the status of work on an element ([9.3.2.2.4, page 554](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=554)) |
+| Problem, open question | `Issue` metadata | The library's metadata for an issue concerning an element ([9.3.2.2.1, page 553](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=553)) |
 | Satisfy dependency | Satisfy requirement usage | An assertion about a bound subject, not a trace line ([7.21.4, page 168](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=168)) |
 | Verify dependency, test case | Verification case with `verify` in its objective | Returns a verdict ([7.24.1, page 173](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=173)) |
 | deriveReqt | Derivation connection from the domain library | [9.6.2.2.1, page 578](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=578) |
-| refine | A dependency, specialized by a user-defined keyword | [7.3.1, page 51](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=51) |
+| refine | A dependency, specialized by a user-defined keyword. The library's `Refinement` metadata marks one | [7.3.1, page 51](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=51), [9.3.2.2.3, page 554](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=554) |
 | Stereotype, tagged value | Metadata definition and its attributes; `#keyword` | [7.27, page 189](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=189) |
 | Use case extend | No `extend` keyword; `include` only | [8.2.2.1.2, page 197](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=197) |
 | Viewpoint (as a diagram type) | A kind of requirement whose subject is a view | [7.26.1, page 181](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=181) |

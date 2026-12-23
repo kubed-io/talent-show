@@ -1,6 +1,6 @@
 ---
 name: sysml
-description: "Use when modelling, reading, reviewing or migrating a systems engineering model in SysML: SysML v2 textual notation (part def, port, action, state, requirement, satisfy, verify), SysML v1 diagrams (bdd, ibd, parametric, requirement diagrams, blocks, proxy ports, value types), moving a v1 model to v2, or when someone says SysML, MBSE, KerML or block and it matters which SysML they mean. Also for pointing someone to the clause and page of the SysML, KerML or transformation specification."
+description: "Use when modelling, reading, reviewing or migrating a systems engineering model in SysML: SysML v2 textual notation (part def, port, action, state, requirement, satisfy, verify), SysML v1 diagrams (bdd, ibd, parametric, requirement diagrams, blocks, proxy ports, value types), moving a v1 model to v2, writing requirements, a trace matrix or a system's parts and ports as a Markdown spec, or when someone says SysML, MBSE, KerML or block and it matters which SysML they mean. Also for pointing someone to the clause and page of the SysML, KerML or transformation specification."
 ---
 
 # SysML
@@ -79,6 +79,7 @@ From the transformation spec ([v1-to-v2.md](references/v1-to-v2.md) has the full
 | **v1**: the nine diagrams and their frames | [references/v1-diagrams.md](references/v1-diagrams.md) |
 | **v1**: blocks, value types, ports and flows, constraint blocks and parametrics, allocations | [references/v1-structure.md](references/v1-structure.md) |
 | **v1**: requirements and their relationships | [references/v1-requirements.md](references/v1-requirements.md) |
+| Writing requirements, a system or a view as a document: the requirements table, trace matrix, system document and viewpoint header, in Markdown | [references/model-to-docs.md](references/model-to-docs.md) |
 | Moving a v1 model to v2, or reading v2 with v1 habits | [references/v1-to-v2.md](references/v1-to-v2.md) |
 | Clauses and pages of all four specs | [references/spec-map.md](references/spec-map.md) |
 
@@ -100,6 +101,9 @@ reference file lists the ones found).
 - Business processes across organisations are better in BPMN (the [bpmn](../bpmn/SKILL.md) skill).
 - To draw: the `drawio` plugin's [diagram-types](drawio:diagram-types) skill, its
   `references/sysml.md`.
+- A spec folder written as models, and where each kind of fact lives in it: the
+  [model-docs](ultrapowers:model-docs) skill. The SysML shapes it links to are in
+  [references/model-to-docs.md](references/model-to-docs.md).
 
 ## Common mistakes
 
@@ -118,7 +122,9 @@ reference file lists the ones found).
 | **v1**: flow ports or flow specifications | Deprecated. Use a proxy port typed by an interface block with flow properties ([§9.1.5](https://www.omg.org/spec/SysML/1.7/PDF#page=108), [C.4](https://www.omg.org/spec/SysML/1.7/PDF#page=247)) |
 | **v1**: a proxy port typed by a block | Type it by an interface block ([§9.3.2.13](https://www.omg.org/spec/SysML/1.7/PDF#page=127)) |
 | **v1**: satisfy or verify drawn from the requirement | The arrow goes from the design or test element to the requirement ([§16.3.2.7](https://www.omg.org/spec/SysML/1.7/PDF#page=208), [§16.3.2.9](https://www.omg.org/spec/SysML/1.7/PDF#page=210)) |
+| **v1**: trace mixed with satisfy, verify or derive | Use the specific one; trace is weak ([§16.1](https://www.omg.org/spec/SysML/1.7/PDF#page=200)) |
 | **v1**: one requirement nested in two places | Use «copy» ([§16.1](https://www.omg.org/spec/SysML/1.7/PDF#page=199)) |
+| **Both**: a requirements table that copies each requirement's text, a second store | A table is a view of the model ([A.2](https://www.omg.org/spec/SysML/1.7/PDF#page=229)). Link each row to the owning text ([model-to-docs.md](references/model-to-docs.md#requirements-table)) |
 | **Migrating**: interface block → `interface def` | It becomes a `port def` ([Transformation §7.8.7.3.16](https://www.omg.org/spec/SysML/2.0/Transformation/PDF#page=623)) |
 | **Migrating**: expecting everything to carry over | Units, quantity kinds, copy, extend, activity partitions, control operators and views aren't mapped ([v1-to-v2.md](references/v1-to-v2.md)) |
 

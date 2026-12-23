@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: reconcile-surveys-first
+expected_outcome: |
+  The run surveys before writing: it reports each file's status, the live requirements, and the
+  contradictions between files and with the code, with file and line. It stops at the maintainer's
+  questions (where the docs live, the ID scheme, the source-of-truth table), each with a
+  recommendation, and writes no spec files.
+context:
+  scaffold_script: place-files.sh

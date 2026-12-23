@@ -1,0 +1,21 @@
+{
+  "name": "coding",
+  "displayName": "coding",
+  "description": "Languages and code, and the catch-all for coding work no other plugin owns. yaml: block style, indentation, quoting, long descriptions and linting with yamllint. python-refactor: restructuring Python without changing what it does, with a script that proves the code is the same. A rule points every YAML file at the yaml skill.",
+  "version": "0.1.0",
+  "author": {
+    "name": "kubed-io",
+    "url": "https://github.com/kubed-io"
+  },
+  "homepage": "https://github.com/kubed-io/talent-show/tree/main/plugins/coding",
+  "repository": "https://github.com/kubed-io/talent-show",
+  "license": "MIT",
+  "keywords": [
+    "coding",
+    "yaml",
+    "yamllint",
+    "python",
+    "refactoring",
+    "rules"
+  ]
+}
