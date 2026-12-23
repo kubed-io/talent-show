@@ -12,8 +12,10 @@ Reads every Markdown file under the folder. Fails on:
 - a requirements table row (a table with "satisfied by" and "verified by" columns) not marked
   (proposed) whose satisfier or verifier is empty;
 - with --cite, an ID cited in those files or folders that the spec doesn't define.
-Warns on a behavioural rule without must, must not or may ... only; on a term spelt otherwise than
-the vocabulary has it; and, with --diagram, on a "Drawn" entry whose ID no cell's `spec` names.
+Warns on a behavioural rule without must, must not, may ... only, it is obligatory that or it is
+prohibited that (never on an advice: an ADV-n, or a block that says "advice"); on a term spelt
+otherwise than the vocabulary has it; and, with --diagram, on a "Drawn" entry whose ID no cell's
+`spec` names, since drawing by label alone is normal until a reconcile adds `spec`.
 Code fences and inline code are skipped.
 
 --drawn prints each diagram page's cells with their labels and spec IDs; --labels prints every
@@ -44,6 +46,7 @@ HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$")
 INLINE_LINK = re.compile(r"!?\[(?:[^\]\[]|\[[^\]]*\])*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 REF_DEF = re.compile(r"^ {0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s+[\"'(].*)?\s*$")
 SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:|^//", re.IGNORECASE)
+MODAL = re.compile(r"\bmust\b|\bmay\b.*\bonly\b|\bit is (?:obligatory|prohibited) that\b", re.IGNORECASE)
 EMPTY = {"", "-", "—", "–"}
 SKIP_DIRS = {".git", "node_modules", "__pycache__"}
 
@@ -183,9 +186,10 @@ class Spec:
         def close():
             said = " ".join(text)
             behavioural = re.search(r"\bbehaviou?ral\b", said, re.IGNORECASE)
-            if current and behavioural and not re.search(r"\bmust\b|\bmay\b.*\bonly\b", said, re.IGNORECASE):
+            advice = current and current.startswith("ADV-") or re.search(r"\badvice\b", said, re.IGNORECASE)
+            if current and behavioural and not advice and not MODAL.search(said):
                 warnings.append(f"{path}:{start}: {current} is behavioural and says neither must, "
-                                "must not nor may ... only")
+                                "must not, may ... only, it is obligatory that nor it is prohibited that")
 
         for n, line in enumerate(lines, 1):
             m = DEF.match(line)

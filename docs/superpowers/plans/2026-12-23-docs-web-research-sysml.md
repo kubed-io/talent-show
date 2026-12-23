@@ -480,8 +480,8 @@ of v1 §16.3.1.5 ([p. 203][s1-203]) made into a test.
 
 ## The example, judged
 
-The example is `kubed-io/github`'s `docs/superpowers/specs/agent-flow/`. When this was written
-it held `README.md`, `vocabulary.md`, `rules.md`, `process.md` and `turn.md`; `system.md`,
+The example is a private spec folder (the agent flow's). When this was written it held
+`README.md`, `vocabulary.md`, `rules.md`, `process.md` and `turn.md`; `system.md`,
 `requirements.md` and `states.md` were linked but not yet there.
 
 **What it does well**
@@ -522,7 +522,7 @@ it held `README.md`, `vocabulary.md`, `rules.md`, `process.md` and `turn.md`; `s
 - **No rationale link.** The folder rightly keeps history out, but SysML attaches rationale to
   the requirement by reference (v1 §7.3.2.5, [p. 59][s1-59]). An optional "Rationale: plan
   link" keeps the prose in the plan and makes it findable from the requirement.
-- **Links that led nowhere when read.** The README names `docs/check-links.py` and
+- **Links that led nowhere when read.** The README names a private repository's checker and
   `../../plans/`; neither was in the repository yet. Either may be landing.
 
 **What it invents that isn't SysML, and whether to keep it**

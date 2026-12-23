@@ -226,7 +226,7 @@ def test_drawn_lists_each_pages_cells_with_labels_and_spec_ids():
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [
         "== 1 · Loans",
-        "lend\tLend a book\tPROC-1,RULE-2",
+        "lend\tLend a book\tPROC-1",
         "return\tReturn the book\tPROC-2",
         "== 2 · Fees",
         "fee\tCharge a late fee\tPROC-3",
@@ -260,8 +260,10 @@ def test_a_built_requirement_without_a_satisfier_fails_whatever_the_header_case(
 
 
 def test_a_proposed_requirement_may_leave_both_empty(spec):
-    append(spec / "requirements.md", "| ADV-1 | Early return *(proposed)* | | | |\n")
+    replace(spec / "requirements.md", "| Late fee | | | *(proposed)* |", "| Late fee *(proposed)* | | | |")
     assert_ok(run(spec))
+    replace(spec / "requirements.md", "| Late fee *(proposed)* |", "| Late fee |")
+    assert_fails(run(spec), "requirements.md:", "PROC-3", "satisfied by")
 
 
 # 5. warnings
@@ -272,6 +274,27 @@ def test_a_behavioural_rule_without_must_or_may_only_warns(spec):
     result = run(spec)
     assert result.returncode == 0, result.stdout
     assert any("rules.md:" in w and "RULE-3" in w for w in warnings(result)), result.stdout
+
+
+def test_a_behavioural_rule_in_the_long_modal_form_does_not_warn(spec):
+    append(
+        spec / "rules.md",
+        "\n**RULE-3.** *Dated Loans.* It is obligatory that each loan has a due date.\\\n"
+        "Behavioural · strict.\n\n"
+        "**RULE-4.** *No Lending Twice.* It is prohibited that a member holds two loans of one book.\\\n"
+        "Behavioural · strict.\n",
+    )
+    assert_ok(run(spec))
+
+
+def test_an_advice_never_gets_the_keyword_warning(spec):
+    append(
+        spec / "rules.md",
+        "\n**ADV-2.** *Renewal.* A member can renew a loan; it eases a behavioural rule.\n\n"
+        "**RULE-3.** *Early Return.* A member need not wait for the due date.\\\n"
+        "Advice of optionality, not a behavioural rule.\n",
+    )
+    assert_ok(run(spec))
 
 
 def test_a_definitional_rule_without_must_does_not_warn(spec):

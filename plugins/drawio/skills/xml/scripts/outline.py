@@ -4,8 +4,8 @@ usage: python3 outline.py <file.drawio | page.xml> [page name]
 
 For each page: its name and id, the kind of diagram its shapes suggest (a page in the
 diagram-types skill), then every shape's label, nested inside its pool, lane or container, in
-reading order, with its spec IDs, link and tooltip if it has them, as in "Review  <spec PROC-3,
-RULE-2>". Then the edges, as "source -> target: label". An unlabelled node is named by its kind and
+reading order, with its spec IDs, link and tooltip if it has them, as in "Review  <spec PROC-3>".
+Then the edges, as "source -> target: label". An unlabelled node is named by its kind and
 a labelled neighbour, such as "event-based gateway after Output?". A key or legend is marked as
 one. A shape with no label that nothing connects to, such as a sample line in a key, is left out.
 Compressed pages are decoded. No geometry and no colours: to find what a diagram says that its docs

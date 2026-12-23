@@ -317,8 +317,8 @@ checks, to the thing obeyed, fulfilled or checked.
 
 ## The example, judged
 
-The agent-flow spec (`docs/superpowers/specs/agent-flow/` in kubed-io/github: README, vocabulary,
-rules, process, turn and system were present; states and requirements were not yet).
+A private spec folder (the agent flow's: README, vocabulary, rules, process, turn and system were
+present; states and requirements were not yet).
 
 **What it does well.**
 

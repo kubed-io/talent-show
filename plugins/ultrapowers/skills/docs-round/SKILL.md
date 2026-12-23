@@ -41,7 +41,7 @@ a subagent starts with none.
 |---|---|---|
 | the plan | you | the rules every writer follows, the one-liners, the task list |
 | `commands-<repo>.md` | the tester, then each writer | every documented command, whether it ran, and the fix |
-| `claims-<repo>.md` | the README's writer | each claim beside the spec row, symbol or test that proves it |
+| `claims-<repo>.md` | the README's writer | each claim beside the spec ID (where the spec has IDs), symbol or test that proves it |
 | `wiki-map-<repo>.md` | the lead writer | each final page, its one job, where its text came from, what the next writer does to it |
 | `research-*.md` | the researchers | sources, competitors, candidates |
 

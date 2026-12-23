@@ -11,10 +11,10 @@
 ## Borrowing
 
 **RULE-1.** *Valid Card.* A member may borrow a book only if the member's library card is valid.\
-Behavioural · strict. Enforced by: `Desk.lend()`.
+Behavioural · strict. Enforced by: `Desk.check_card()`.
 
 **RULE-2.** *Loan Limit.* A member must not hold more than five loans at a time.\
-Behavioural · strict. Enforced by: `Desk.lend()`. Drawn: 1 · Loans, cell `lend`.
+Behavioural · strict. Enforced by: `Desk.check_limit()`.
 
 ## Advices
 

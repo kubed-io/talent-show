@@ -43,8 +43,8 @@ One commit each, in this order.
    add a field to a file that has one. If a test pins a string you change, update the test.
 2. **The README**, to `references/readme.md`. Three to seven features, most distinctive first,
    each a pitch, one example and links. Reference material moves to the wiki. Write the claims
-   ledger as you go: every factual claim beside the spec row, symbol or test that proves it. A
-   claim you can't prove comes out.
+   ledger as you go: every factual claim beside the spec ID (where the spec has IDs), symbol or
+   test that proves it. A claim you can't prove comes out.
 3. **The wiki's shape and CONTRIBUTING**, to `references/wiki.md`. Decide the page map and do the
    moves. Rewrite Home, the sidebar and the footer. Write new pages yourself when they are small
    or hold what you moved out of the README; leave the rest as stubs. Write the wiki map for the

@@ -34,8 +34,8 @@ Type: private, not executable.
 
 | Participant | Partner | Drawn | Black box |
 |---|---|---|---|
-| Shop | PartnerRole seller | page 1 | no |
-| Supplier | PartnerRole supplier | page 1 | yes |
+| Shop | PartnerRole seller | page 1, cell `pool-shop` | no |
+| Supplier | PartnerRole supplier | page 1, cell `pool-supplier` | yes |
 
 | Lane | Means |
 |---|---|
@@ -80,7 +80,7 @@ Correlation: the order number.
 | Purpose paragraph | What the process is for | The process's `documentation` ([§8.3.2][b84]) |
 | Level | Descriptive, Analytic or Common Executable: how much the file covers (below) | [§2.2.1 BPMN Process Types][b32] |
 | Type | Private or public, executable or not. Add "closed" if no interaction outside the model may occur | `processType`, `isExecutable`, `isClosed` ([§10.2, Table 10.1][b175], [p176][b176]) |
-| Participants | Each Pool: a PartnerEntity (a named party) or a PartnerRole (a role), whether it is a black box, and its page | [§9.2 Basic Collaboration Concepts][b140], [§9.3.1 Participants][b143] |
+| Participants | Each Pool: a PartnerEntity (a named party) or a PartnerRole (a role), whether it is a black box, and its page and cell id | [§9.2 Basic Collaboration Concepts][b140], [§9.3.1 Participants][b143] |
 | Lanes | What each lane stands for: a role, a system or a department. BPMN leaves that to the modeler, so the file says it | [§10.8 Lanes][b334], [p335][b335] |
 | Correlation | The key that routes a message to the right instance, usually one business object | [§9.5 Conversations][b153], [p154][b154] |
 
@@ -141,12 +141,11 @@ The write-up cites these by ID. It never restates them.
 | A rule: what must, must not or may happen | The [sbvr](modeling:sbvr) skill's rulebook. BPMN leaves business rules out of scope ([§7.2 BPMN Scope][b50]) | "Governed by". How a rule shows in the diagram and the XML is the sbvr skill's `references/with-bpmn.md` |
 | A word's meaning | The sbvr skill's vocabulary | Use the term as the vocabulary spells it |
 | The states a thing moves through | The [uml](modeling:uml) skill's `references/state-machine.md` | "Moves" |
-| What fulfils and checks a requirement | The [sysml](modeling:sysml) skill's `references/model-to-docs.md` | The requirements table names the PROC IDs, not the reverse |
+| What satisfies and verifies a requirement | `requirements.md`, the requirements table in the [sysml](modeling:sysml) skill's `references/model-to-docs.md` | Nothing: the table names the PROC IDs, and the write-up never says what it satisfies |
 
-Links point from the element that obeys or fulfils to the rule or requirement it obeys or
-fulfils, never the other way. The diagram points at the model too: a cell names the ID it draws,
-and "Drawn" is the reverse, derived from the cell, so check it against the cell rather than
-writing it from memory.
+A rule's link points from the element that obeys it to the rule, never the other way. The diagram
+points at the model too: a cell names the ID it draws, and "Drawn" is the reverse, derived from
+the cell, so check it against the cell rather than writing it from memory.
 
 ## Mistakes
 

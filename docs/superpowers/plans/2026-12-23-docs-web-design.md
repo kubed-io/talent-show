@@ -56,8 +56,8 @@ their own and links to `coding:yaml` for YAML itself. A future krm-py skill woul
 - Growing the `coding` and `kubernetes` plugins beyond their YAML skills and the homes they give
   `tidy`'s leftovers: a `coding:python` skill, a krm-py skill and our Kubernetes house notes each
   get their own brainstorm later, on the same layering.
-- Moving this repository's (the cluster's) project skills into talent-show: they carry homelab
-  specifics and need making generic first.
+- Moving the homelab's project skills into talent-show: they carry homelab specifics and need
+  making generic first.
 - Formal models: no SysML v2 textual model, no BPMN XML, no generated documents. The model lives
   in Markdown and the diagram.
 - Fixing the agent flow's own spec. The research found its gaps, and they are with the
@@ -86,8 +86,9 @@ their own and links to `coding:yaml` for YAML itself. A future krm-py skill woul
   link it in the `plugin:skill` form; kb-agents resolves it. `dependencies` names only plugins in
   this marketplace.
 - Links between plugins use the `plugin:skill` form of the link standard. mcp-kb rewrites it into
-  `skill://` addresses and kb-agents resolves it. A plugin that links into another names that
-  plugin in `dependencies`.
+  `skill://` addresses and kb-agents resolves it. `dependencies` is declared where it creates no
+  cycle: ultrapowers depends on modeling and drawio, and those two link back to ultrapowers
+  without declaring it.
 
 ## The decisions
 
@@ -189,9 +190,9 @@ The way into the web. It owns what no single modelling standard owns, and links 
 
   It overlays `superpowers:writing-plans` for a spec folder's living plan, and doesn't replace
   it.
-- **Diagrams point at the spec.** A diagram cell's `spec` data property names the IDs it draws;
-  BPMN DI's one-shape-one-element rule backs this. A spec's "Drawn" columns are checked against
-  it, never matched by label.
+- **Diagrams point at the spec.** A diagram cell's `spec` data property names the one ID it
+  draws; BPMN DI's one-shape-one-element rule backs this. A spec's "Drawn" columns are checked
+  against it, never matched by label.
 - **Links out**, each with a line on when to follow it: the four modeling skills, `drawio:editor`
   and `drawio:reconcile`, superpowers' brainstorming and writing-plans, ultrapowers' own
   natural-writing and docs-round.
@@ -210,7 +211,7 @@ naming the skill that helps:
 | 1. Survey, read-only, one subagent per corpus | `superpowers:dispatching-parallel-agents` | per file: status (current, partly, overtaken, history) and what it decided; the live requirements by area; contradictions with file:line; off-track items; a proposed layout |
 | 2. Ask the maintainer: where the docs live (the diagram's home included), the ID scheme, the source-of-truth table, each with a recommendation | `superpowers:brainstorming` | three answers. Check visibility first: a public README never cites a private spec |
 | 3. Write the folder contract; move the diagram beside the spec; run the check once | `ultrapowers:model-docs` | the README, the diagram in place, a first check run |
-| 4. Vocabulary and rules first; start the notes file | `modeling:sbvr` | terms defined once, a Mismatches section, rules typed and named, an old→new ID map, and `spec-writers-notes.md` |
+| 4. Vocabulary and rules first; start the notes file | `modeling:sbvr` | terms defined once, word clashes in "Other designations", rules typed and named with "Mismatch: the code …" under them, and the notes file `.superpowers/reconcile/notes.md` with their old→new ID maps |
 | 5. The other model files, in parallel, each written as intended with the code noted | `modeling:bpmn`, `modeling:uml`, `modeling:sysml`, `superpowers:dispatching-parallel-agents` | each file and its ID map; its mismatches, unsettled questions, spec gaps and diagram changes appended to the notes file; the check green before it reports |
 | 6. The requirements table, and a pass for contradictions between files | `modeling:sysml` | every ID, its satisfier and verifier, built or *(proposed)*; each contradiction between files fixed, or listed as unsettled |
 | 7. The diagram, fed by the notes file's diagram changes | `drawio:reconcile` | pages redrawn from the spec, cells carrying `spec` |
@@ -224,7 +225,8 @@ It carries the run's token notes:
 - Surveyors and writers are background opus subagents, two or three at a time. The mechanical
   sweep is sonnet.
 - The lead reads only their reports. Everything else a writer finds goes into one notes file,
-  `spec-writers-notes.md`: its mismatches, unsettled questions, diagram changes and spec gaps.
+  `.superpowers/reconcile/notes.md` (gitignored, named and never linked): its mismatches,
+  unsettled questions, diagram changes, spec gaps and the ID maps.
   Steps 7–9 point their briefs at that file, not at the lead's memory.
 - One agent at a time edits any one file, and the vocabulary has one writer at a time.
 - The model-docs conventions go into every writer's brief from the start, so the polish pass
@@ -279,7 +281,7 @@ into it comes from plugins that list it in `dependencies`.
 ### 6. drawio carries the `spec` property
 
 - `outline.py` prints a cell's `spec` property beside its label.
-- The draw and edit briefs set `spec` on each cell whose IDs the task gives: `set-cell-data` for
+- The draw and edit briefs set `spec` on each cell whose ID the task gives: `set-cell-data` for
   an edit, or `<object label="…" spec="…">` around the cell, with its id kept, in a redraw's
   XML.
 - `reconcile` reads the spec's IDs to find drift, before it falls back to labels.
@@ -299,16 +301,17 @@ ownership idea (the SysML note's *Source of truth*):
 
 1. Every ID is defined once, as `**PREFIX-n.**`, and never twice.
 2. Every cited ID and every relative link (with its anchor) resolves.
-3. Every diagram cell's `spec` names a real ID. Every "Drawn" entry matches a cell that names
-   that ID. A label-only match is a warning.
+3. Every diagram cell's `spec` names a real ID. A "Drawn" entry that no cell's `spec` names is
+   a warning, not a failure: drawing by label alone is normal until a reconcile adds `spec`.
 4. A requirement not marked *(proposed)* names a satisfier and a verifier.
 5. As warnings:
-   - a behavioural rule without *must*, *must not* or *may … only*;
+   - a behavioural rule without *must*, *must not*, *may … only*, *it is obligatory that* or *it
+     is prohibited that*, never an advice;
    - a term spelled other than the vocabulary has it (where a vocabulary exists).
 
-The orchestrator's `check-links.py` (in a private repository, so its logic is copied, never
-linked) already does most of this, stdlib only: compressed pages, GitHub's anchor slug rules,
-`--drawn` and `--labels`. The builder folds it in. Once this one ships, the agent flow switches to
+A private repository's checker, the orchestrator's (its logic is copied, never linked), already
+does most of this, stdlib only: compressed pages, GitHub's anchor slug rules, `--drawn` and
+`--labels`. The builder folds it in. Once this one ships, the agent flow switches to
 it and the other is deleted.
 
 ### 8. The path rule *(my call)*
@@ -334,16 +337,16 @@ where ultrapowers is installed. That's how an agent that never asked finds the w
 
 ## 10. The sweep
 
-Each repository changes in its own pull request, except the cluster, which pushes to main. The
+Each repository changes in its own pull request, except the homelab's, which pushes to main. The
 rename is cut in this order, with no alias:
 
 | Where | What changes |
 |---|---|
 | talent-show | the merge (§1), new plugins `coding` and `kubernetes` with their YAML skills, `plugins/tidy` removed, `marketplace.json`, README sections, `model-docs`, `reconcile-docs`, the rule, the modeling and drawio changes, links throughout |
 | kb-agents (in talent-show) | tests and fixtures naming `tidy` or `superpowers/ultrapowers`; the resource-uris skill's examples |
-| mcp-kb's config (the cluster) | libraries `ultrapowers`, `coding` and `kubernetes`; `tidy` removed; `superpowers` back to upstream only; categories carried over |
+| the homelab's mcp-kb config | libraries `ultrapowers`, `coding` and `kubernetes`; `tidy` removed; `superpowers` back to upstream only; categories carried over |
 | kubed-io/actions | the old agent workflows' prompt names, `superpowers_<turn>` → `ultrapowers_<turn>` |
-| kubed-io/github | any prompt name or `kb-agents:tidy_*` the n8n flow, the runner or the example `agent.yml` uses |
+| the agent flow's private repository | any prompt name or `kb-agents:tidy_*` the n8n flow, the runner or the example `agent.yml` uses |
 | kubed-runner (in talent-show) | its `.mcp.json` scope, if the server name or category changes |
 | AGENTS.md files across kubed-io | references to tidy's docs round and house rules |
 
@@ -354,10 +357,10 @@ The builder greps each repository for `tidy`, `superpowers/ultrapowers`, `superp
 
 These are a builder check's questions. Each is answered by what exists, or settled as my call.
 
-- **The mcp-kb config.** It's in the cluster repository, `ai/mcp/mcp-kb/config.yaml`, beside its
-  schema (kubed-io/mcp-kb `config.schema.json`). It changes by a direct push to main, not a pull
-  request: that repository's app changes go straight to main. It's then deployed with
-  `kubectl plan` and `kubectl up` on `ai/mcp/mcp-kb`.
+- **The mcp-kb config.** It's the homelab's mcp-kb config, which follows kubed-io/mcp-kb's
+  `config.schema.json`. It changes by a direct push to main, not a pull request: that
+  repository's app changes go straight to main. It's then deployed with `kubectl plan` and
+  `kubectl up` on its folder.
   - The existing `superpowers` and `tidy` entries show the shape: a library lists `plugins:` and
     `categories:`. The new `ultrapowers` library takes `categories: [orchestrator, flow]`, as
     both had.
@@ -383,10 +386,10 @@ These are a builder check's questions. Each is answered by what exists, or settl
 - **humanizer** is an upstream plugin declared only in the mcp-kb config (pinned
   `blader/humanizer`). Moving it means editing the `ultrapowers` library's `plugins:` list there;
   nothing changes in talent-show.
-- **The check's starting point.** Generalise docs-round's `scripts/linkcheck.py` now. Fold in the
-  orchestrator's `check-links.py` if it's committed by then. Don't wait for it. *(my call)* The
-  check's tests use a small public fixture folder the builder writes; never the agent flow's
-  private spec.
+- **The check's starting point.** Generalise docs-round's `scripts/linkcheck.py` now. Fold in a
+  private repository's checker, the orchestrator's, if it's committed by then. Don't wait for it.
+  *(my call)* The check's tests use a small public fixture folder the builder writes; never the
+  agent flow's private spec.
 - **`outline.py`** is `plugins/drawio/skills/xml/scripts/outline.py` on main (merged in #30),
   beside `check.py`.
 - **kb-agents and kubed-runner.** kubed-runner's `.mcp.json` keeps its server name
@@ -396,7 +399,7 @@ These are a builder check's questions. Each is answered by what exists, or settl
   resource-uris skill's example address. Its tests use `tidy` and `superpowers` as sample
   library names, so they don't need to move.
 - **The new plugins' metadata:** version 0.1.0, a description and keywords, at the builder's
-  discretion. `kustomize-patches` moves unchanged: it's already generic, and the cluster's
+  discretion. `kustomize-patches` moves unchanged: it's already generic, and the homelab's
   CLAUDE.md keeps its own copy for that repository.
 
 ## What's left to the builder
@@ -412,9 +415,9 @@ These are a builder check's questions. Each is answered by what exists, or settl
 ## Calls I made (for Dr K to check)
 
 1. The skill is named `model-docs`, and the prompt `reconcile-docs`.
-2. `coding:yaml` and `kubernetes:yaml` are the skill names. The house YAML rules in the cluster
-   repository's CLAUDE.md, `.yamllint.yaml` and `.yamlstyle.yaml` are their source. They're made generic before they're copied: no
-   homelab names.
+2. `coding:yaml` and `kubernetes:yaml` are the skill names. The house YAML rules in the homelab
+   repository's CLAUDE.md, `.yamllint.yaml` and `.yamlstyle.yaml` are their source. They're made
+   generic before they're copied: no homelab names.
 3. humanizer moves into the `ultrapowers` library.
 4. ultrapowers takes a major version bump.
 5. Each document shape lives in its modeling skill, and `model-docs` owns only the folder-level

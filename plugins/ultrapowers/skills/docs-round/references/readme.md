@@ -79,8 +79,10 @@ to copy.
 
 ## Claims
 
-The writer keeps a claims ledger: each factual claim in the README beside the spec row, the symbol
-or the test that proves it. A claim without a row comes out. The reviewer reads the ledger first:
+The writer keeps a claims ledger: each factual claim in the README beside the spec ID, the symbol
+or the test that proves it. Cite the spec by its ID, such as `PROC-3`, where the spec has IDs
+([model-docs](../../model-docs/SKILL.md)), and by file and section where it has none. A claim
+without a row comes out. The reviewer reads the ledger first:
 it is the fastest way to find a sentence that sells something the code doesn't do.
 
 Words that need a row of their own: any, every, never, always, "in seconds", a count ("twenty

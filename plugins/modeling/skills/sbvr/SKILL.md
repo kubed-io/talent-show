@@ -89,8 +89,8 @@ Where such a file sits in a spec folder: see [model-docs](ultrapowers:model-docs
 | *may* in a rule without *only* | Plain *may* is an advice of permission. A permission rule needs *only if* (§18.2.1) |
 | Words that depend on the reader: "you", "here", "now", "recently" | A practicable rule can be read anywhere, any time, without help (§16.1.2) |
 | Two rules that contradict, with an exception meant | Word them so the exception is explicit (Accommodation Principle, §16.3.2), or use an authorization (§16.4.3) |
-| A code identifier listed as a synonym | It is the code's own designation, from another speech community (§19.2.2, [p142](https://www.omg.org/spec/SBVR/1.5/PDF#page=142)). Give it an "In code" column. See [structured-english.md](references/structured-english.md#house-captions) |
-| A behavioural rule with no *must*, *must not* or *may … only* | It reads as a fact or a process step. Add the keyword, and keep *never* for definitional rules (RuleSpeak, [H p6](https://www.omg.org/cgi-bin/doc?formal/19-10-07.pdf#page=6)) |
+| A code identifier listed as a synonym | It is the code's own designation, from another speech community (§19.2.2, [p142](https://www.omg.org/spec/SBVR/1.5/PDF#page=142)). Give it an "In the code" column. See [structured-english.md](references/structured-english.md#house-captions) |
+| A behavioural rule with no *must*, *must not*, *may … only*, *it is obligatory that* or *it is prohibited that* | It reads as a fact or a process step. Add the keyword, and keep *never* for definitional rules (RuleSpeak, [H p6](https://www.omg.org/cgi-bin/doc?formal/19-10-07.pdf#page=6)) |
 | A synonym given its own definition | The preferred term has the definition, and the other gets "See:" (A.4.13) |
 | "Fact type" in new writing | SBVR 1.5 says *verb concept*. "Fact type" survives in Clause 24's logic |
 | Rules written as process steps ("then the agent posts…") | A rule states a state of affairs. Steps belong in BPMN. See [with-bpmn.md](references/with-bpmn.md) |

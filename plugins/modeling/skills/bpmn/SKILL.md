@@ -1,6 +1,6 @@
 ---
 name: bpmn
-description: "Use when reading, drawing, reviewing or explaining a BPMN diagram (process, collaboration, choreography or conversation), writing or checking BPMN 2.0 XML (.bpmn files), or when someone uses a BPMN term and the wording matters: to use the right term, correct a misused one, or send them to the clause of the OMG specification that settles it."
+description: "Use when reading, drawing, reviewing or explaining a BPMN diagram (process, collaboration, choreography or conversation), writing or checking BPMN 2.0 XML (.bpmn files), or when someone uses a BPMN term and the wording matters: to use the right term, correct a misused one, or send them to the clause of the OMG specification that settles it. Also for writing a process down as a Markdown document."
 ---
 
 # BPMN

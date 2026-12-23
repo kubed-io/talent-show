@@ -102,7 +102,16 @@ issue-to-pull-request agent flow, and the docs and prose an agent leaves behind.
   isn't rewritten into a better sentence. Three subagents share the work (`doc-tester`,
   `docs-lead`, `wiki-writer`), and a link checker finds dead links, pages nothing reaches and
   brands nobody linked.
-- **Prompts.** `/ultrapowers:docs-round`, `test-doc-commands`, `one-liner` and `check-links`.
+- **Specs shaped like models.**
+  [`model-docs`](https://github.com/kubed-io/talent-show/tree/main/plugins/ultrapowers/skills/model-docs)
+  sorts each fact of a spec into the model that fits it (SBVR rules, a BPMN process, UML states,
+  SysML requirements) under stable IDs, and checks the folder.
+  [`reconcile-docs`](https://github.com/kubed-io/talent-show/blob/main/plugins/ultrapowers/commands/reconcile-docs.md)
+  takes a stale superpowers folder to that shape, and the
+  [`superpowers-docs`](https://github.com/kubed-io/talent-show/blob/main/plugins/ultrapowers/rules/superpowers-docs.md)
+  rule points any agent touching `docs/superpowers/` at both.
+- **Prompts.** `/ultrapowers:docs-round`, `reconcile-docs`, `test-doc-commands`, `one-liner` and
+  `check-links`.
 - **Rules.** House rules for every change, and rules that load with the file they are about: a
   README, a package's description, a wiki page.
 

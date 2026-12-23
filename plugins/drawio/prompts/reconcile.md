@@ -50,7 +50,7 @@ every page is in the same open document, so two diagrammers at once would collid
 its current page. Hand it the edit brief (`/drawio:edit`, or `prompt://drawio/prompts/edit.md`
 through kb-agents) and your notes for that page:
 - The document, the page's id and the file's path.
-- The confirmed items, using the docs' exact words for every name, and each cell's IDs from the
+- The confirmed items, using the docs' exact words for every name, and each cell's ID from the
   spec, for its `spec` property.
 - Whether it is an edit or a redraw.
 - The page's kind, and what the kind needs: its page in the diagram-types skill, and the modeling

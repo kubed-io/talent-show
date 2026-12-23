@@ -1,6 +1,6 @@
 ---
 name: uml
-description: "Use when drawing, reading, reviewing or explaining a UML diagram (class, object, package, component, composite structure, deployment, profile, use case, activity, state machine, sequence, communication, timing or interaction overview), when choosing which UML diagram fits a question, or when someone uses a UML term (association, composition, stereotype, lifeline, combined fragment, guard, include/extend) and the precise meaning matters. Also for pointing someone to the clause and page of the UML specification."
+description: "Use when drawing, reading, reviewing or explaining a UML diagram (class, object, package, component, composite structure, deployment, profile, use case, activity, state machine, sequence, communication, timing or interaction overview), when choosing which UML diagram fits a question, or when someone uses a UML term (association, composition, stereotype, lifeline, combined fragment, guard, include/extend) and the precise meaning matters. Also for writing a state machine down as a Markdown document, and for pointing someone to the clause and page of the UML specification."
 ---
 
 # UML

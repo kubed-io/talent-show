@@ -9,8 +9,8 @@ What OMG's SBVR 1.5 says about writing a vocabulary and a rulebook down, read fr
 `https://www.omg.org/cgi-bin/doc?formal/19-10-0X.pdf#page=N`, the annex PDF's own page. The
 link definitions are at the end of the file.
 
-The example judged here is `docs/superpowers/specs/agent-flow/` in the kubed-io `github`
-repository: `README.md`, `vocabulary.md`, `rules.md` and `turn.md`.
+The example judged here is a private spec folder (the agent flow's): `README.md`,
+`vocabulary.md`, `rules.md` and `turn.md`.
 
 ## Findings
 
@@ -301,9 +301,9 @@ guide for the options SBVR leaves open.
 
 ## <Subject group, one per diagram page>
 
-| Term | Definition | Synonyms | In code | Drawn |
+| Term | Definition | Synonyms | In the code | Drawn |
 |---|---|---|---|---|
-| **issue** | GitHub issue in a repository | | `issue` | 1 · Spec, "Issue" |
+| **issue** | GitHub issue in a repository | | `issue` | 1 · Spec, cell `issue` |
 
 ### position
 
@@ -351,7 +351,7 @@ Definitional. Implemented by: [`process-decide.js`](link).
 
 ## Advices
 
-**RULE-80.** *Schema Optional.* A task need not have an output schema.\
+**ADV-1.** *Schema Optional.* A task need not have an output schema.\
 Advice of contingency.
 ```
 
@@ -370,7 +370,7 @@ A rule that needs more than the line below its statement takes a captioned list:
   (the plan or decision a rule comes from), Note, and Synonymous Statement only when a
   second wording really helps. Description adds little where the people writing the rules also
   write the code.
-- **House captions** (Annex G precedent): Enforced by, Drawn, In code, *(proposed)*.
+- **House captions** (Annex G precedent): Enforced by, Drawn, In the code, *(proposed)*.
 
 ## The example, judged
 
@@ -438,7 +438,7 @@ A rule that needs more than the line below its statement takes a captioned list:
 | "Enforced by" beside the requirements table's "satisfied by" | Keep one | One place per fact. Let `requirements.md` link to each rule's caption |
 | "Drawn" column | Keep | Traces a concept to its diagram page, as SBVR gives one figure per sub-vocabulary ([p24][p24]) |
 | *(proposed)* mark | Keep | Status is management data ([K p10][k10]), and proposed meanings are in scope ([p137][p137]) |
-| Code identifiers as Synonyms (`rev`, `Process instances`, `AGENT_FLOW_LANE`) | Drop; move to an "In code" column | A synonym must work in place of the term in a statement (A.4.11, [p298][p298]); these are the code's speech community ([p52][p52], [p142][p142]) and they cause the homonyms above |
+| Code identifiers as Synonyms (`rev`, `Process instances`, `AGENT_FLOW_LANE`) | Drop; move to an "In the code" column | A synonym must work in place of the term in a statement (A.4.11, [p298][p298]); these are the code's speech community ([p52][p52], [p142][p142]) and they cause the homonyms above |
 | Code font for positions, events and tasks | Keep | They are literals the code spells. Declare each group's general concept and scheme |
 | "A2A state" column | Keep, with a Source | A mapping to an outside vocabulary; cite A2A the way A.4.3 cites ISO ([p295][p295]) |
 | "Mismatches" section | Keep for words only | Word clashes become other-community designations or prohibited designations ([p75][p75]). Behaviour clashes (who may remove `agent`, spec approval, changes requested) go to the rule's Note or the requirements table |

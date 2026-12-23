@@ -38,27 +38,30 @@ SysML gives three tools for it:
 | Viewpoint | The header line at the top of the file (below) |
 | Expose | A link to an ID another file owns |
 | Composite view | The folder's README, listing the files in reading order |
-| Rendering | A diagram page. A cell that names the IDs it draws is the model-to-artifact correspondence v2 allows (§7.26.1, [p. 181][s2-181]) |
+| Rendering | A diagram page. A cell that names the ID it draws is the model-to-artifact correspondence v2 allows (§7.26.1, [p. 181][s2-181]) |
 
 A requirement's text sits under its bold ID in the file that owns it, as `doc` sits inside its
 element (v2 §7.21.2 *Requirement Definition and Usage*, [p. 165][s2-165]; KerML §7.2.4.2
-*Comments and Documentation*, [p. 45][k-45]). The ID is a short name, and the rule that it never
-changes and is never reused is ours: see the short-name row of
+*Comments and Documentation*, [p. 45][k-45]). The ID is a short name, a modeller-chosen
+identifier whose uniqueness is the modeller's job (KerML §8.3.2.1.2 *Element*, [p. 136][k-136]).
+The rule that it never changes and is never reused is ours: see the short-name row of
 [v2-language.md](v2-language.md#namespaces-imports-and-annotations).
 
 ## Typed trace words
 
-Write the relationship's name, never a bare citation. Each is written under the element at its
-tail and names the element at its head. The requirements table, one row per requirement, names
-the tails of satisfy and verify from the head, as "Satisfied by" and "Verified by", the way v1's
-callouts do (v1 §16.2, Table 16.2, [p. 201][s1-201], [p. 202][s1-202]).
+Write the relationship's name, never a bare citation. *Derives from*, *refines* and *traces to*
+are written under the element at their tail and name the element at their head. Satisfy and
+verify are written in one place only, the requirements table: one row per requirement names the
+tails from the head, as "Satisfied by" and "Verified by", the way v1's callouts do (v1 §16.2,
+Table 16.2, [p. 201][s1-201], [p. 202][s1-202]). A part, a process step or a test never says
+which requirement it satisfies or verifies.
 
 | Write | Under | Naming | v1 | v2 |
 |---|---|---|---|---|
 | *derives from* | the derived requirement | the requirement it follows from | `«deriveReqt»`, both ends requirements (§16.3.2.3 *DeriveReqt*, [p. 206][s1-206]) | `Derivation`, `#original` and `#derive` ends (§9.6.2.2.1 *Derivation*, [p. 578][s2-578]) |
 | *refines* | the more precise element: a use case, a process | the element it makes precise | `«refine»`, one client and one supplier (§16.3.2.5 *Refine*, [p. 207][s1-207]) | a dependency marked `Refinement` (§9.3.2.2.3 *Refinement*, [p. 554][s2-554]) |
-| *satisfies* | the design element: a part, a gateway, code | the requirement | `«satisfy»`, any named element as client (§16.3.2.7 *Satisfy*, [p. 208][s1-208]) | `satisfy R by x`, an assertion (§7.21.4 *Satisfy Requirement Usages*, [p. 168][s2-168]) |
-| *verifies* | the test, inspection, analysis or demonstration | the requirement | `«verify»` (§16.3.2.9 *Verify*, [p. 210][s1-210]) | `verify` in a verification case's objective (§7.24.2 *Verification Case Definitions and Usages*, [p. 176][s2-176]) |
+| *satisfies* | the requirements table's "Satisfied by": a part, a gateway, code | the requirement | `«satisfy»`, any named element as client (§16.3.2.7 *Satisfy*, [p. 208][s1-208]) | `satisfy R by x`, an assertion (§7.21.4 *Satisfy Requirement Usages*, [p. 168][s2-168]) |
+| *verifies* | the requirements table's "Verified by": a test, inspection, analysis or demonstration | the requirement | `«verify»` (§16.3.2.9 *Verify*, [p. 210][s1-210]) | `verify` in a verification case's objective (§7.24.2 *Verification Case Definitions and Usages*, [p. 176][s2-176]) |
 | *traces to* | any element | any element | `«trace»`, weak, binary (§16.3.2.8 *Trace*, [p. 209][s1-209]) | a plain dependency with metadata (T §7.8.8.3.41 *Trace_Mapping*, [p. 654][t-654]) |
 
 *Traces to* is the fallback when none of the others fits. Never use it beside a specific one for
@@ -94,7 +97,12 @@ made into a test.
 |---|---|---|---|---|---|
 | [ORD-3](orders.md#receipts) | Receipt always sent | [SYS-4 mailer](system.md#parts) | `tests/test_receipt.py::test_failed_payment` (test) | [RULE-12](rules.md#payments) | built |
 | [ORD-7](orders.md#refunds) | Refund within a day | [SYS-6 refund worker](system.md#parts) | — | [RULE-15](rules.md#refunds) | *(proposed)* |
+| [RULE-12](rules.md#payments) | Paid before shipped | [Enforced by](rules.md#payments) | `tests/test_ship.py::test_unpaid` (test) | — | built |
 ```
+
+A rule's row links to the rule's "Enforced by" caption, which stays in the rulebook as an SBVR
+house caption (the [sbvr](modeling:sbvr) skill's `references/structured-english.md`), rather than
+restating it.
 
 | Column | Based on |
 |---|---|
@@ -139,7 +147,8 @@ someone needs the grid.
 
 v1 part property of a block (§8.1 *Overview*, [p. 63][s1-63]); v2 part usage nested in a
 composite part (§7.11.1 *Parts Overview*, [p. 90][s2-90]). *Kind* is the definition the part is
-a usage of. What a part satisfies goes in the requirements table, not here.
+a usage of. What a part satisfies goes in the [requirements table](#requirements-table), not
+here.
 
 **Ports**
 
@@ -180,7 +189,8 @@ Each file opens with its viewpoint: v1's viewpoint attributes (§7.3.2.8 *Viewpo
 
 > **Viewpoint.** For the maintainers and the agents that change the refund worker, who ask:
 > what must a refund do, and what must never happen in it? Language: SysML requirements. Each
-> requirement is one paragraph, its ID in bold, then "Satisfied by:" and "Drawn:". Subject:
+> requirement is one paragraph, its ID in bold, then "Drawn:". What satisfies and verifies each
+> is in [requirements.md](requirements.md). Subject:
 > the refund worker. Uses: terms from [the vocabulary](vocabulary.md), rules from
 > [rules.md](rules.md), parts from [system.md](system.md). Complete for refunds; payments are
 > in [payments.md](payments.md).
@@ -255,5 +265,6 @@ viewpoints: [v1-diagrams.md](v1-diagrams.md#views-and-viewpoints) and
 [s2-578]: https://www.omg.org/spec/SysML/2.0/Language/PDF#page=578
 [k-42]: https://www.omg.org/spec/KerML/1.0/PDF#page=42
 [k-45]: https://www.omg.org/spec/KerML/1.0/PDF#page=45
+[k-136]: https://www.omg.org/spec/KerML/1.0/PDF#page=136
 [t-627]: https://www.omg.org/spec/SysML/2.0/Transformation/PDF#page=627
 [t-654]: https://www.omg.org/spec/SysML/2.0/Transformation/PDF#page=654

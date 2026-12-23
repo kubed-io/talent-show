@@ -178,8 +178,8 @@ these:
 
 | Caption | On | Says |
 |---|---|---|
-| In code | a term | How the code spells it. The code is a speech community with a computer language (9.1.2, [p52](https://www.omg.org/spec/SBVR/1.5/PDF#page=52)), so its spellings are its own designations (19.2.2, [p142](https://www.omg.org/spec/SBVR/1.5/PDF#page=142)), never Synonyms: a synonym must work in place of the term in a statement (A.4.11, [p298](https://www.omg.org/spec/SBVR/1.5/PDF#page=298)) |
-| Drawn | a term | The diagram page and cell that show it. SBVR itself gives one figure per sub-vocabulary (6.1, [p24](https://www.omg.org/spec/SBVR/1.5/PDF#page=24)) |
+| In the code | a term | How the code spells it. The code is a speech community with a computer language (9.1.2, [p52](https://www.omg.org/spec/SBVR/1.5/PDF#page=52)), so its spellings are its own designations (19.2.2, [p142](https://www.omg.org/spec/SBVR/1.5/PDF#page=142)), never Synonyms: a synonym must work in place of the term in a statement (A.4.11, [p298](https://www.omg.org/spec/SBVR/1.5/PDF#page=298)) |
+| Drawn | a term | The diagram page and the id of the cell that shows it, never a label alone. A term has no ID, so its cell carries no `spec`. SBVR itself gives one figure per sub-vocabulary (6.1, [p24](https://www.omg.org/spec/SBVR/1.5/PDF#page=24)) |
 | Enforced by | a behavioural rule | The code or process that keeps it. Management data, outside SBVR: see [with-bpmn.md](with-bpmn.md#who-owns-what) |
 | Implemented by | a definitional rule | The same for a rule that can't be broken |
 | *(proposed)* | either | Not built yet. Proposed meanings are in scope (19.1.1, [p137](https://www.omg.org/spec/SBVR/1.5/PDF#page=137)) |
@@ -187,8 +187,10 @@ these:
 ### Rule IDs
 
 SBVR names rules but gives no numbering scheme. Ours: each rule gets `RULE-n` beside its Name,
-and a number is never reused. Cite a rule by its ID, since the name may change. A name belongs to
-the meaning, not the wording: synonymous statements share it (23.7.6,
+each advice `ADV-n`, and a number is never reused. An advice is not a rule (16.1.2,
+[p111](https://www.omg.org/spec/SBVR/1.5/PDF#page=111)), so it never takes a rule's ID. Cite a
+rule by its ID, since the name may change. A name belongs to the meaning, not the wording:
+synonymous statements share it (23.7.6,
 [p229](https://www.omg.org/spec/SBVR/1.5/PDF#page=229),
 [p230](https://www.omg.org/spec/SBVR/1.5/PDF#page=230)). So rewording a rule keeps its ID, and
 changing what it means makes a new rule with a new ID.
@@ -207,10 +209,10 @@ changing what it means makes a new rule with a new ID.
 
 ## Rentals
 
-| Term | Definition | Synonyms | In code | Drawn |
+| Term | Definition | Synonyms | In the code | Drawn |
 |---|---|---|---|---|
-| **rental** | contract with a renter for the use of a car of a car group | hire | `Rental` | 1 · Rentals, "Rental" |
-| **drop-off branch** | branch where the renter returns the car of a rental | | `dropoff_branch` | 1 · Rentals, "Branch" |
+| **rental** | contract with a renter for the use of a car of a car group | hire | `Rental` | 1 · Rentals, cell `rental` |
+| **drop-off branch** | branch where the renter returns the car of a rental | | `dropoff_branch` | 1 · Rentals, cell `branch` |
 
 ### rental status
 
@@ -266,7 +268,7 @@ Definitional. Implemented by: [`rental.py`](../../src/rental.py).
 
 ## Advices
 
-**RULE-80.** *Photo ID Advice.* It is permitted but not obligatory that the renter shows photo
+**ADV-3.** *Photo ID Advice.* It is permitted but not obligatory that the renter shows photo
 identification at the pick-up of a rental.\
 Advice of optionality.
 ```

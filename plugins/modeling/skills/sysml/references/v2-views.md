@@ -106,7 +106,7 @@ Adapted from [A.11, pages 687–688](https://www.omg.org/spec/SysML/2.0/Language
 - A view and its rendering can keep a correspondence between model elements and the
   elements of the artifact
   ([§7.26.1, page 181](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=181)).
-  A diagram cell that names the IDs it draws is that correspondence.
+  A diagram cell that names the ID it draws is that correspondence.
 - v1 viewpoints carry `purpose`, `presentation`, `method` and `language` as attributes
   ([v1-diagrams.md](v1-diagrams.md#views-and-viewpoints)); v2 viewpoints carry none of
   them. The spec's own example states the rule as a `require constraint` with a `doc`

@@ -1,5 +1,5 @@
 ---
-description: Take a docs/superpowers/ folder, or one area of it, from stale and contradictory to model-shaped specs, a redrawn diagram and a living plan, asking the maintainer three questions before anything is written. Use when superpowers docs are stale, contradict each other or carry history; when specs and diagrams disagree; or when a new spec round starts on an area with many dated designs.
+description: Take a docs/superpowers/ folder, or one area of it, from stale and contradictory to model-shaped specs, a redrawn diagram and a living plan, asking the maintainer three questions before anything is written. Use when the superpowers docs themselves are stale, contradict each other or carry history, or when a new spec round starts on an area with many dated designs. Not for a diagram that has drifted from docs that are still current; that is drawio:reconcile.
 argument-hint: "[the folder or area, and its diagram if there is one]"
 ---
 Reconcile the superpowers docs at: $ARGUMENTS (`docs/superpowers/` in this repository if none is
@@ -18,13 +18,13 @@ Run them in order. Each one leaves what the next one reads.
 | 1. Survey, read-only, one subagent per corpus | [dispatching-parallel-agents](superpowers:dispatching-parallel-agents) | Per file: its status (current, partly, overtaken, history) and what it decided. The live requirements by area; contradictions, each with file:line; off-track items; a proposed layout |
 | 2. Ask the maintainer the three questions below, each with your recommendation | [brainstorming](superpowers:brainstorming) | Three answers. Wait for them |
 | 3. Write the folder contract; move the diagram beside the spec; run the check once | [model-docs](ultrapowers:model-docs) | The README, the diagram in place, a first check run |
-| 4. The vocabulary and the rules first; start the notes file | [sbvr](modeling:sbvr) | Terms defined once, a Mismatches section, rules typed and named, an old→new ID map, and `spec-writers-notes.md` |
-| 5. The other model files, in parallel, each written as intended with the code noted | [bpmn](modeling:bpmn), [uml](modeling:uml), [sysml](modeling:sysml), [dispatching-parallel-agents](superpowers:dispatching-parallel-agents) | Each file and its ID map. Its mismatches, unsettled questions, spec gaps and diagram changes go in the notes file. The check is green before the writer reports |
+| 4. The vocabulary and the rules first; start the notes file | [sbvr](modeling:sbvr) | Terms defined once, each word clash in the vocabulary's "Other designations", rules typed and named with "Mismatch: the code …" under any the code breaks, and the notes file with their ID maps |
+| 5. The other model files, in parallel, each written as intended with the code noted | [bpmn](modeling:bpmn), [uml](modeling:uml), [sysml](modeling:sysml), [dispatching-parallel-agents](superpowers:dispatching-parallel-agents) | Each file. Its ID map, mismatches, unsettled questions, spec gaps and diagram changes go in the notes file. The check is green before the writer reports |
 | 6. The requirements table, and a pass for contradictions between files | [sysml](modeling:sysml) | Every ID with its satisfier and verifier, built or *(proposed)*. Each contradiction between files fixed, or listed as unsettled |
 | 7. The diagram, from the notes file's diagram changes | [reconcile](drawio:reconcile) | Pages redrawn from the spec, each cell carrying `spec` |
 | 8. The living plan, from the notes file | [writing-plans](superpowers:writing-plans), and model-docs' living plan | Proposed requirements in the use case's order, mismatches as tasks, gaps, decisions to revisit, a log |
-| 9. The sweep | [natural-writing](ultrapowers:natural-writing) | Old IDs rewritten through the maps. An old ID with no counterpart loses the ID and keeps its prose, and its behaviour is reported to the plan as "code behaviour no requirement covers": no requirement is invented. Overtaken docs deleted; history moved to plans/ under a History header; code comments say why |
-| 10. The check | model-docs' `scripts/check.py` with `--cite` over plans, code and READMEs; the [xml](drawio:xml) skill's `scripts/check.py` | Green, with labels settled after the diagram |
+| 9. The sweep | [natural-writing](ultrapowers:natural-writing) | Old IDs rewritten through the notes file's ID maps. An old ID with no counterpart loses the ID and keeps its prose, and its behaviour is reported to the plan as "code behaviour no requirement covers": no requirement is invented. Overtaken docs deleted; history moved to plans/ under a History header; code comments say why |
+| 10. The check | model-docs' `scripts/check.py` with `--cite` over plans, code and READMEs, never over `.superpowers/`, whose ID maps keep the old IDs; the [xml](drawio:xml) skill's `scripts/check.py` | Green, with labels settled after the diagram |
 | 11. Hand back | [verification-before-completion](superpowers:verification-before-completion) | Each mismatch and open question to the maintainer, as a decision or a plan task |
 | After: the public face | [docs-round](ultrapowers:docs-round) | The README and the wiki link to the spec, and their commands run |
 
@@ -36,25 +36,30 @@ until they are answered.
 1. **Where do the docs live?** The spec folder, the plan, and the diagram's home. Check visibility
    first: a public README never cites a private spec, and a public spec never links a private
    repository's.
-2. **What is the ID scheme?** One prefix per file, and whether old IDs carry over or map to new
-   ones.
+2. **What is the ID scheme?** One prefix per kind of element, and whether old IDs carry over or
+   map to new ones.
 3. **Where does each fact live?** The source-of-truth table, from the
    [model-docs](ultrapowers:model-docs) skill's `references/folder-contract.md`, with any row this
    project needs changed.
 
 ## The notes file
 
-`spec-writers-notes.md` is the run's memory. Every writer appends to it, and the lead reads only
-the writers' reports. Steps 7 to 9 point their briefs at this file, never at the lead's memory.
-Keep it beside the plan, outside the spec folder, so the check never reads it as spec.
+`.superpowers/reconcile/notes.md` is the run's memory. Every writer appends to it, and the lead
+reads only the writers' reports. Steps 7 to 9 point their briefs at this file, never at the lead's
+memory. It lives outside every path the spec, the plan or the check reads, and `.superpowers/` is
+gitignored (add it to `.gitignore` if it isn't), so the file is named by its path and never
+linked.
 
 Its sections, each entry naming its file and ID:
 
-- **Mismatches:** "Mismatch: the code …", where the code differs from the intended requirement.
+- **Mismatches:** every clash the writers found. A word clash is also in the vocabulary's "Other
+  designations"; a behaviour clash also reads "Mismatch: the code …" under its rule or
+  requirement.
 - **Unsettled:** questions only the maintainer can answer.
 - **Diagram changes:** what step 7 must redraw, by page and ID.
 - **Spec gaps:** behaviour the corpus implies and no requirement covers.
-- **ID maps:** one table per file, old ID to new.
+- **ID maps:** one per model file, for the sweep: a TSV block, an old ID and its new ID on each
+  line, tab-separated. An old ID with no counterpart has an empty second column.
 
 ## Briefs and tokens
 

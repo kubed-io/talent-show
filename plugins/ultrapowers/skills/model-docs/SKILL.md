@@ -1,6 +1,6 @@
 ---
 name: model-docs
-description: Use when writing, splitting, reviewing or checking a spec under docs/superpowers/, and before drafting any spec at all - which model (SBVR vocabulary and rules, BPMN process, UML states, SysML system and requirements) each fact belongs in, when one spec.md splits into a folder, stable IDs, (proposed), Mismatch and Unsettled notes, diagram cells that name the IDs they draw, and the shape of a living plan. Use it too when a README, wiki page, plan or code comment cites a spec, to know which file owns the fact.
+description: Use when writing, splitting, reviewing or checking a spec under docs/superpowers/, and before drafting any spec at all - which model (SBVR vocabulary and rules, BPMN process, UML states, SysML system and requirements) each fact belongs in, when one spec.md splits into a folder, stable IDs, (proposed), Mismatch and Unsettled notes, diagram cells that name the ID they draw, and the shape of a living plan. Use it too when a README, wiki page, plan or code comment cites a spec, to know which file owns the fact.
 ---
 
 # Model-shaped docs
@@ -39,22 +39,24 @@ table, the where-each-fact-lives table and the folder's rules.
 
 ## The conventions
 
-Each convention is ours, and each one rests on an OMG clause where one exists.
+Each convention is ours. Where it rests on an OMG clause, the clause and page are in the
+[sysml](modeling:sysml) skill's `references/model-to-docs.md`, which owns them.
 
-| Convention | Write it | Grounding |
-|---|---|---|
-| Stable IDs | `**PREFIX-n.**` once, opening the paragraph that defines it. One prefix per file. A number is never reused: a removed one leaves a gap | A KerML short name is a modeller-chosen identifier whose uniqueness is the modeller's job (KerML §8.3.2.1.2 *Element*, [p. 136][k-136]); a requirement's short name is its ID (SysML v2 §7.21.2, [p. 165][s2-165]) |
-| Built or proposed | *(proposed)* after a requirement not yet built; nothing after a built one | SysML v2 `StatusKind`: proposed is `open`, built is `done` (§9.3.2.2.4–5, [p. 554][s2-554], [p. 555][s2-555]) |
-| Where the code differs | "Mismatch: the code …" under the requirement | SysML v1 «problem» (§7.3.2.4, [p. 58][s1-58]); v2 `Issue` (§9.3.2.2.1, [p. 553][s2-553]) |
-| An open question | "Unsettled: …" beside the model it is about | v2 `Issue` with status `tbd` or `tbr` ([p. 553][s2-553], [p. 555][s2-555]) |
-| Why it is so | "Rationale:" and a link to the plan's decision. The reasoning stays in the plan | v1 «rationale» (§7.3.2.5, [p. 59][s1-59]); v2 `Rationale.explanation` ([p. 553][s2-553]) |
-| Whom a file is for | One viewpoint line at the top: for whom, answering what | v1 *Viewpoint* (§7.3.2.8, [p. 60][s1-60]); v2 framed concerns (§7.26.3, [p. 185][s2-185]). A file is a view, and serves one viewpoint |
-| How two facts relate | *derives from*, *refines*, *satisfies*, *verifies*. *Traces to* only when none fits | v1 keeps trace apart from the others: its meaning is weak (§16.1, [p. 200][s1-200]); UML «Derive», «Refine», «Trace» (Table 22.1, [p. 722][u-722]–[p. 724][u-724]) |
-| What satisfies a rule | "Enforced by:" naming code, a gateway's behaviour or a check, never a diagram page | A house caption: SBVR leaves enforcement out of its scope (K.1.4.1, [K p. 10][k10]), and Annex G adds captions of its own under each rule (G.7, [G p. 66][g66]). The page that draws it goes in "Drawn:" |
-| Statements only | What is true now. No dates, issue numbers or "used to" | History lives in plans; the rationale link is the bridge |
-
-The [sysml](modeling:sysml) skill's `references/model-to-docs.md` has the full viewpoint header,
-for a file that needs more than one line.
+- **Stable IDs:** `**PREFIX-n.**` once, opening the paragraph that defines it. One prefix per kind
+  of element: a rulebook has `RULE-n` and `ADV-n`, a state machine `STATE-n` and `T-n`. A number
+  is never reused: a removed one leaves a gap.
+- **Built or proposed:** *(proposed)* after a requirement not yet built; nothing after a built one.
+- **Where the code differs:** "Mismatch: the code …" under the requirement.
+- **An open question:** "Unsettled: …" beside the model it is about.
+- **Why it is so:** "Rationale:" and a link to the plan's decision. The reasoning stays in the plan.
+- **Whom a file is for:** one viewpoint line at the top, for whom and answering what. The full
+  header is in model-to-docs.
+- **How two facts relate:** *derives from*, *refines*, *satisfies*, *verifies*; *traces to* only
+  when none fits. Satisfy and verify are written only in `requirements.md`.
+- **What keeps a rule:** "Enforced by:" under the rule, naming code, a gateway's behaviour or a
+  check, never a diagram page. It is an SBVR house caption: the [sbvr](modeling:sbvr) skill's
+  `references/structured-english.md`, *House captions*.
+- **Statements only:** what is true now. No dates, issue numbers or "used to".
 
 ### From a real reconciliation
 
@@ -68,13 +70,12 @@ the start, so the polish pass stays small.
   plan can collect them.
 - **Anchors.** GitHub gives a `**X-n.**` paragraph no anchor, so a link to an ID points at the
   section heading above it.
-- **Advices get their own prefix,** `ADV-n`. SBVR keeps an advice apart from a rule: an advice
-  permits, and is never a rule (16.1.2, [p. 111][sbvr-111]).
-- **Code identifiers go in the vocabulary's "In the code" column,** never in Synonyms. A synonym
-  must work in place of the term in a statement (A.4.11, [p. 298][sbvr-298]); the code's names
-  are another speech community's ([p. 52][sbvr-52]), and listing them as synonyms makes homonyms.
-- **`requirements.md` is kept by hand.** It is checked, never generated: a generator would
-  overwrite the edits.
+- **Advices get their own prefix,** `ADV-n`, as the sbvr skill's `references/structured-english.md`
+  says under *Rule IDs*.
+- **Code identifiers go in the vocabulary's "In the code" column,** never in Synonyms: the sbvr
+  skill's *House captions* says why.
+- **`requirements.md` is kept by hand:** the sysml skill's `references/model-to-docs.md`,
+  *Requirements table*.
 - **A gitignored ledger** (such as `.superpowers/sdd/`) is cited by name, never linked: the link
   resolves nowhere.
 - **A repository under a personal account** is named by its path, never linked: the link would
@@ -93,15 +94,16 @@ whether a check passed.
 
 ## Diagrams point at the spec
 
-The diagram lives beside the spec, in its folder. A cell's `spec` data property names the IDs it
-draws, comma-separated: `PROC-3, RULE-2`. The cell is the source; a requirement's "Drawn:" line is
-the reverse link, checked against the cells and never matched by label.
+The diagram lives beside the spec, in its folder. A cell's `spec` data property names the one ID
+it draws: `PROC-3`. The cell is the source; a "Drawn:" entry is the reverse link, naming the page
+and the cell's id, never a label alone, and checked against the cells.
+A term has no ID, so its cell carries no `spec`; its Drawn still names the page and the cell's id.
 
 BPMN DI backs this: each shape references exactly one model element, and an element is drawn at
 most once per diagram (BPMN 2.0.2 §12.2.1, [p. 398][b-398]). UML DI does the same with
 `modelElement` (UML 2.5.1 B.2.2, [p. 730][u-730]).
 
-The drawio [draw](drawio:draw) and [edit](drawio:edit) briefs set `spec` on each cell whose IDs a
+The drawio [draw](drawio:draw) and [edit](drawio:edit) briefs set `spec` on each cell whose ID a
 task gives, and [reconcile](drawio:reconcile) finds drift by these IDs before it falls back to
 labels.
 
@@ -136,9 +138,15 @@ python3 scripts/check.py <spec folder> [--diagram <file.drawio>] [--cite <path>.
 
 It prints one line per problem and exits 1, or prints `ok`. It fails when an ID is defined twice,
 a cited ID or a relative link resolves nowhere, a cell's `spec` names an unknown ID, or a
-requirement not marked *(proposed)* lacks a satisfier or a verifier. It warns on a behavioural
-rule without *must*, *must not* or *may … only*, and on a term spelt otherwise than the vocabulary
-has it.
+requirement not marked *(proposed)* lacks a satisfier or a verifier. It warns, and still passes:
+
+- on a behavioural rule without *must*, *must not*, *may … only*, *it is obligatory that* or *it
+  is prohibited that*; never on an advice;
+- on a term spelt otherwise than the vocabulary has it;
+- on a "Drawn" entry that no cell's `spec` names. Drawing by label alone is normal until a
+  reconcile adds `spec`, so this stays a warning.
+
+Its options:
 
 - `--cite` names other places whose citations of the spec's IDs must resolve: plans, code,
   READMEs. That is how a sweep is proven.
@@ -165,22 +173,5 @@ Run it before a change to a spec folder is called done.
 | [natural-writing](ultrapowers:natural-writing) | always: a model-shaped spec is still prose for people |
 | [docs-round](ultrapowers:docs-round) | the README and the wiki that advertise the spec |
 
-[k-136]: https://www.omg.org/spec/KerML/1.0/PDF#page=136
-[s2-165]: https://www.omg.org/spec/SysML/2.0/Language/PDF#page=165
-[s2-185]: https://www.omg.org/spec/SysML/2.0/Language/PDF#page=185
-[s2-553]: https://www.omg.org/spec/SysML/2.0/Language/PDF#page=553
-[s2-554]: https://www.omg.org/spec/SysML/2.0/Language/PDF#page=554
-[s2-555]: https://www.omg.org/spec/SysML/2.0/Language/PDF#page=555
-[s1-58]: https://www.omg.org/spec/SysML/1.7/PDF#page=58
-[s1-59]: https://www.omg.org/spec/SysML/1.7/PDF#page=59
-[s1-60]: https://www.omg.org/spec/SysML/1.7/PDF#page=60
-[s1-200]: https://www.omg.org/spec/SysML/1.7/PDF#page=200
-[u-722]: https://www.omg.org/spec/UML/2.5.1/PDF#page=722
-[u-724]: https://www.omg.org/spec/UML/2.5.1/PDF#page=724
 [u-730]: https://www.omg.org/spec/UML/2.5.1/PDF#page=730
 [b-398]: https://www.omg.org/spec/BPMN/2.0.2/PDF#page=398
-[sbvr-52]: https://www.omg.org/spec/SBVR/1.5/PDF#page=52
-[sbvr-111]: https://www.omg.org/spec/SBVR/1.5/PDF#page=111
-[sbvr-298]: https://www.omg.org/spec/SBVR/1.5/PDF#page=298
-[g66]: https://www.omg.org/cgi-bin/doc?formal/19-10-06.pdf#page=66
-[k10]: https://www.omg.org/cgi-bin/doc?formal/19-10-10.pdf#page=10

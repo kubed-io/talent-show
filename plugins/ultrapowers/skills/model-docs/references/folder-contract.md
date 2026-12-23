@@ -26,7 +26,7 @@ what is next, is in [the plan](../../plans/<plan>.md). This folder states only w
 | [rules.md](rules.md) | SBVR rulebook | `RULE-n`, `ADV-n` | — | <what must, must not or may be> |
 | [process.md](process.md) | BPMN 2.0.2 process | `PROC-n` | `<file>.drawio`, page `<page>` | <the ordered work, its waits and events> |
 | [<exchange>.md](<exchange>.md) | BPMN 2.0.2 collaboration | `<PREFIX>-n` | `<file>.drawio`, page `<page>` | <one exchange between parties> |
-| [states.md](states.md) | UML 2.5.1 state machine | `STATE-n` | `<file>.drawio`, page `<page>` | <the positions a <thing> moves through> |
+| [states.md](states.md) | UML 2.5.1 state machine | `STATE-n`, `T-n` | `<file>.drawio`, page `<page>` | <the positions a <thing> moves through> |
 | [system.md](system.md) | SysML parts, ports and flows | `SYS-n` | `<file>.drawio`, page `<page>` | <the parts and what flows between them> |
 | [requirements.md](requirements.md) | SysML requirements table | none: a view, it owns no IDs | — | <every requirement, its satisfier and verifier, built or proposed> |
 
@@ -40,7 +40,7 @@ Each kind of fact has one owner. Every other place links to the owner's ID and n
 | What a word means | `vocabulary.md`, once | Use the term; link its first use in a file | Any other file |
 | The parts, their ports and what flows between them | `system.md` | Name the part's ID | A README |
 | Which element meets each requirement, and whether it is built | `requirements.md`, a view | — | Nowhere else: the table only links |
-| A drawing | The diagram; each cell's `spec` property names the IDs it draws | "Drawn:" names the page and the cell | A second diagram of the same view |
+| A drawing | The diagram; each cell's `spec` property names the one ID it draws | "Drawn:" names the page and the cell's id | A second diagram of the same view |
 | How to start, install or deploy | The README of the folder that holds the code | Link to it | The spec |
 | How to use or operate it | The wiki | Link the spec's IDs | The spec |
 | Why it is so, and what is next | [The plan](../../plans/<plan>.md) | "Rationale:" and a link, under a requirement | The spec's prose |
@@ -60,10 +60,11 @@ Each kind of fact has one owner. Every other place links to the owner's ID and n
   "Mismatch: the code …" (SysML's Issue). An open question reads "Unsettled: …".
 - Each file opens with a one-line viewpoint: for whom, answering what.
 - Two facts are related by *derives from*, *refines*, *satisfies* or *verifies*; *traces to* only
-  when none of them fits.
-- "Enforced by:" names the code, behaviour or check that keeps a rule. "Drawn:" names the page.
+  when none of them fits. Satisfy and verify are written only in `requirements.md`.
+- "Enforced by:" names the code, behaviour or check that keeps a rule. "Drawn:" names the page
+  and the cell's id, never a label alone. A rule's row in `requirements.md` links to its "Enforced
+  by:" and doesn't restate it.
 - Code identifiers sit in the vocabulary's "In the code" column, never among the synonyms.
-- `requirements.md` is kept by hand, and checked.
 - Statements only: no dates, no issue numbers, no "used to". History lives in the plan.
 - A change to this folder is done when the check prints `ok`:
   `python3 <model-docs>/scripts/check.py <this folder> --diagram <file>.drawio`.
@@ -75,8 +76,11 @@ Each kind of fact has one owner. Every other place links to the owner's ID and n
   who ask: what happens to a delivery that fails?"
 - **Files.** Keep the table's order: vocabulary first, the requirements table last. A file's
   Covers cell is its purpose, one line.
-- **IDs.** One prefix per file, short and upper-case. An exchange file takes a prefix of its own.
+- **IDs.** One prefix per kind of element, short and upper-case: `RULE-n` and `ADV-n` in the
+  rulebook, `STATE-n` and `T-n` in a state machine. An exchange file takes a prefix of its own.
 - **Diagram page.** The diagram lives beside the README. Write "—" for a file no page draws.
+- **The vocabulary's columns,** "In the code" among them, are the [sbvr](modeling:sbvr) skill's
+  `references/structured-english.md`.
 - **Where each fact lives.** Delete a row only when the project has no such place (no wiki, no
   build ledger). Add a row for a kind of fact the project keeps somewhere else, with its owner.
 - **The check line.** `<model-docs>` is where the [model-docs](../SKILL.md) skill is installed;

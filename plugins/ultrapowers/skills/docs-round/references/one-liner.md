@@ -23,7 +23,7 @@ description is a separate field: unless the workflow sets it, it stays empty.
 ## Find what only this project says
 
 1. From the repository, list what a user gets, most distinctive first, each with the file or spec
-   row that proves it. Leave out anything proposed or unbuilt.
+   ID that proves it. Leave out anything proposed or unbuilt.
 2. Read the neighbours. Query the marketplace the way a user would and collect the exact
    descriptions beside which yours will appear. For the MCP Registry:
    `curl -s 'https://registry.modelcontextprotocol.io/v0.1/servers?search=<term>&limit=50&version=latest'`.

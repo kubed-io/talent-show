@@ -4,7 +4,7 @@
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
-        <object id="lend" label="Lend a book" spec="PROC-1, RULE-2"><mxCell style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="120" height="60" as="geometry"/></mxCell></object>
+        <object id="lend" label="Lend a book" spec="PROC-1"><mxCell style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="120" height="60" as="geometry"/></mxCell></object>
         <object id="return" label="Return the book" spec="PROC-2"><mxCell style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="240" y="40" width="120" height="60" as="geometry"/></mxCell></object>
         <mxCell id="flow" value="" style="endArrow=block;html=1;" edge="1" source="lend" target="return" parent="1">
           <mxGeometry relative="1" as="geometry"/>
