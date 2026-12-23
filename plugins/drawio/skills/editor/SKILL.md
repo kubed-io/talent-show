@@ -145,6 +145,12 @@ and their labels have room.
   import has reported success while the file stayed unchanged (0 bytes on a new
   file). When you know the file's path, compare its size or modification time
   before and after, and save again if nothing changed.
+- **The person's editor may save over you.** VS Code's draw.io editor doesn't
+  count MCP changes as edits, so the tab can stay "clean" and a save from the
+  person's side writes its stale copy over yours. After MCP edits, ask them to
+  nudge any cell before they save. Before trusting a save from either side,
+  check the file holds what you just set (grep for a label you changed), and
+  after they save, check again that your last changes survived.
 
 ## The other skills
 
@@ -168,6 +174,7 @@ Load only the one you need.
 | Finishing without looking at the page | Export it as PNG and fix what reads badly |
 | Passing `output_path`, or retrying it after an ENOENT or "directory does not exist" | It's the server's disk. Use the returned image or text |
 | Trusting `save-document`'s success in VS Code | Check the file's size or time changed; save again if not |
+| Assuming the person's save keeps your MCP edits | Have them nudge a cell first; grep the file for what you set |
 | `import-diagram` with no `mode` | `add` or `new-page`; the default replaces the page |
 | `edit-cell` with only the key you wanted to change in `style` | Send the whole style string |
 | Hunting the shape library for Kubernetes icons | [kubernetes](../diagram-types/references/kubernetes.md) |
