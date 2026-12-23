@@ -28,6 +28,11 @@ lines.
 After a draw of more than a few shapes, or of any page that will be published, have a
 **fresh** diagrammer run `review` on it: the author misses what reads badly in its own work.
 
+To bring a diagram back in line with docs that changed since it was drawn, follow the
+`reconcile.md` brief yourself (`/drawio:reconcile`, `prompt://drawio/reconcile.md`). It is not
+a diagrammer's brief. You plan what is out of date, the user confirms the plan, then you guide
+the diagrammer through each page with the edit brief and your notes.
+
 The subagent is `drawio:diagrammer` where the plugin is installed, and
 `kb-agents:drawio_diagrammer` where kb serves it. Through kb-agents, make the
 brief's address the first line of the Agent prompt (behind a gateway,
