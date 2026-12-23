@@ -317,6 +317,14 @@ def test_an_all_capitals_word_is_not_a_misspelt_term(spec):
     assert not any('"LOAN"' in w or '"DUE DATE"' in w for w in warnings(result)), result.stdout
 
 
+def test_a_rules_italic_name_keeps_its_capitals(spec):
+    append(spec / "rules.md", "\n**RULE-9.** *Due Date Rule.* A loan must have a due date.\\\nBehavioural.\n")
+    append(spec / "process.md", "\n- Governed by: RULE-9 *Due Date Rule*.\n\n*Due Date Rule* also covers renewals.\n")
+    append(spec / "README.md", "\n| Rule | Name |\n|---|---|\n| RULE-9 | *Due Date Rule* |\n")
+    result = run(spec)
+    assert not any('"Due Date"' in w for w in warnings(result)), result.stdout
+
+
 def test_a_term_capitalised_at_a_sentence_start_does_not_warn(spec):
     append(spec / "process.md", "\nDue date and Library card are words of the vocabulary.\n")
     assert_ok(run(spec))
