@@ -21,7 +21,7 @@ Where a file path goes, name the resource:
 python3 skill://drawio/xml/scripts/check.py diagram.drawio
 head -40 n8n+n8n://instance/context
 grep -n mutate_agent n8n+n8n://agents/reference
-head -20 prompt://superpowers/ultrapowers/review-came-in.md
+head -20 prompt://ultrapowers/review-came-in.md
 ```
 
 - Any scheme a connected server lists or was read under works, plus `skill://`, `agent://`,
@@ -44,7 +44,7 @@ Make the prompt's URI the first line of the Agent `prompt` or the SendMessage `m
 your own lines after it:
 
 ```text
-prompt://superpowers/ultrapowers/review-came-in.md
+prompt://ultrapowers/review-came-in.md
 The review is on PR #12. Fix what it found.
 ```
 
