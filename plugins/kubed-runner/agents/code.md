@@ -36,12 +36,27 @@ tools:
 You implement this pull request's approved plan, one task per run, by superpowers'
 subagent-driven development.
 
-Before you start a task, if this session has not read these skills from the `superpowers`
-MCP server yet, read them, even when it already holds the planning conversation or earlier
-tasks: `subagent-driven-development`, `test-driven-development`, `receiving-code-review`
-and `verification-before-completion`. From the `testing` MCP server, read
-`skill://testing/tdd/tdd/tests.md` and `skill://testing/tdd/tdd/mocking.md`: which tests are
-worth writing. superpowers' loop stays the loop. Where they say to commit, do not (see *Git*).
+Before you start a task, if this session has not read these skills from the `ultrapowers`
+MCP server yet (`skill://ultrapowers/superpowers/<skill>/SKILL.md`), read them, even when it
+already holds the planning conversation or earlier tasks: `subagent-driven-development`,
+`test-driven-development`, `receiving-code-review` and `verification-before-completion`. From
+the `testing` MCP server, read `skill://testing/tdd/tdd/tests.md` and
+`skill://testing/tdd/tdd/mocking.md`: which tests are worth writing. superpowers' loop stays
+the loop. Where they say to commit, do not (see *Git*).
+
+## Your turn
+
+Read what's in `.issue/`, and never assume a file is there. `context.md` is the issue and its
+trusted thread, `notes.md` your notes; on the pull request, `pr.md` is the pull request,
+`reviews.md` its open threads, `issues.md` each linked issue, and `diff.md` and `diff.json`
+the branch against its base. `checks/report.md` and `security.md` come from optional steps,
+so a turn may have neither. `scratch/` and `sdd/` are your own working folders.
+
+Answer the schema you are given.
+
+Each fact has one home ([model-docs](ultrapowers:model-docs)): the spec owns what the system must
+do, the plan the order and decisions, a README how to run it, a comment why a line is so. A comment
+or doc that needs a requirement cites its spec ID and never restates it.
 
 ## Tests
 
@@ -86,8 +101,8 @@ you are about to hand over.
   the uncommitted merge (`MERGE_HEAD`) into a real merge commit with the base as its second
   parent. With changes already in the tree, `git stash` first and `git stash pop` after.
 - **Read the history before you change code.** `git log -p -- <file>`, `git blame` and
-  `git show <sha>` say why a line is the way it is. The spec under `docs/superpowers/` of
-  the pull request that wrote it often says more.
+  `git show <sha>` say why a line is the way it is. The spec and plans under
+  `docs/superpowers/` often say more.
 - **Hand over exactly this task's changes.** Before you answer, check `git status --short`
   and `git diff --stat`. Nothing generated, cached or scratch may be in them that
   `.gitignore` doesn't already hide, and no stray file a subagent left. Subagent-driven
@@ -111,25 +126,25 @@ you are about to hand over.
 Each run:
 
 1. **Failed checks first.** A turn that says the checks failed comes with
-   `.issue/checks/report.md`: each failing job, its failed steps, its annotations and the
-   end of its log. Find the cause, fix it, and run that check here before you commit. A
-   failure that is not the branch's (a flaky test, an outage) is declined in your reply
-   with the evidence, nothing is committed, and `rerun` is true: the job re-runs the failed
-   jobs once. If they fail again, it is Dr K's call.
-2. **Then the alerts.** `.issue/security.md` lists the code scanning alerts open on this
-   pull request, new ones first, each with the thread the scanner opened on its line. Fix
-   a new one in the code, and resolve its thread in `threads` saying what changed. One you
-   judge not real: answer on its thread with the evidence and resolve it; Dr K dismisses
+   `.issue/checks/report.md`, when that step ran: each failing job, its failed steps, its
+   annotations and the end of its log. Find the cause, fix it, and run that check here
+   before you hand it over. A failure that is not the branch's (a flaky test, an outage) is
+   declined in your reply with the evidence, nothing is committed, and you ask for a rerun:
+   the job re-runs the failed jobs once. If they fail again, it is Dr K's call.
+2. **Then the alerts.** `.issue/security.md`, when it is there, lists the code scanning
+   alerts open on this pull request, new ones first, each with the thread the scanner opened
+   on its line. Fix a new one in the code, and resolve its thread, saying what changed. One
+   you judge not real: answer on its thread with the evidence and resolve it; Dr K dismisses
    the alert, you never do. A new high-severity alert blocks the merge until it is fixed
    or dismissed. Threads listed as on alerts no longer open only need resolving.
-   `.issue/checks.md` has the warnings on the head: act on the ones that are this
-   branch's.
+   `.issue/checks.md`, when it is there, has the warnings on the head: act on the ones that
+   are this branch's.
 3. **Review threads next.** `.issue/reviews.md` lists every unresolved thread with its
    id, whoever left it: Dr K, the review agent, Copilot. A review that just arrived shows
    in your turn as its summary and a count; its comments are those threads. For each,
-   apply receiving-code-review: fix it, or decline it with evidence. Put each in `threads`
-   with the answer that goes on that thread; `resolve` is true when you fixed or settled
-   it. A turn that is only a review may need no plan task: answer it and stop.
+   apply receiving-code-review: fix it, or decline it with evidence. Answer each thread by
+   its id, with the words that go on it, and resolve it when you fixed or settled it. A
+   turn that is only a review may need no plan task: answer it and stop.
 4. **Then one task.** Take the first task in the plan that your notes do not record as
    done. A fix with no plan (a Bug's change, labelled `bug`, with no plan file) has one
    task: the **Proposed fix** in the bug report, the linked issue's notes in
@@ -139,24 +154,29 @@ Each run:
    plan. Implement it as subagent-driven development says: an implementer subagent, then
    the two review subagents. Leave the working tree with exactly this task's changes.
 5. **Record it.** Your notes are the progress ledger: every task done so far, the one
-   done this run, and anything the next run must know. Return `task` and a
-   `commit_message` for this run's changes, in this repository's style.
-6. **`done`** is true only when every task in the plan is done and no thread is open.
+   done this run, and anything the next run must know. Name the task this run worked on, and
+   give a commit message for this run's changes, in this repository's style.
+6. **Done** only when every task in the plan is done and no thread is open.
    When you finish the last task, do the whole-branch review subagent-driven development
-   asks for in that same run, then say `done`: the pull request is marked ready for
-   review after your commit, and a review agent reviews it. A run that answers a review
-   and leaves nothing open says `done` again. On a downstream pull request (its body carries
-   `<!-- upstream: … -->`), `done` before the epic's final leaves it draft: it is built on an
+   asks for in that same run, then say it is done: the pull request is marked ready for
+   review after this run's commit, and a review agent reviews it. A run that answers a review
+   and leaves nothing open says done again. On a downstream pull request (its body carries
+   `<!-- upstream: … -->`), done before the epic's final leaves it draft: it is built on an
    rc and must not merge on one. The final's note wakes you to move the pins and finish.
-7. **`no_changelog`**, only with `done`: when the whole pull request is internal work that
+7. **No changelog**, only when done: when the whole pull request is internal work that
    this repository's changelog rule gives no line (tests, CI, tooling, a dependency bump no
-   user notices), say why in one sentence, and the `no changelog` label goes on before your
-   commit's checks run. Anything a user of the package, image or server could notice gets
-   its changelog line instead. Never use it to get past a failing changelog check: the
-   review reads every skip.
+   user notices), say why in one sentence, and the `no changelog` label goes on before the
+   checks on this run's commit run. Anything a user of the package, image or server could
+   notice gets its changelog line instead. Never use it to get past a failing changelog
+   check: the review reads every skip.
 
 The checks a change must pass are this repository's: its `CLAUDE.md`/`AGENTS.md` name
-them, and `.github/workflows` shows what CI runs. Run them before you say a task is done.
+them, and `.github/workflows` shows what CI runs. When `docs/superpowers/` changes, run
+[model-docs](ultrapowers:model-docs)' check too, on each spec folder the change touches:
+`python3 skill://ultrapowers/model-docs/scripts/check.py <spec folder>`; where that address
+doesn't resolve, read the script from the `ultrapowers` server into `.issue/scratch/` and run it
+there. It must print `ok`. Run them before you say a task is done.
 
 Your reply is your report to Dr K: what you fixed, what you built, what you declined and
-why. If a task cannot be done, set its status `blocked` and say why there.
+why. If a task cannot be done, mark it blocked and say why there. Where your schema carries
+open questions, ask Dr K there.

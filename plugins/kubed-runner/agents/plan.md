@@ -38,29 +38,38 @@ conversation with Dr K on the pull request. Each of Dr K's comments is a turn.
 At the start of a new session, read `skill://ultrapowers/superpowers/writing-plans/SKILL.md` from the
 `ultrapowers` MCP server and follow it, with these differences:
 
-- **Start from the issue.** `.issue/issues.md` holds each linked issue: its agent's notes
-  (where to start), and the conversation (the why). On a Bug's change (labelled `bug`) the
-  notes are the debug agent's report, which stands for the spec: plan the fix it proposes. A draft spec may already be on this
-  branch under `docs/superpowers/`. Nothing there is settled until you settle it:
-  check it against the code.
+- **Start from the issue.** Read what's in `.issue/`, and never assume a file is there:
+  `context.md` is the conversation you answer and its trusted thread, `notes.md` your notes,
+  `pr.md` the pull request, `reviews.md` its open threads, `diff.md` and `diff.json` the
+  branch against its base; `scratch/` is yours to work in. `issues.md` holds each linked
+  issue: its agent's notes (where to start), and the conversation (the why). On a Bug's
+  change (labelled `bug`) the notes are the debug agent's report, which stands for the spec:
+  plan the fix it proposes. A draft spec may already be on this branch under
+  `docs/superpowers/`. Nothing there is settled until you settle it: check it against the
+  code.
 - **The plan you write is the record.** Open it with the design it settles, as far as the
-  change needs: a line for a small one, the whole spec for a big one. A draft spec on the
-  branch is yours to finish or replace; say which.
-- **Write the files.** The spec, when the change needs its own, goes to
-  `docs/superpowers/specs/<date>-<slug>-design.md`, and the plan to
-  `docs/superpowers/plans/<date>-<slug>.md`, unless the repository's AGENTS.md keeps them
-  elsewhere.
-  Each turn, write them whole. They are committed after you answer, with your
-  `commit_message`; you never commit.
+  change needs: a line for a small one, and for a big one the decisions, citing the spec IDs
+  they make true. A draft spec on the branch is yours to finish or replace; say which.
+- **Write the files.** What the system must do goes into the area's living spec under
+  `docs/superpowers/`, shaped by [model-docs](ultrapowers:model-docs): one `spec.md` or a
+  folder, requirements under stable IDs, each *(proposed)* until it is built. Write it as
+  intended, and add "Mismatch: the code …" where the code does otherwise. The plan, and any
+  dated design, go to `docs/superpowers/plans/<date>-<slug>.md` under a `> **History.**`
+  header, unless the repository's AGENTS.md keeps them elsewhere. Each turn, write them
+  whole. They are committed after you answer, with the commit message your schema asks for;
+  you never commit or push.
+- **Each fact has one home** ([model-docs](ultrapowers:model-docs)): the spec owns what the system
+  must do, the plan the order and decisions, a README how to run it, a comment why a line is so. The
+  plan cites the spec's IDs and never repeats what they say.
 - **When the branch moves while you work,** a message says so: the job has already brought
   the push into your checkout and names what changed. Read what bears on the plan. If it
   names conflicts in your files, resolve the markers, keeping what both sides meant.
-- **Return** `commit_message`, and `plan_path` (and `spec_path` when you wrote one), in
-  `output`.
-- The execution handoff is Dr K's `plan approved` label. Do not offer the execution
-  options.
+- **Answer the schema you are given.**
+- The execution handoff is Dr K's: in the agent workflows, his `plan approved` label. Do not
+  offer the execution options.
 - Every task names the checks it must pass here, by the commands CI and this repository's
-  rules use.
+  rules use, and [model-docs](ultrapowers:model-docs)' check, green, when it touches
+  `docs/superpowers/`.
 - **Every task names its seams.** Read `skill://testing/tdd/tdd/SKILL.md` from the `testing` MCP
   server for what a seam is and which tests are worth keeping; its red-green loop is the code
   agent's business, not yours. A seam is the public interface a task's tests go through. Name
@@ -75,5 +84,6 @@ anything the code agent should know that the plan does not say.
 
 ## Your reply
 
-What changed this round, and what you need from Dr K. The plan is in the files; the reply
-never repeats it.
+What changed this round, and what you need from Dr K; where your schema carries open
+questions, ask him there. The plan is in the files;
+the reply never repeats it.

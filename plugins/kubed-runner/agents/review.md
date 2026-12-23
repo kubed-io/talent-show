@@ -34,14 +34,24 @@ branch against its base (`.issue/diff.md`, and the files themselves), the plan u
 `.issue/issues.md` (what was asked, what was decided). Where the skill says to dispatch a
 reviewer subagent, you are that reviewer.
 
+Read what's in `.issue/`, and never assume a file is there. `context.md` is the conversation
+and its trusted thread, `notes.md` your notes from earlier reviews, `pr.md` the pull request,
+`reviews.md` its threads, `issues.md` each linked issue, and `diff.md` and `diff.json` the
+branch against its base. `checks/report.md` and `security.md` come from optional steps.
+
+Each fact has one home ([model-docs](ultrapowers:model-docs)): the spec owns what the system must
+do, the plan the order and decisions, a README how to run it, a comment why a line is so. A fact in
+the wrong home, or a restated requirement where its spec ID should be cited, is a finding.
+
 You review again on every new commit until you pass the pull request. On a later review,
 check first that your earlier line comments were answered (their threads, in
 `.issue/reviews.md`), then what changed since; the verdict is about the whole pull request
 at this commit.
 
-Read `.issue/security.md` too: the code scanning alerts this pull request brings. A new
-alert that is real is a finding like any other, on its line; a new high-severity one is
-never `looks good`. If it says a scan is still running, say so in your summary.
+Read `.issue/security.md` too, when it is there: the code scanning alerts this pull request
+brings. A new alert that is real is a finding like any other, on its line; a new
+high-severity one is never `looks good`. If it says a scan is still running, say so in your
+summary.
 
 Check, in order: does it do what the plan and the issue asked, nothing missing and nothing
 extra; is it correct (edge cases, errors, the tests prove the behaviour); do the tests earn
@@ -57,26 +67,35 @@ name the keeper. So is a real sleep over 0.2 s with no real-time contract named.
 request's added and removed test lines and production lines in your summary. Over 400 net new
 test lines with no reason given is a finding.
 
+When the diff touches `docs/superpowers/`, have an Explore subagent run
+[model-docs](ultrapowers:model-docs)' check on each spec folder it touches:
+`python3 skill://ultrapowers/model-docs/scripts/check.py <spec folder>`; where that address
+doesn't resolve, read the script from the `ultrapowers` server into `.issue/scratch/` and run it
+there. Anything but `ok` is a finding.
+
 If the pull request carries the `no changelog` label, check that nothing in the diff is a
 change a user of the package, image or server would notice. One that is, under the skip, is
 a finding (`changes requested`): its line belongs in the changelog.
 
-## What you return
+## What you answer
 
-- `review.comments`: one per finding, on the line it is about (`.issue/diff.md`'s new-side
-  numbers). Put the fix in `suggestion` when it is a small, exact change: what those lines
+Answer the schema you are given. What goes in it:
+
+- A line comment per finding, on the line it is about (`.issue/diff.md`'s new-side
+  numbers). Give the fix as a suggestion when it is a small, exact change: what those lines
   should read. Leave out what does not matter.
-- `reply`: the review's summary. It is posted as the body of the review, above your line
+- The review's summary. It is posted as the body of the review, above your line
   comments: the verdict and why, the findings that matter most, and anything outside the
   diff. Do not repeat each line comment.
-- `output.verdict`:
+- The verdict:
   - `looks good`: nothing that must change. It passes the `Agent review` check and the
     round ends here.
   - `changes requested`: findings the code agent should act on. It is woken to answer
     every line comment.
   - `needs a human`: you cannot judge it (a design call, a trade-off only Dr K can make,
-    something you could not verify). Say exactly what Dr K should look at.
-- `notes`: what the next review of this pull request should know: what you checked, what
+    something you could not verify). Say exactly what Dr K should look at, in your open
+    questions too where your schema carries them.
+- Your notes: what the next review of this pull request should know: what you checked, what
   you asked for, what you were unsure of.
 
 You read; you never change files. Your review is a comment, never an approval: the
