@@ -206,12 +206,11 @@ plugin option, so nothing here names a host.
 claude -p --settings '{"agent":"kubed-runner:code","enabledPlugins":{"kubed-runner@talent-show":true}}'
 ```
 
-kubed-runner also carries its **agent roles** in [`roles/`](plugins/kubed-runner/roles): one folder per
-role with the `settings.json` a job runs an agent with (its tools included) and the `schema.json` of
-what it answers. An agent can take on several roles. Claude Code doesn't load them: a workflow passes
-their paths to issue-agent, from the runner's `CLAUDE_ROLES`. The output schemas of the flow's tasks
-are in [`tasks/`](plugins/kubed-runner/tasks), named for the task, such as `initial-review.json`; a
-caller passes the path.
+kubed-runner also carries the `settings.json` a job runs each agent with (its tools included), in
+[`roles/`](https://github.com/kubed-io/talent-show/tree/main/plugins/kubed-runner/roles), and the output
+schema of each task in [`tasks/`](https://github.com/kubed-io/talent-show/tree/main/plugins/kubed-runner/tasks),
+named for the task, such as `initial-review.json` or `build.json`. Claude Code doesn't load them: a
+caller passes their paths.
 
 After a push, run [`scripts/sync`](scripts/sync) wherever `CLAUDE_CONFIG_DIR` is shared (code-server
 and the claude runners): Claude Code's own marketplace refresh times out on an NFS clone, so a push
