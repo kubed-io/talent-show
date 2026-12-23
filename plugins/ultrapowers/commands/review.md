@@ -1,7 +1,7 @@
 ---
 description: Review this pull request, the whole branch against its base, as superpowers' code reviewer, with a security review by a subagent.
 ---
-Review this pull request: the whole branch against its base (`main`, or the family branch `issue-<N>` for a sub-issue's change), as `skill://superpowers/requesting-code-review/SKILL.md`'s code reviewer does, against the plan it was built from and the linked issue's notes. A fix with no plan is reviewed against the bug report in those notes.
+Review this pull request: the whole branch against its base (`main`, or the family branch `issue-<N>` for a sub-issue's change), as `skill://superpowers/requesting-code-review/SKILL.md`'s code reviewer does, against the plan it was built from and the linked issue's notes. A fix with no plan is reviewed against the bug report in those notes. A change to a spec folder is also judged against the folder's contract, its README, by [model-docs](ultrapowers:model-docs).
 
 Judge every new or changed test by `skill://testing/test-suite/test-audit/SKILL.md`'s junk patterns and retention bar (the `testing` server): one that proves nothing another test doesn't is a finding, with the keeper named.
 

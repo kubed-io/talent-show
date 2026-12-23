@@ -9,6 +9,8 @@ A round takes one or more repositories from "the docs exist" to "a stranger want
 one line that says why it stands out, a README that sells and links, a wiki that explains, and
 commands that run. Nothing the software does changes.
 
+Specs under `docs/superpowers/` are not the round's: [model-docs](ultrapowers:model-docs) shapes them.
+
 You are the lead. You decide the one-liners, set the rules, hand out the work and read every diff
 at the end. Subagents do the reading and the writing.
 
