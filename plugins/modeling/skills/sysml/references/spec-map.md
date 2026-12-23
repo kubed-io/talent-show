@@ -31,6 +31,8 @@ sysml|kerml|sysml1|sysml-v1-to-v2` searches each one.
 | 8.3 | [Abstract Syntax](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=287) | 287 |
 | 8.4 | [Semantics](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=426) | 426 |
 | 9 | [Model Libraries](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=493): Systems Library, quantities and units (p608), geometry, analysis, requirement derivation | 493 |
+| 9.3 | [Metadata Domain Library](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=552): `Issue`, `Rationale`, `Refinement`, `StatusInfo` and `StatusKind`, risk | 552 |
+| 9.6 | [Requirement Derivation Domain Library](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=578): `Derivation` | 578 |
 | Annex A | [Example Model](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=667): one vehicle model through every concept | 667 |
 
 ## KerML 1.0
@@ -56,6 +58,7 @@ sysml|kerml|sysml1|sysml-v1-to-v2` searches each one.
 |---|---|---|
 | 4 | [Language Architecture](https://www.omg.org/spec/SysML/1.7/PDF#page=37): a UML 2.5.1 profile, and the diagrams (§4.5) | 37 |
 | 7 | [Model Elements](https://www.omg.org/spec/SysML/1.7/PDF#page=51) | 51 |
+| 7.1.1 | [View and Viewpoint](https://www.omg.org/spec/SysML/1.7/PDF#page=51) | 51 |
 | 8 | [Blocks](https://www.omg.org/spec/SysML/1.7/PDF#page=63) | 63 |
 | 9 | [Ports and Flows](https://www.omg.org/spec/SysML/1.7/PDF#page=107) | 107 |
 | 10 | [Constraint Blocks](https://www.omg.org/spec/SysML/1.7/PDF#page=143) | 143 |
@@ -65,6 +68,7 @@ sysml|kerml|sysml1|sysml-v1-to-v2` searches each one.
 | 17 | [Profiles & Model Libraries](https://www.omg.org/spec/SysML/1.7/PDF#page=215) | 215 |
 | Annex A | [Diagrams](https://www.omg.org/spec/SysML/1.7/PDF#page=225) | 225 |
 | Annex C | [Deprecated Elements and Migration](https://www.omg.org/spec/SysML/1.7/PDF#page=241) | 241 |
+| Annex D | [Sample Problem](https://www.omg.org/spec/SysML/1.7/PDF#page=251): one example model rendered as diagrams, with requirement tables and views | 251 |
 
 ## Other sources
 

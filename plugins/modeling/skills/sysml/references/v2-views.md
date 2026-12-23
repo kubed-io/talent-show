@@ -54,6 +54,12 @@ notation shall support ([§9.2.20.1, page 545](https://www.omg.org/spec/SysML/2.
 The Views library gives four standard renderings: `asTreeDiagram`,
 `asInterconnectionDiagram`, `asTextualNotation` and `asElementTable`
 ([§9.2.19.2, page 539](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=539)).
+`asElementTable` has one row per exposed element and one column per `columnView`, in order
+([page 539](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=539),
+[page 540](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=540)).
+The library's `View` has `subviews`, `viewpointSatisfactions` and `viewRendering`
+([§9.2.19.2.10, page 543](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=543)).
+
 Table 25 draws a general view, a tree view, a nested view, a table view and matrix views
 ([page 187](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=187)).
 
@@ -92,6 +98,22 @@ view vehiclePartsTree : PartsTreeView {
 
 Adapted from [A.11, pages 687–688](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=687);
 `subject;` added, see Known issues.
+
+## A view as a document
+
+- Nested view usages can render as a document: each nested view is a section, in order
+  ([§7.26.1, page 181](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=181)).
+- A view and its rendering can keep a correspondence between model elements and the
+  elements of the artifact
+  ([§7.26.1, page 181](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=181)).
+  A diagram cell that names the IDs it draws is that correspondence.
+- v1 viewpoints carry `purpose`, `presentation`, `method` and `language` as attributes
+  ([v1-diagrams.md](v1-diagrams.md#views-and-viewpoints)); v2 viewpoints carry none of
+  them. The spec's own example states the rule as a `require constraint` with a `doc`
+  ([§7.26.3, page 185](https://www.omg.org/spec/SysML/2.0/Language/PDF#page=185)).
+  When migrating, put those strings in a `doc` or in metadata.
+- Writing a Markdown spec file as a view, with a viewpoint line at its top: the
+  [model-to-docs.md](model-to-docs.md) reference.
 
 ## Graphical and textual notation
 
