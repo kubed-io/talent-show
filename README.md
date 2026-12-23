@@ -82,57 +82,58 @@ checked against its specification.
 
 ## ⚡ ultrapowers
 
-The turns of an issue-to-pull-request agent flow, as prompts on top of
-[superpowers](https://github.com/obra/superpowers). Each one starts a turn from an event with no words
-of its own: a label, a push, a review, red checks.
+Everything written, on top of [superpowers](https://github.com/obra/superpowers): the turns of an
+issue-to-pull-request agent flow, and the docs and prose an agent leaves behind.
 
-- **From issue to plan.** `spec-draft` drafts the spec by brainstorming; `spec-approved` writes the
-  plan of record by writing-plans.
-- **A task at a time.** `plan-approved` and `next-task` build the plan by subagent-driven
-  development, one task per turn.
-- **Answers, not excuses.** `checks-failed` debugs red checks; `review-came-in` answers every open
-  review thread by receiving-code-review.
-- **A review with a security pass.** `review` reviews the whole branch, after a subagent
-  security-reviews the diff.
-- **A bug, assessed, then fixed.** `debug-report` finds what happens and why by systematic
-  debugging, from the code and the live system, and reports the evidence, the cause and a fix;
-  `fix-approved` builds that fix test-first once the report is approved, with no plan.
-- **One issue, in parts.** `make-sub-issue` writes a sub-issue Dr K accepted, as its form asks;
-  `sub-issue` starts one; `sub-issue-added` fits in one Dr K added; `sub-issue-closed` reviews
-  what merged and realigns the family when one closes.
-- **A family that runs itself.** `review-sub-issue` reviews a sub-issue's change, and a pass merges
-  it into the family's branch; `sub-issue-reported` reads a sub-issue's report, or a stalled
-  review, and decides what's next, approving specs and plans for Dr K; `parent-message` answers
-  the parent on a sub-issue.
-- **Renovate, followed up.** `renovate-opened` works out what a bump needs beyond the version,
-  makes it and proves the build diff, then approves or asks; `renovate-comment` answers Dr K and
-  changes what he asked; `renovate-updated` redoes the follow-up after Renovate pushes.
-
-[`plugins/ultrapowers`](plugins/ultrapowers/commands)
-
----
-
-## 🧹 tidy
-
-Cleanup for what an agent wrote: the code, the comments, and the face a project shows a stranger.
-
+- **The flow's turns.** Each prompt starts a turn from an event with no words of its own: a label,
+  a push, a review, red checks. `spec-draft` and `spec-approved` take an issue to a spec and a
+  plan; `plan-approved` and `next-task` build it a task at a time; `checks-failed`,
+  `review-came-in` and `review` answer checks and reviews, with a subagent's security pass;
+  `debug-report` and `fix-approved` assess a bug, then fix it test-first.
+- **Issues in parts, and Renovate.** `make-sub-issue`, `sub-issue`, `sub-issue-added`,
+  `sub-issue-closed`, `review-sub-issue`, `sub-issue-reported` and `parent-message` carry an
+  issue through its sub-issues. `renovate-opened`, `renovate-comment` and `renovate-updated`
+  finish what a version bump needs.
 - **`natural-writing`**: comments, docstrings, commit messages, pull requests, READMEs and specs
   written for the person who reads them. It leaves the catalogue of machine habits to
   [humanizer](https://github.com/blader/humanizer) and keeps the ones only developer text has.
-- **`python-refactor`**: restructuring Python without changing what it does, with a script that
-  proves the code is the same.
 - **`docs-round`**: a pass over a project's one-line description, README, wiki and CONTRIBUTING.
   It starts by running every command the docs show, in a clean environment, so a broken example
-  isn't rewritten into a better sentence. It ships a link checker that finds dead links, pages
-  nothing reaches and brands nobody linked.
-- **Three subagents for a round.** `tidy:doc-tester` runs the commands and writes the ledger,
-  `tidy:docs-lead` writes the README and reshapes the wiki, `tidy:wiki-writer` rewrites the guides
-  page by page.
-- **Prompts.** `/tidy:docs-round`, `test-doc-commands`, `one-liner` and `check-links`.
-- **Rules.** House rules for every change, and rules that load with the file they are about:
-  YAML, kustomize patches, a README, a package's description, a wiki page.
+  isn't rewritten into a better sentence. Three subagents share the work (`doc-tester`,
+  `docs-lead`, `wiki-writer`), and a link checker finds dead links, pages nothing reaches and
+  brands nobody linked.
+- **Prompts.** `/ultrapowers:docs-round`, `test-doc-commands`, `one-liner` and `check-links`.
+- **Rules.** House rules for every change, and rules that load with the file they are about: a
+  README, a package's description, a wiki page.
 
-[`plugins/tidy`](plugins/tidy/skills)
+[`plugins/ultrapowers`](https://github.com/kubed-io/talent-show/tree/main/plugins/ultrapowers)
+
+---
+
+## 💻 coding
+
+Languages and code, one skill per language, and the home for coding work no other plugin owns.
+
+- **`yaml`**: block style, two-space indents, list dashes at their key's column, quotes only where
+  YAML needs them, and a [yamllint](https://github.com/adrienverge/yamllint) config that holds it.
+- **`python-refactor`**: restructuring Python without changing what it does, with a script that
+  proves the code is the same.
+
+[`plugins/coding`](https://github.com/kubed-io/talent-show/tree/main/plugins/coding)
+
+---
+
+## ☸️ kubernetes
+
+[Kubernetes](https://kubernetes.io) manifests as a language of their own, built on coding's
+`yaml` skill.
+
+- **`yaml`**: keys as the API spells them,
+  [kustomize](https://github.com/kubernetes-sigs/kustomize) layout and components, JSON6902
+  patches only (never a strategic merge patch), and `replacements:` for edits by name.
+- **A rule** that loads with every `kustomization.yaml`.
+
+[`plugins/kubernetes`](https://github.com/kubed-io/talent-show/tree/main/plugins/kubernetes)
 
 ---
 

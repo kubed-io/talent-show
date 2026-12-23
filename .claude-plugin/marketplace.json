@@ -37,13 +37,20 @@
     {
       "name": "ultrapowers",
       "source": "./plugins/ultrapowers",
-      "description": "The turns of an issue-to-pull-request agent flow, as prompts on top of superpowers: draft the spec, plan once it is approved, build the plan a task at a time, answer failed checks and reviews, review the change with a security pass by a subagent, assess a bug without fixing it, carry an issue through its sub-issues, and follow up a Renovate pull request.",
+      "description": "Everything written, on top of superpowers. The turns of an issue-to-pull-request agent flow: draft the spec, plan once it is approved, build the plan a task at a time, answer failed checks and reviews, review the change with a security pass by a subagent, assess a bug and build its fix once the report is approved, carry an issue through its sub-issues, and follow up a Renovate pull request. The docs and the writing: natural-writing for comments, commit messages, pull requests, READMEs and specs that read like a careful engineer wrote them; docs-round for a project's one-liner, README, wiki and commands, tested and rewritten in one pass, with three subagents (doc-tester, docs-lead, wiki-writer), four prompts and a link checker; and house rules, with rules by file for READMEs, package descriptions and wiki pages.",
       "category": "development",
       "keywords": [
         "superpowers",
         "agents",
         "github",
-        "pull-requests"
+        "pull-requests",
+        "writing",
+        "comments",
+        "commit-messages",
+        "docs",
+        "readme",
+        "wiki",
+        "rules"
       ]
     },
     {
@@ -69,21 +76,31 @@
       ]
     },
     {
-      "name": "tidy",
-      "source": "./plugins/tidy",
-      "description": "Cleanup and docs skills for work an agent wrote. natural-writing: comments, docstrings, commit messages, pull requests, READMEs and specs that read like a careful engineer wrote them. python-refactor: restructuring Python without changing what it does. docs-round: a project's one-liner, README, wiki and commands, tested and rewritten as one pass, with three subagents (doc-tester, docs-lead, wiki-writer), four prompts and a link checker. Rules: house rules, and rules by file for YAML, kustomize patches, READMEs, package descriptions and wiki pages.",
+      "name": "coding",
+      "source": "./plugins/coding",
+      "description": "Languages and code, and the catch-all for coding work no other plugin owns. yaml: block style, indentation, quoting, long descriptions and linting with yamllint. python-refactor: restructuring Python without changing what it does, with a script that proves the code is the same. A rule points every YAML file at the yaml skill.",
       "category": "development",
       "keywords": [
-        "writing",
-        "comments",
-        "docstrings",
-        "refactoring",
-        "python",
-        "rules",
+        "coding",
         "yaml",
+        "yamllint",
+        "python",
+        "refactoring",
+        "rules"
+      ]
+    },
+    {
+      "name": "kubernetes",
+      "source": "./plugins/kubernetes",
+      "description": "Kubernetes manifests as a language of their own. yaml: keys as the schema spells them, kustomize layout and components, JSON6902 patches only (never a strategic merge patch), and replacements for edits by name. It builds on coding's yaml skill for YAML itself. A rule points every kustomization.yaml at it.",
+      "category": "development",
+      "keywords": [
+        "kubernetes",
         "kustomize",
-        "docs",
-        "readme"
+        "json6902",
+        "manifests",
+        "yaml",
+        "rules"
       ]
     },
     {

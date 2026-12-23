@@ -1,0 +1,24 @@
+{
+  "name": "kubernetes",
+  "displayName": "Kubernetes",
+  "description": "Kubernetes manifests as a language of their own. yaml: keys as the schema spells them, kustomize layout and components, JSON6902 patches only (never a strategic merge patch), and replacements for edits by name. It builds on coding's yaml skill for YAML itself. A rule points every kustomization.yaml at it.",
+  "version": "0.1.0",
+  "author": {
+    "name": "kubed-io",
+    "url": "https://github.com/kubed-io"
+  },
+  "homepage": "https://github.com/kubed-io/talent-show/tree/main/plugins/kubernetes",
+  "repository": "https://github.com/kubed-io/talent-show",
+  "license": "MIT",
+  "keywords": [
+    "kubernetes",
+    "kustomize",
+    "json6902",
+    "manifests",
+    "yaml",
+    "rules"
+  ],
+  "dependencies": [
+    "coding"
+  ]
+}
