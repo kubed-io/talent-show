@@ -1,3 +1,4 @@
 stuff/
 *-workspace/
 evals/results/
+__pycache__/
