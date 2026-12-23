@@ -212,6 +212,9 @@ schema of each task in [`tasks/`](https://github.com/kubed-io/talent-show/tree/m
 named for the task, such as `initial-review.json` or `build.json`. Claude Code doesn't load them: a
 caller passes their paths. The keys the agent flow's tasks share are written once, in
 [`envelope.json`](https://github.com/kubed-io/talent-show/tree/main/plugins/kubed-runner/envelope.json).
+A task of the agent flow has its prompt beside its schema, under the same name, in
+[`commands/`](https://github.com/kubed-io/talent-show/tree/main/plugins/kubed-runner/commands):
+`/kubed-runner:plan` goes with `tasks/plan.json`.
 
 After a push, run [`scripts/sync`](scripts/sync) wherever `CLAUDE_CONFIG_DIR` is shared (code-server
 and the claude runners): Claude Code's own marketplace refresh times out on an NFS clone, so a push

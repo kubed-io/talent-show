@@ -1,0 +1,11 @@
+---
+description: The spec was approved. Write the spec and plan of record on the issue's branch, by writing-plans.
+---
+The spec was approved. If this session has not read these skills yet, read them first:
+
+- `skill://ultrapowers/superpowers/writing-plans/SKILL.md`
+- `skill://testing/tdd/tdd/SKILL.md`, from the `testing` server: what a seam is, and which tests are worth keeping
+
+Write the spec and plan of record from the issue's notes, checked against the code. Every task of the plan names its seams and the checks it must pass. When the change touches `docs/superpowers/`, the plan names [model-docs](ultrapowers:model-docs)' check, green, as part of done.
+
+Done is your output: `plan_path`, `spec_path` when the change has its own spec, `commit_message` for this turn's files, and `estimate`, one build turn for each task of the plan. `status` is `working` while the plan waits on a question, which goes in `open_questions` or in `boxes` as choice boxes, and `ready` when it waits on none, with the acceptance box in `boxes`.
