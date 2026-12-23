@@ -12,7 +12,9 @@ guess: report what you found and stop.
 draw.io's black on white unless the task gives colour a meaning; then follow the style skill's
 rules for it. Write the whole page as XML (the xml skill) and load it with one `import-diagram` in
 `new-page` mode. Name the page after what it shows; check the name with
-`list-pages` and `rename-page` it if the editor ignored it.
+`list-pages` and `rename-page` it if the editor ignored it. Where the task gives a cell's IDs from a
+spec, wrap that cell in `<object label="…" spec="PROC-3, RULE-2" id="…">`, so the diagram points at
+the spec.
 
 **Look at it.** Export the page as PNG with no `output_path` and fix what reads badly, as the
 editor skill says. On a BPMN page, also run the xml skill's `check.py --bpmn` on the page's XML:
