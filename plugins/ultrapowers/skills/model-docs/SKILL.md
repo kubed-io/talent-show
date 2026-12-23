@@ -30,7 +30,9 @@ first contradiction a folder grows.
 ## One file or a folder
 
 A small area keeps one `spec.md`: a viewpoint line, then one section per model in the table's
-order, vocabulary first. Twenty requirements in one area need no folder.
+order, vocabulary first, and a requirements section last. The requirements section is the table
+that names what satisfies and what verifies each ID, *(proposed)* rows included, even when nothing
+is built yet: it is where the gaps show. Twenty requirements in one area need no folder.
 
 Split when a model outgrows a screen, or when it gets a diagram page of its own. The model then
 moves to the file the table names, keeps its IDs, and the folder gains a README: its contract,
