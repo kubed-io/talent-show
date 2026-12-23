@@ -129,7 +129,11 @@ def test_a_review_that_is_stuck_gives_no_verdict():
 
 @pytest.mark.parametrize("task", [*NEW_FLOW, "initial-review", "plan"])
 def test_a_new_flow_task_has_a_prompt_of_its_name_in_ultrapowers(task):
-    assert (PLUGIN.parent / "ultrapowers" / "commands" / f"{task}.md").is_file()
+    prompt = PLUGIN.parent / "ultrapowers" / "commands" / f"{task}.md"
+    assert prompt.is_file()
+    # served over MCP, $ARGUMENTS holds the first word alone: the prompt points at the words
+    # after its name instead
+    assert "$ARGUMENTS" not in prompt.read_text()
 
 
 @pytest.mark.parametrize("task", CARRIERS)
