@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import type { Listed } from './agents.ts'
 import { qualified, servedSkill, skillAnswer, unknownSkill } from './skills.ts'
 
 test('a qualified name is plugin and skill; anything else is not one', () => {
@@ -18,9 +19,10 @@ test('only an unknown name counts; a refusal does not', () => {
 })
 
 test("a plugin's skill is found as its own library and as a folder in another, its own first", () => {
-  const listings: [string, string[]][] = [
-    ['drawio', ['skill://kb/drawio/style/SKILL.md', 'skill://kb/drawio/modeling/uml/SKILL.md', 'skill://kb/drawio/style/references/style.md']],
-    ['kb', ['skill://modeling/uml/SKILL.md', 'skill://tidy/house/SKILL.md']],
+  const rows = (...uris: string[]) => uris.map(uri => ({ uri }))
+  const listings: [string, Listed[]][] = [
+    ['drawio', rows('skill://kb/drawio/style/SKILL.md', 'skill://kb/drawio/modeling/uml/SKILL.md', 'skill://kb/drawio/style/references/style.md')],
+    ['kb', rows('skill://modeling/uml/SKILL.md', 'skill://tidy/house/SKILL.md')],
   ]
   expect(servedSkill(listings, { plugin: 'drawio', skill: 'style' })).toEqual([{ server: 'drawio', uri: 'skill://kb/drawio/style/SKILL.md' }])
   expect(servedSkill(listings, { plugin: 'modeling', skill: 'uml' })).toEqual([
@@ -28,7 +30,37 @@ test("a plugin's skill is found as its own library and as a folder in another, i
     { server: 'drawio', uri: 'skill://kb/drawio/modeling/uml/SKILL.md' },
   ])
   expect(servedSkill(listings, { plugin: 'drawio', skill: 'xml' })).toEqual([])
-  expect(servedSkill([['x', ['prompt://drawio/style/SKILL.md']]], { plugin: 'drawio', skill: 'style' })).toEqual([])
+  expect(servedSkill([['x', rows('prompt://drawio/style/SKILL.md')]], { plugin: 'drawio', skill: 'style' })).toEqual([])
+})
+
+test('a row that names its plugin is found by that name, wherever the library put it', () => {
+  // A library's main plugin sits at the library's own name: `ultrapowers` here, not `kit`.
+  const listings: [string, Listed[]][] = [
+    ['kb', [
+      { uri: 'skill://kb/ultrapowers/model-docs/SKILL.md', plugin: 'kit' },
+      { uri: 'skill://kb/ultrapowers/superpowers/brainstorming/SKILL.md', plugin: 'superpowers' },
+      { uri: 'skill://kb/ultrapowers/model-docs/references/folder-contract.md' },
+    ]],
+  ]
+  expect(servedSkill(listings, { plugin: 'kit', skill: 'model-docs' })).toEqual([
+    { server: 'kb', uri: 'skill://kb/ultrapowers/model-docs/SKILL.md' },
+  ])
+  // The plugin it names is the answer: the path no longer guesses past it.
+  expect(servedSkill(listings, { plugin: 'ultrapowers', skill: 'model-docs' })).toEqual([])
+  expect(servedSkill(listings, { plugin: 'superpowers', skill: 'brainstorming' })).toEqual([
+    { server: 'kb', uri: 'skill://kb/ultrapowers/superpowers/brainstorming/SKILL.md' },
+  ])
+})
+
+test("a row that names no plugin, from a server older than quick-mcp 0.16, is guessed from its path", () => {
+  const listings: [string, Listed[]][] = [
+    ['old', [{ uri: 'skill://drawio/style/SKILL.md' }]],
+    ['new', [{ uri: 'skill://kb/drawio/style/SKILL.md', plugin: 'drawio' }]],
+  ]
+  expect(servedSkill(listings, { plugin: 'drawio', skill: 'style' })).toEqual([
+    { server: 'old', uri: 'skill://drawio/style/SKILL.md' },
+    { server: 'new', uri: 'skill://kb/drawio/style/SKILL.md' },
+  ])
 })
 
 test('the answer says where the skill came from, then the skill, then any arguments', () => {

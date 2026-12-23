@@ -1,6 +1,8 @@
 // A skill linked by name, `[style](drawio:style)`, that no installed plugin has: Claude Code
 // answers the Skill tool "Unknown skill", and a connected server may serve that very skill.
 
+import type { Listed } from './agents.ts'
+
 export type Qualified = { plugin: string; skill: string }
 export type Served = { server: string; uri: string }
 
@@ -20,19 +22,21 @@ export function unknownSkill(r: any): boolean {
   return /Unknown skill/i.test(String(r.deny ?? r.text ?? r.result ?? ''))
 }
 
-// The served `SKILL.md`s that are the plugin's skill: `…/<plugin>/<skill>/SKILL.md`. That is
-// the plugin as a library of its own (`skill://drawio/style/SKILL.md`, behind a gateway
-// `skill://kb/drawio/style/SKILL.md`) or as a folder in another library
-// (`skill://kb/drawio/modeling/uml/SKILL.md`). Shortest first, so its own library wins.
-export function servedSkill(listings: Iterable<[string, string[]]>, q: Qualified): Served[] {
+// The served `SKILL.md`s that are the plugin's skill. A row that names its plugin
+// (`_meta["io.kubed/skill"]`, quick-mcp 0.16) is that plugin's, wherever its library put it:
+// a library's main plugin sits at the library's own name. A row that names none, from an older
+// server, is guessed from its path, `…/<plugin>/<skill>/SKILL.md`: the plugin as a library of its
+// own (`skill://drawio/style/SKILL.md`, behind a gateway `skill://kb/drawio/style/SKILL.md`) or
+// as a folder in another (`skill://kb/drawio/modeling/uml/SKILL.md`). Shortest first, so its own
+// library wins.
+export function servedSkill(listings: Iterable<[string, Listed[]]>, q: Qualified): Served[] {
   const found: Served[] = []
-  for (const [server, uris] of listings) {
-    for (const uri of uris) {
+  for (const [server, rows] of listings) {
+    for (const { uri, plugin } of rows) {
       if (!uri.startsWith('skill://')) continue
       const parts = uri.slice('skill://'.length).split('/')
-      if (parts.length >= 3 && parts.at(-1) === 'SKILL.md' && parts.at(-2) === q.skill && parts.at(-3) === q.plugin) {
-        found.push({ server, uri })
-      }
+      if (parts.length < 2 || parts.at(-1) !== 'SKILL.md' || parts.at(-2) !== q.skill) continue
+      if (plugin === undefined ? parts.at(-3) === q.plugin : plugin === q.plugin) found.push({ server, uri })
     }
   }
   return found.sort((a, b) => a.uri.split('/').length - b.uri.split('/').length)

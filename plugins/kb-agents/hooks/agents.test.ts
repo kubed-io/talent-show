@@ -6,7 +6,7 @@ import {
   indexRows,
   indexUris,
   inScope,
-  listedUris,
+  listedRows,
   many,
   namespaceOf,
   persistedPath,
@@ -78,8 +78,12 @@ test('the namespaces option narrows the indexes read', async () => {
 test('a long answer is read from the file it was saved to', async () => {
   expect(persistedPath('<persisted-output>\nOutput too large (71.6KB). Full output saved to: /c/t/x.txt\n')).toBe('/c/t/x.txt')
   expect(persistedPath('[{"uri":"a"}]')).toBe(undefined)
-  expect(listedUris('[{"uri":"a"},{"name":"no uri"}]')).toEqual(['a'])
-  expect(listedUris('No resources found. MCP servers may still provide tools even if they have no resources.')).toEqual([])
+  expect(listedRows('[{"uri":"a"},{"name":"no uri"}]')).toEqual([{ uri: 'a' }])
+  expect(listedRows(JSON.stringify([
+    { uri: 'skill://kb/x/s/SKILL.md', _meta: { 'io.kubed/skill': { plugin: 'x' }, fastmcp: { tags: [] } } },
+    { uri: 'skill://kb/x/t/SKILL.md', _meta: { 'io.kubed/skill': { plugin: 7 } } },
+  ]))).toEqual([{ uri: 'skill://kb/x/s/SKILL.md', plugin: 'x' }, { uri: 'skill://kb/x/t/SKILL.md' }])
+  expect(listedRows('No resources found. MCP servers may still provide tools even if they have no resources.')).toEqual([])
 })
 
 test("an index's rows are its agent files", async () => {

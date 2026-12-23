@@ -5,7 +5,8 @@ import {
   indexRows,
   indexUris,
   inScope,
-  listedUris,
+  listedRows,
+  type Listed,
   type Options,
   LIST_RESOURCES,
   persistedPath,
@@ -61,7 +62,7 @@ import { qualified, servedSkill, skillAnswer, unknownSkill } from './skills.ts'
 // The servers that connected, by the name /mcp lists.
 const connected = new Set<string>()
 // Each server's listed URIs at its last load: where a skill file may be read.
-const listings = new Map<string, string[]>()
+const listings = new Map<string, Listed[]>()
 // The agent types registered, and the server each came from. First server wins a name.
 const roster = new Map<string, string>()
 // The index each registered type was listed in, as `<server> <index URI>`.
@@ -117,11 +118,11 @@ async function readResource($: any, server: string, uri: string): Promise<string
   return resourceText(await toolText($, r), uri)
 }
 
-async function listServer($: any, server: string): Promise<string[]> {
+async function listServer($: any, server: string): Promise<Listed[]> {
   const r = await $.tool.call({ tool: 'ListMcpResourcesTool', server })
   // An error is the server's answer, not a listing still on its way: no use waiting for it.
   if (r.deny || r.isError) throw new Error(`listing refused: ${String(r.deny ?? r.text).slice(0, 200)}`)
-  return listedUris(await toolText($, r))
+  return listedRows(await toolText($, r))
 }
 
 // The session has no ListMcpResourcesTool until a server that serves resources has connected:
@@ -301,18 +302,19 @@ async function pollServer(
   left: string[],
 ) {
   for (;;) {
-    let uris: string[]
+    let rows: Listed[]
     try {
-      uris = await listServer($, server)
+      rows = await listServer($, server)
     } catch (err) {
       if (!toolMissing(err)) {
         loaded.problems.push(`${server}: ${(err as Error).message}`)
         return
       }
-      uris = [] // no server serving resources has connected yet: not listed, so far
+      rows = [] // no server serving resources has connected yet: not listed, so far
     }
+    const uris = rows.map(r => r.uri)
     if (uris.length) {
-      listings.set(server, uris)
+      listings.set(server, rows)
       loaded.listed.push(server)
       if (indexUris(uris).length) clock.lastNew = await $.clock.now()
       const { found, problems, indexed, rules } = await loadServer($, o, server, uris)
@@ -537,14 +539,14 @@ async function scratchRoot($: any): Promise<string> {
 // The schemes a Bash command's URIs are fetched for: the ones this session's servers list or
 // were read under, and kubed's unlisted kinds.
 function schemes(): Set<string> {
-  return servedSchemes([...[...listings.values()].flat(), ...learned.keys()])
+  return servedSchemes([...[...listings.values()].flat().map(r => r.uri), ...learned.keys()])
 }
 
 // The server learned for it, else those whose listing serves its top folder, else every server
 // that served agents, else every connected one.
 async function fetchResource($: any, uri: string): Promise<{ text: string; via: string }> {
   const top = topKey(uri)
-  const listed = [...listings].filter(([, uris]) => uris.some(u => under(top, u))).map(([s]) => s)
+  const listed = [...listings].filter(([, rows]) => rows.some(r => under(top, r.uri))).map(([s]) => s)
   const order = [lookup(learned, uri), ...listed, ...new Set(roster.values()), ...connected]
   const problems: string[] = []
   for (const server of new Set(order.filter((s): s is string => !!s))) {
@@ -562,7 +564,7 @@ async function fetchResource($: any, uri: string): Promise<{ text: string; via: 
 // A prompt:// URI's text, from the servers whose listing serves its namespace, else those that
 // served agents, else every connected one.
 async function readPrompt($: any, ref: PromptRef): Promise<string> {
-  const listed = [...listings].filter(([, uris]) => uris.some(u => servesNamespace(u, ref))).map(([s]) => s)
+  const listed = [...listings].filter(([, rows]) => rows.some(r => servesNamespace(r.uri, ref))).map(([s]) => s)
   const problems: string[] = []
   for (const server of new Set([...listed, ...roster.values(), ...connected])) {
     try {

@@ -82,8 +82,14 @@ export function persistedPath(text: string): string | undefined {
   return /saved to: (\S+)/.exec(text)?.[1]
 }
 
-// The URIs a ListMcpResourcesTool answer holds; none for "No resources found".
-export function listedUris(text: string): string[] {
+// The key of a SKILL.md row's `_meta` that names the plugin serving the skill (quick-mcp 0.16).
+export const SKILL_META = 'io.kubed/skill'
+
+// A listed resource: its URI, and for a plugin's SKILL.md the plugin its row names.
+export type Listed = { uri: string; plugin?: string }
+
+// The rows a ListMcpResourcesTool answer holds; none for "No resources found".
+export function listedRows(text: string): Listed[] {
   let rows: unknown
   try {
     rows = JSON.parse(text)
@@ -91,7 +97,12 @@ export function listedUris(text: string): string[] {
     return []
   }
   if (!Array.isArray(rows)) return []
-  return rows.map((r: any) => r?.uri).filter((u: unknown): u is string => typeof u === 'string')
+  return rows
+    .filter((r: any) => typeof r?.uri === 'string')
+    .map((r: any) => {
+      const plugin = r._meta?.[SKILL_META]?.plugin
+      return typeof plugin === 'string' ? { uri: r.uri, plugin } : { uri: r.uri }
+    })
 }
 
 const ADDRESS = /^(?:([a-z][a-z0-9.-]*)\+)?(skill|agent|rule):\/\/([^?#]+)$/
