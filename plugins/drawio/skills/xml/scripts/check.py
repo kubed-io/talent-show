@@ -15,6 +15,9 @@ flow of a splitting exclusive or inclusive gateway has a condition label or is t
 Samples in a key are skipped: shapes inside a container whose id or label says key or legend, and,
 on a page with pools, unjoined shapes and message flows outside every pool.
 
+An edge inside a pool, lane or container whose waypoint falls outside it is reported: its waypoints
+were written in page coordinates, not its parent's.
+
 Prints one line per problem and exits 1, or prints "ok" and exits 0.
 """
 import base64
@@ -166,7 +169,7 @@ def bpmn(model, rows):
         """A sample shape in the page's key: inside a container whose id or label says key or legend."""
         cid = by_id[cid].get("parent")
         while cid in by_id:
-            if re.search(r"\b(key|legend)\b", f"{cid} {names.get(cid, '')}", re.I):
+            if re.search(r"\b(key|legend)\b", f"{cid} {names.get(cid, '')}", re.IGNORECASE):
                 return True
             cid = by_id[cid].get("parent")
         return False
@@ -259,10 +262,22 @@ def check(name, model, allow_overlap=False, colours=False, model_rules=False):
                 missing = [e for e in ("source", "target") if not c.get(e) and f"{e}Point" not in pts]
                 if missing:
                     found.append(f"edge {cid}: no {' or '.join(missing)} cell or point")
+            holder = ids.get(parent)
+            box = holder.find("mxGeometry") if holder is not None and holder.get("vertex") == "1" else None
+            if geo is not None and box is not None:
+                w, h = float(box.get("width", 0)), float(box.get("height", 0))
+                for pt in geo.findall("Array/mxPoint"):
+                    x, y = float(pt.get("x", 0)), float(pt.get("y", 0))
+                    if not (0 <= x <= w and 0 <= y <= h):
+                        found.append(
+                            f"edge {cid}: waypoint ({x:g}, {y:g}) is outside its parent {parent!r} "
+                            f"({w:g} x {h:g}): waypoints are in the parent's coordinates"
+                        )
+                        break
         if c.get("vertex") == "1":
             if geo is None:
                 found.append(f"vertex {cid}: no geometry")
-            if re.search(r"<\s*(b|i|u|br|font|div|span)\b", label, re.I) and "html=1" not in (c.get("style") or ""):
+            if re.search(r"<\s*(b|i|u|br|font|div|span)\b", label, re.IGNORECASE) and "html=1" not in (c.get("style") or ""):
                 found.append(f"vertex {cid}: HTML in the label but no html=1 in the style")
     if colours:
         found += contrast(model, rows)
