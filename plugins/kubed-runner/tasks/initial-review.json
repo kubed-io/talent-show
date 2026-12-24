@@ -74,9 +74,17 @@
                 "type": "string",
                 "description": "The question, in one short line; the same words in each of its boxes."
               },
+              "question_key": {
+                "type": "string",
+                "description": "A short name for this question, in lower case, with a hyphen between words. The flow knows the question by it: give the same one in each of its boxes, and each time you ask it again, however you word it then, and never give it to another one."
+              },
               "answer": {
                 "type": "string",
                 "description": "The answer this box stands for, in a few words."
+              },
+              "key": {
+                "type": "string",
+                "description": "A short name for this answer, in lower case, with a hyphen between words. The flow knows the answer by it: give the same one each time you offer it again under this question, and never give it to another one."
               },
               "pick_one": {
                 "type": "boolean",
@@ -86,7 +94,9 @@
             "required": [
               "kind",
               "question",
+              "question_key",
               "answer",
+              "key",
               "pick_one"
             ]
           },
@@ -103,6 +113,10 @@
                 "type": "string",
                 "description": "The issue's title."
               },
+              "key": {
+                "type": "string",
+                "description": "A short name for this sub-issue, in lower case, with a hyphen between words. The flow knows the sub-issue by it: give the same one each time you propose it again, under another title too, and never give it to another one."
+              },
               "why": {
                 "type": "string",
                 "description": "One line: what this part is, and why it is its own issue."
@@ -118,6 +132,7 @@
             "required": [
               "kind",
               "title",
+              "key",
               "why",
               "type"
             ]
@@ -136,13 +151,18 @@
             "type": "string",
             "description": "The question or problem, in one short line."
           },
+          "key": {
+            "type": "string",
+            "description": "A short name for this question, in lower case, with a hyphen between words. The flow knows the question by it: give the same one for as long as it is open, and never give it to another one."
+          },
           "from": {
             "type": "integer",
             "description": "The sub-issue it came from, if any."
           }
         },
         "required": [
-          "text"
+          "text",
+          "key"
         ]
       }
     }

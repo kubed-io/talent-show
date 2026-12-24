@@ -46,19 +46,19 @@ OWN = {
         "status": "working",
     },
     "initial-review": {
-        "open_questions": [{"text": "Keep the old name?", "from": 12}, {"text": "Which release?"}],
+        "open_questions": [{"text": "Keep the old name?", "key": "old-name", "from": 12}, {"text": "Which release?", "key": "release"}],
         "sub_issues": [{"type": "Feature", "title": "The reader", "why": "It merges on its own."}],
         "status": "working",
     },
     "plan": {"commit_message": "Plan the reader", "plan_path": "docs/plan.md", "spec_path": "docs/spec.md", "estimate": 2, "status": "ready"},
     "review": {"verdict": "changes requested", "review": {"comments": [COMMENT]}, "summary": "The reader works.", "status": "working"},
 }
-SUB_ISSUE = {"kind": "sub-issue", "title": "The reader", "why": "It merges on its own.", "type": "Feature"}
-CHOICE = {"kind": "choice", "question": "Which store?", "answer": "Redis", "pick_one": True}
+SUB_ISSUE = {"kind": "sub-issue", "title": "The reader", "key": "reader", "why": "It merges on its own.", "type": "Feature"}
+CHOICE = {"kind": "choice", "question": "Which store?", "question_key": "store", "answer": "Redis", "key": "redis", "pick_one": True}
 FULL = {
     "status": "ready",
-    "boxes": [{"kind": "acceptance"}, CHOICE, {**CHOICE, "answer": "A file"}, SUB_ISSUE],
-    "open_questions": [{"text": "Which release?"}],
+    "boxes": [{"kind": "acceptance"}, CHOICE, {**CHOICE, "answer": "A file", "key": "file"}, SUB_ISSUE],
+    "open_questions": [{"text": "Which release?", "key": "release"}],
 }
 
 
@@ -155,7 +155,7 @@ def test_a_task_that_lost_status_from_required_has_drifted(copy):
 
 
 def test_a_review_that_is_stuck_gives_no_verdict():
-    assert accepts("review-pr", {"status": "stuck", "open_questions": [{"text": "Is the cache in scope?"}]})
+    assert accepts("review-pr", {"status": "stuck", "open_questions": [{"text": "Is the cache in scope?", "key": "cache"}]})
 
 
 @pytest.mark.parametrize("task", [*NEW_FLOW, "initial-review", "plan"])
@@ -183,6 +183,11 @@ def test_the_envelope_is_accepted_beside_the_tasks_own_keys(task):
     {"boxes": [without("pick_one", CHOICE)]},
     {"boxes": [without("question", CHOICE)]},
     {"boxes": [without("why", SUB_ISSUE)]},
+    # the flow knows a question and an option by their keys, whatever comment shows them
+    {"boxes": [without("question_key", CHOICE)]},
+    {"boxes": [without("key", CHOICE)]},
+    {"boxes": [without("key", SUB_ISSUE)]},
+    {"open_questions": [{"text": "Which release?"}]},
     {"boxes": [{**SUB_ISSUE, "type": "Epic"}]},
     {"open_questions": ["Which release?"]},
     {"verdicts": "looks good"},
