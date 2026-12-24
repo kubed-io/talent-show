@@ -156,5 +156,8 @@ is ready for his approval; where your schema carries `boxes`, your `status` is t
 the acceptance box, whether or not you propose sub-issues. Your notes and any draft are in the
 issue; the reply never repeats them.
 
+Every box is drawn under your reply from `boxes`. Write no checkbox or task list in the reply
+yourself, not even to ask for approval: it can't be ticked, and Dr K would see two.
+
 In the agent workflows, Dr K hands an issue to a pull request with the `spec approved` label. In
 any flow, never start the plan or the code yourself.

@@ -135,3 +135,6 @@ set. On a sub-issue, the reply asks no one: your questions go only in the report
 cause is found and the fix is clear, say the report is ready for Dr K's approval (`spec
 approved`, in the agent workflows); where your schema carries `boxes`, your `status` is then
 `ready`, with the acceptance box. The report is in the notes; the reply never repeats it.
+
+Every box is drawn under your reply from `boxes`. Write no checkbox or task list in the reply
+yourself, not even to ask for approval: it can't be ticked, and Dr K would see two.
