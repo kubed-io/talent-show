@@ -10,14 +10,16 @@ from jsonschema import Draft202012Validator
 
 PLUGIN = Path(__file__).resolve().parent.parent
 ENVELOPE = json.loads((PLUGIN / "envelope.json").read_text())
-# The old agent workflows read these too, so no envelope key is required in them.
+# The old agent workflows read these too.
 SHARED = ["build", "initial-review", "plan", "review"]
 NEW_FLOW = ["approve-sub-issue", "build-task", "fix", "review-pr", "write-sub-issue"]
 CARRIERS = SHARED + NEW_FLOW
+# The tasks whose ready answer waits for Dr K's approval, and what each has him approve
+APPROVED = {"initial-review": "the issue's spec or bug report", "plan": "the pull request's plan"}
 OLD_FLOW = ["assess-bug", "renovate", "spec-turn"]
 
-# What each task's agent sends without the envelope, which the workflows act on. A new-flow task
-# requires `status`, so it is here with its own keys.
+# What each task's agent sends beside `boxes` and `open_questions`, which the workflows act on.
+# The envelope requires `status`, so it is here with the task's own keys.
 COMMENT = {"path": "reader.py", "line": 12, "body": "This reads the file twice."}
 OWN = {
     "approve-sub-issue": {"decision": "message", "message": "The reader skips the cache.", "status": "working"},
@@ -41,14 +43,16 @@ OWN = {
         "done": False,
         "rerun": False,
         "no_changelog": "",
+        "status": "working",
     },
     "initial-review": {
         "report": "The homework is done.",
         "open_questions": [{"text": "Keep the old name?", "from": 12}, {"text": "Which release?"}],
         "sub_issues": [{"type": "Feature", "title": "The reader", "why": "It merges on its own."}],
+        "status": "working",
     },
-    "plan": {"commit_message": "Plan the reader", "plan_path": "docs/plan.md", "spec_path": "docs/spec.md", "estimate": 2},
-    "review": {"verdict": "looks good", "summary": "The reader works."},
+    "plan": {"commit_message": "Plan the reader", "plan_path": "docs/plan.md", "spec_path": "docs/spec.md", "estimate": 2, "status": "ready"},
+    "review": {"verdict": "looks good", "summary": "The reader works.", "status": "ready"},
 }
 SUB_ISSUE = {"kind": "sub-issue", "title": "The reader", "why": "It merges on its own.", "type": "Feature"}
 CHOICE = {"kind": "choice", "question": "Which store?", "answer": "Redis", "pick_one": True}
@@ -93,9 +97,24 @@ def test_every_task_carries_the_envelope_but_the_old_flows():
     assert sorted(p.stem for p in (PLUGIN / "tasks").glob("*.json")) == sorted(CARRIERS + OLD_FLOW)
     for task in CARRIERS:
         properties = schema(task)["properties"]
-        assert {key: properties.get(key) for key in ENVELOPE} == ENVELOPE, task
+        shared = [key for key in ENVELOPE["properties"] if key != "boxes"]
+        assert {key: properties.get(key) for key in shared} == {key: ENVELOPE["properties"][key] for key in shared}, task
     for task in OLD_FLOW:
         assert "boxes" not in schema(task)["properties"], task
+
+
+def kinds(task):
+    return {item["properties"]["kind"]["const"]: item for item in schema(task)["properties"]["boxes"]["items"]["anyOf"]}
+
+
+@pytest.mark.parametrize("task", CARRIERS)
+def test_only_a_task_that_waits_for_approval_can_offer_acceptance(task):
+    offered = kinds(task)
+    assert set(offered) == {"choice", "sub-issue"} | ({"acceptance"} if task in APPROVED else set())
+    assert accepts(task, {**OWN[task], "boxes": [{"kind": "acceptance"}]}) == (task in APPROVED)
+    if task in APPROVED:
+        description = offered["acceptance"]["description"]
+        assert [what for what in APPROVED.values() if what in description] == [APPROVED[task]]
 
 
 def test_drift_is_named_and_a_run_mends_it(copy):
@@ -112,15 +131,28 @@ def test_drift_is_named_and_a_run_mends_it(copy):
     assert run(copy, "--check").returncode == 0
 
 
-@pytest.mark.parametrize("task", SHARED)
-def test_an_output_without_the_envelope_is_accepted(task):
-    assert accepts(task, OWN[task])
+def test_the_envelope_requires_status_and_nothing_else():
+    assert ENVELOPE["required"] == ["status"]
 
 
-@pytest.mark.parametrize("task", NEW_FLOW)
-def test_a_new_flow_task_requires_status(task):
+@pytest.mark.parametrize("task", CARRIERS)
+def test_a_task_requires_status_and_takes_an_output_with_no_boxes_or_questions(task):
     assert accepts(task, OWN[task])
+    # the flow picks the issue's position by status alone: without one, a box it drew moves nothing
     assert not accepts(task, without("status", OWN[task]))
+
+
+def test_a_task_that_lost_status_from_required_has_drifted(copy):
+    task = copy / "tasks" / "plan.json"
+    before = task.read_text()
+    drifted = json.loads(before)
+    drifted["required"].remove("status")
+    task.write_text(json.dumps(drifted, indent=2) + "\n")
+
+    check = run(copy, "--check")
+    assert (check.returncode, "plan.json" in check.stdout) == (1, True)
+    assert run(copy).returncode == 0
+    assert task.read_text() == before
 
 
 def test_a_review_that_is_stuck_gives_no_verdict():
@@ -138,7 +170,8 @@ def test_a_new_flow_task_has_a_prompt_of_its_name_in_ultrapowers(task):
 
 @pytest.mark.parametrize("task", CARRIERS)
 def test_the_envelope_is_accepted_beside_the_tasks_own_keys(task):
-    assert accepts(task, {**OWN[task], **FULL})
+    boxes = [box for box in FULL["boxes"] if box["kind"] in kinds(task)]
+    assert accepts(task, {**OWN[task], **FULL, "boxes": boxes})
     assert accepts(task, {**OWN[task], "status": "stuck", "boxes": [], "open_questions": []})
 
 

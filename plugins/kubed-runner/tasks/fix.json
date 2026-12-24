@@ -1,15 +1,15 @@
 {
   "type": "object",
-  "description": "The fix task: red checks or requested changes, answered with a commit. status is ready when you know of nothing red or open that is left, working when another turn must go on.",
+  "description": "The fix task: red checks or requested changes, answered with a commit. status is ready when you know of nothing red or open that is left, working when another turn must go on, stuck when you changed nothing: a fix turn leaves a commit or says why it cannot.",
   "additionalProperties": false,
   "properties": {
     "commit_message": {
       "type": "string",
-      "description": "The commit message for this turn's changes, in the repository's style. Empty when nothing changed."
+      "description": "The commit message for this turn's changes, in the repository's style. Empty only when nothing changed, and status is then stuck."
     },
     "rerun": {
       "type": "boolean",
-      "description": "True only when the failed checks are not this branch's (a flaky test, an outage) and you changed nothing: the failed jobs are run again."
+      "description": "True only when the failed checks are not this branch's (a flaky test, an outage) and you changed nothing. Nothing runs them again for you: status is then stuck."
     },
     "threads": {
       "type": "array",
@@ -52,20 +52,6 @@
       "description": "Every turn: everything you offer Dr K to tick, each as one checkbox. Empty when there is nothing.",
       "items": {
         "anyOf": [
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "Ticking it approves your work. Offer one, and only when status is ready and what you wrote waits for Dr K's approval: an issue's spec or bug report, or a pull request's plan.",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "acceptance"
-              }
-            },
-            "required": [
-              "kind"
-            ]
-          },
           {
             "type": "object",
             "additionalProperties": false,

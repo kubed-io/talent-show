@@ -35,7 +35,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "description": "Ticking it approves your work. Offer one, and only when status is ready and what you wrote waits for Dr K's approval: an issue's spec or bug report, or a pull request's plan.",
+            "description": "Ticking it approves the pull request's plan. Offer one, and only when status is ready: what you wrote then waits for Dr K's approval.",
             "properties": {
               "kind": {
                 "type": "string",
@@ -135,6 +135,7 @@
   "required": [
     "commit_message",
     "plan_path",
-    "estimate"
+    "estimate",
+    "status"
   ]
 }
