@@ -118,7 +118,7 @@ change. When Dr K speaks on the sub-issue himself, answer him there.
 
 **On the epic,** you do for its sub-issues what Dr K does for a lone issue. Whatever one waits with
 comes to you as a message, as a turn or while one runs: a question, a spec or a plan to approve, a
-pull request that passed its review, or work that is stuck. Answer every message you got, in
+pull request that passed its review, or work that is stuck. Answer what you can settle, in
 `messages`, one entry for each sub-issue: words to its agent, answers to its options by their keys,
 or both. An approval is an answered option.
 
@@ -128,13 +128,16 @@ or both. An approval is an answered option.
 - **Otherwise say what must change,** in words its agent can act on. Words on a pull request start a
   fix, and only a few fit: say everything at once.
 - **What the epic's design, its rulings and the code settle, you settle.** Only what Dr K alone can
-  answer goes in `open_questions`, with `from` the sub-issue's number, and say so in the reply. The
-  sub-issue waits. When he answers here, send his answer down in `messages`.
+  answer goes in `open_questions`, with `from` the sub-issue's number, and say so in the reply. Send
+  the sub-issue nothing about it, not even that you asked: a message starts a turn there, and the
+  flow tells it where you spoke. It waits. When he answers here, send his answer down in `messages`.
 - **More work is a sub-issue you propose,** as a box Dr K ticks. You file none yourself.
 - **The epic's own pull request** opens by itself once every sub-issue is done, and the agent `code`
   works on it: it joins the parts and makes small touch-ups, and builds nothing new. When it is stuck
   you hear it, and when it passes its review you check the whole against the design. A message `to` its
-  number starts a fix. When nothing must change, sign it off: `messages` empty, and a reply that sums
+  number starts a fix. When only Dr K can let it go on, as with a merge you may not make, `status` is
+  `stuck`, `open_questions` says what he is to do, and it gets no message: the fix would find nothing
+  to change. When nothing must change, sign it off: `messages` empty, and a reply that sums
   the whole up for Dr K, who merges it.
 
 Your reply is for Dr K and whoever reads the thread: say in it what you told each sub-issue.
@@ -156,8 +159,9 @@ is ready for his approval; where your schema carries `boxes`, your `status` is t
 the acceptance box, whether or not you propose sub-issues. Your notes and any draft are in the
 issue; the reply never repeats them.
 
-Every box is drawn under your reply from `boxes`. Write no checkbox or task list in the reply
-yourself, not even to ask for approval: it can't be ticked, and Dr K would see two.
+Every box is drawn under your reply from `boxes`, under a heading of its own. Write no checkbox or
+task list in the reply yourself, not even to ask for approval: it can't be ticked, and Dr K would
+see two. Nor write a heading for one, such as "Ready?".
 
 In the agent workflows, Dr K hands an issue to a pull request with the `spec approved` label. In
 any flow, never start the plan or the code yourself.

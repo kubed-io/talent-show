@@ -222,6 +222,12 @@ def test_the_envelope_is_accepted_beside_the_tasks_own_keys(task):
     assert accepts(task, {**OWN[task], "status": "stuck", "boxes": [], "open_questions": []})
 
 
+@pytest.mark.parametrize("kind", ["Feature", "Task", "Bug"])
+def test_a_sub_issue_is_of_any_type_that_may_stand_under_another(kind):
+    assert accepts("initial-review", {**OWN["initial-review"], "sub_issues": [{**OWN["initial-review"]["sub_issues"][0], "type": kind}], "boxes": [{**SUB_ISSUE, "type": kind}]})
+    assert accepts("write-sub-issue", {**OWN["write-sub-issue"], "type": kind})
+
+
 @pytest.mark.parametrize("task", CARRIERS)
 @pytest.mark.parametrize("bad", [
     {"status": "done"},
