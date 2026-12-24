@@ -16,6 +16,8 @@ NEW_FLOW = ["approve-sub-issue", "build-task", "fix", "review-pr", "write-sub-is
 CARRIERS = SHARED + NEW_FLOW
 # The tasks whose ready answer waits for Dr K's approval, and what each has him approve
 APPROVED = {"initial-review": "the issue's spec or bug report", "plan": "the pull request's plan"}
+# The tasks the agent of an epic does, whose output may speak to its sub-issues
+EPIC = ["initial-review", "write-sub-issue"]
 OLD_FLOW = ["assess-bug", "renovate", "spec-turn"]
 
 # What each task's agent sends beside `boxes` and `open_questions`, which the workflows act on.
@@ -244,3 +246,24 @@ def test_a_schema_uses_only_what_structured_outputs_take(task):
 def test_a_sub_issue_asks_through_its_open_questions_alone():
     # nothing reads a report, so a question put there would never reach the epic's agent
     assert not accepts("initial-review", {**OWN["initial-review"], "report": "Which separator?"})
+
+
+MESSAGES = [
+    {"to": 12, "text": "Name it once."},
+    {"to": 13, "answers": [{"question": "spec", "option": "approve"}]},
+]
+
+
+def test_only_the_epics_agent_sends_messages_and_every_task_of_it_the_same_way():
+    assert [t for t in CARRIERS if accepts(t, {**OWN[t], "messages": MESSAGES})] == EPIC
+    assert len({json.dumps(schema(t)["properties"]["messages"]) for t in EPIC}) == 1
+
+
+@pytest.mark.parametrize("bad", [
+    {"text": "Name it once."},
+    {"to": "12", "text": "Name it once."},
+    {"to": 12, "answers": [{"question": "spec"}]},
+    {"to": 12, "decision": "approve"},
+], ids=json.dumps)
+def test_a_message_names_its_target_and_answers_by_keys(bad):
+    assert not accepts("initial-review", {**OWN["initial-review"], "messages": [bad]})

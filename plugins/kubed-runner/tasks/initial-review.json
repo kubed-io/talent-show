@@ -33,6 +33,49 @@
         ]
       }
     },
+    "messages": {
+      "type": "array",
+      "description": "On an epic: what you send its sub-issues and its own pull request, one entry for each. You stand in for Dr K there: words do what a reply of his would, and an answered option what his tick would. Each entry is carried to its target as its agent's next turn. Empty when nobody needs a word; left out on an issue with no sub-issues.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "to": {
+            "type": "integer",
+            "description": "The number of the sub-issue, or of the epic's own pull request once it has left draft. Only a number that a message or your prompt gave you."
+          },
+          "text": {
+            "type": "string",
+            "description": "Your words, written to the agent there. Left out when an answer below says it all."
+          },
+          "answers": {
+            "type": "array",
+            "description": "Answers to that sub-issue's open options, by the keys its message lists. An approval is one: `approve` for the question `spec`, `plan` or `pull-request`; the last also merges it into the epic's branch, with no one reading it after you.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "question": {
+                  "type": "string",
+                  "description": "The key of the question."
+                },
+                "option": {
+                  "type": "string",
+                  "description": "The key of the option you choose."
+                }
+              },
+              "required": [
+                "question",
+                "option"
+              ]
+            }
+          }
+        },
+        "required": [
+          "to"
+        ]
+      }
+    },
     "status": {
       "type": "string",
       "enum": [

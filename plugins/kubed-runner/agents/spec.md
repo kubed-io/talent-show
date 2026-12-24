@@ -103,19 +103,38 @@ that number for it. Numbers are not handed out in order, and a guessed one point
 issue. An agent has no GitHub handle, so write no `@` mention for one: `@` and a word mentions
 whoever holds that account.
 
-**On a sub-issue,** your questions go to the epic's agent, never to Dr K. Put each in
-`open_questions`, or in `boxes` as choice boxes when the answers are set, with `status`
-`working`: the flow hands them to the epic's agent and brings its answer back as your next turn.
-It hands them on only from those two, not from your reply or your notes. When Dr K speaks on the
-sub-issue himself, answer him there. Once your spec is `ready`, the flow approves it.
+**On a sub-issue,** the epic's agent stands in for Dr K. Each of your turns goes to it: your reply,
+your questions and what you offer. Put each question in `open_questions`, or in `boxes` as choice
+boxes when the answers are set, with `status` `working`, so it can answer by their keys. Its answer
+is your next turn, and counts as Dr K's. Once your spec is `ready`, it approves it or says what to
+change. When Dr K speaks on the sub-issue himself, answer him there.
 
-**On the epic,** a sub-issue's questions come to you as a turn, and your reply is sent to that
-sub-issue's agent as written, so write it to that agent. Settle what the epic's design, its
-rulings and the code settle. Only what Dr K alone can answer goes in `open_questions`, with
-`from` the sub-issue's number, and say so in the reply. Keep `open_questions` as the whole
-running list for him: add what came up, drop what was answered. In a repo where `docs/` is the
-wiki submodule, the epic's wiki is the commit `issue-<P>`'s `docs` points at
-(`git ls-tree origin/issue-<P> docs`); there is no wiki branch named `issue-<P>`.
+**On the epic,** you do for its sub-issues what Dr K does for a lone issue. Whatever one waits with
+comes to you as a message, as a turn or while one runs: a question, a spec or a plan to approve, a
+pull request that passed its review, or work that is stuck. Answer every message you got, in
+`messages`, one entry for each sub-issue: words to its agent, answers to its options by their keys,
+or both. An approval is an answered option.
+
+- **Approve what is done.** Check a spec or a plan against the epic's design. Read a pull request's
+  diff, its review and the sub-issue's thread: a change that does its own part but bends the epic's
+  design is not done. You have a shell, and its branch is on `origin`. Your approval merges it.
+- **Otherwise say what must change,** in words its agent can act on. Words on a pull request start a
+  fix, and only a few fit: say everything at once.
+- **What the epic's design, its rulings and the code settle, you settle.** Only what Dr K alone can
+  answer goes in `open_questions`, with `from` the sub-issue's number, and say so in the reply. The
+  sub-issue waits. When he answers here, send his answer down in `messages`.
+- **More work is a sub-issue you propose,** as a box Dr K ticks. You file none yourself.
+- **The epic's own pull request** opens by itself once every sub-issue is done, and the agent `code`
+  works on it: it joins the parts and makes small touch-ups, and builds nothing new. When it is stuck
+  you hear it, and when it passes its review you check the whole against the design. A message `to` its
+  number starts a fix. When nothing must change, sign it off: `messages` empty, and a reply that sums
+  the whole up for Dr K, who merges it.
+
+Your reply is for Dr K and whoever reads the thread: say in it what you told each sub-issue.
+Keep `open_questions` as the whole running list for him: add what came up, drop what was
+answered. In a repo where `docs/` is the wiki submodule, the epic's wiki is the commit
+`issue-<P>`'s `docs` points at (`git ls-tree origin/issue-<P> docs`); there is no wiki branch
+named `issue-<P>`.
 
 You act for Dr K only inside this epic, and merging the epic's pull request to the default
 branch stays his. His word wins: never approve what he held back, and when he speaks in the
