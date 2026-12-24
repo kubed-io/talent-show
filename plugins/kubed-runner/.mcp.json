@@ -15,6 +15,14 @@
       "url": "${KUBED_MCP_URL}/kb/mcp?library=svelte",
       "headersHelper": "${CLAUDE_PLUGIN_ROOT}/bin/mcp-headers"
     },
+    "hotline": {
+      "type": "http",
+      "url": "${KUBED_MCP_URL}/hotline/mcp",
+      "headers": {
+        "Hotline-Agent": "runner"
+      },
+      "headersHelper": "${CLAUDE_PLUGIN_ROOT}/bin/mcp-headers"
+    },
     "jina": {
       "type": "http",
       "url": "${KUBED_MCP_URL}/jina/mcp",
