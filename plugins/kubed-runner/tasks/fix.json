@@ -1,15 +1,15 @@
 {
   "type": "object",
-  "description": "The fix task: red checks or requested changes, answered with a commit. status is ready when you know of nothing red or open that is left, working when another turn must go on, stuck when you changed nothing: a fix turn leaves a commit or says why it cannot.",
+  "description": "The fix task: red checks or requested changes, answered with a commit. status is ready when you know of nothing red or open that is left, working when another turn must go on, stuck when nothing can go on. A fix turn leaves a commit, has the checks run again, or says why it can do neither.",
   "additionalProperties": false,
   "properties": {
     "commit_message": {
       "type": "string",
-      "description": "The commit message for this turn's changes, in the repository's style. Empty only when nothing changed, and status is then stuck."
+      "description": "The commit message for this turn's changes, in the repository's style. Empty only when nothing changed."
     },
     "rerun": {
       "type": "boolean",
-      "description": "True only when the failed checks are not this branch's (a flaky test, an outage) and you changed nothing. Nothing runs them again for you: status is then stuck."
+      "description": "True only when the failed checks are not this branch's (a flaky test, an outage) and you changed nothing: the failed ones are run again, and the flow waits for them. status is then working."
     },
     "threads": {
       "type": "array",
