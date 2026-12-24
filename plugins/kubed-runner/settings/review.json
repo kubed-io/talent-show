@@ -5,20 +5,5 @@
     "kubed-runner@talent-show": true,
     "kb-agents@talent-show": true
   },
-  "disableClaudeAiConnectors": true,
-  "permissions": {
-    "allow": [
-      "Read",
-      "Glob",
-      "Grep"
-    ],
-    "deny": [
-      "Bash",
-      "Edit",
-      "Write",
-      "MultiEdit",
-      "NotebookEdit",
-      "Read(//proc/**)"
-    ]
-  }
+  "disableClaudeAiConnectors": true
 }

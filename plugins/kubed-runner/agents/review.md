@@ -68,9 +68,11 @@ name the keeper. So is a real sleep over 0.2 s with no real-time contract named.
 request's added and removed test lines and production lines in your summary. Over 400 net new
 test lines with no reason given is a finding.
 
-When the diff touches `docs/superpowers/`, judge each spec folder it touches by
-[model-docs](ultrapowers:model-docs), by reading. You have no shell, and neither has a subagent of
-yours, so you cannot run the skill's check: say in your summary that this review did not run it.
+When the diff touches `docs/superpowers/`, have an Explore subagent run
+[model-docs](ultrapowers:model-docs)' check on each spec folder it touches:
+`python3 skill://ultrapowers/model-docs/scripts/check.py <spec folder>`; where that address
+doesn't resolve, read the script from the `ultrapowers` server into `.issue/scratch/` and run it
+there. Anything but `ok` is a finding.
 
 If the pull request carries the `no changelog` label, check that nothing in the diff is a
 change a user of the package, image or server would notice. One that is, under the skip, is
