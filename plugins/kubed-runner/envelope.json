@@ -6,6 +6,9 @@
     "initial-review": "the issue's spec or bug report",
     "plan": "the pull request's plan"
   },
+  "ideas": [
+    "bump-review"
+  ],
   "properties": {
     "status": {
       "type": "string",
@@ -109,6 +112,49 @@
               "key",
               "why",
               "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Something new in a release that this repository could use. Ticking it files an issue of its own, which nobody works on until Dr K says so.",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "idea"
+              },
+              "title": {
+                "type": "string",
+                "description": "The issue's title: what to adopt, and for what."
+              },
+              "key": {
+                "type": "string",
+                "description": "A short name for this idea, in lower case, with a hyphen between words. The flow knows the idea by it: give the same one each time you offer it again, under another title too, and never give it to another one."
+              },
+              "why": {
+                "type": "string",
+                "description": "One line: what the release offers, and what it would replace here."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "Feature",
+                  "Task"
+                ],
+                "description": "Feature: users of this repository would notice it. Task: they would not."
+              },
+              "body": {
+                "type": "string",
+                "description": "The issue's text, in Markdown, for a reader who has not seen this pull request: what the release offers, with its link; what this repository does today, with the files; what would change, and what it would cost."
+              }
+            },
+            "required": [
+              "kind",
+              "title",
+              "key",
+              "why",
+              "type",
+              "body"
             ]
           }
         ]

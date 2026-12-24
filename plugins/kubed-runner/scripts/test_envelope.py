@@ -12,10 +12,12 @@ PLUGIN = Path(__file__).resolve().parent.parent
 ENVELOPE = json.loads((PLUGIN / "envelope.json").read_text())
 # The old agent workflows read these too.
 SHARED = ["build", "initial-review", "plan", "review"]
-NEW_FLOW = ["approve-sub-issue", "build-task", "fix", "review-pr", "write-sub-issue"]
+NEW_FLOW = ["approve-sub-issue", "build-task", "bump-review", "fix", "review-pr", "write-sub-issue"]
 CARRIERS = SHARED + NEW_FLOW
 # The tasks whose ready answer waits for Dr K's approval, and what each has him approve
 APPROVED = {"initial-review": "the issue's spec or bug report", "plan": "the pull request's plan"}
+# The tasks whose boxes offer ideas, each an issue of its own, and no sub-issues
+IDEAS = ["bump-review"]
 # The tasks the agent of an epic does, whose output may speak to its sub-issues
 EPIC = ["initial-review", "write-sub-issue"]
 OLD_FLOW = ["assess-bug", "renovate", "spec-turn"]
@@ -26,6 +28,14 @@ COMMENT = {"path": "reader.py", "line": 12, "body": "This reads the file twice."
 OWN = {
     "approve-sub-issue": {"decision": "message", "message": "The reader skips the cache.", "status": "working"},
     "build-task": {"commit_message": "Add the reader", "status": "working"},
+    "bump-review": {
+        "verdict": "looks good",
+        "bumps": [{"package": "vitest", "from": "4.2.0", "to": "5.0.0", "jump": "major", "summary": "It shards by itself."}],
+        "breaking": [{"package": "vitest", "change": "Node 20 is dropped.", "link": "https://example.com/v5", "here": "Not used: CI runs Node 26."}],
+        "commit_message": "",
+        "no_changelog": "Tests only.",
+        "status": "ready",
+    },
     "fix": {
         "commit_message": "",
         "rerun": True,
@@ -56,10 +66,11 @@ OWN = {
     "review": {"verdict": "changes requested", "review": {"comments": [COMMENT]}, "summary": "The reader works.", "status": "working"},
 }
 SUB_ISSUE = {"kind": "sub-issue", "title": "The reader", "key": "reader", "why": "It merges on its own.", "type": "Feature"}
+IDEA = {"kind": "idea", "title": "Shard with vitest", "key": "sharding", "why": "scripts/shard.js does it by hand.", "type": "Task", "body": "Vitest 5 shards."}
 CHOICE = {"kind": "choice", "question": "Which store?", "question_key": "store", "answer": "Redis", "key": "redis", "pick_one": True}
 FULL = {
     "status": "ready",
-    "boxes": [{"kind": "acceptance"}, CHOICE, {**CHOICE, "answer": "A file", "key": "file"}, SUB_ISSUE],
+    "boxes": [{"kind": "acceptance"}, CHOICE, {**CHOICE, "answer": "A file", "key": "file"}, SUB_ISSUE, IDEA],
     "open_questions": [{"text": "Which release?", "key": "release"}],
 }
 
@@ -111,7 +122,7 @@ def kinds(task):
 @pytest.mark.parametrize("task", CARRIERS)
 def test_only_a_task_that_waits_for_approval_can_offer_acceptance(task):
     offered = kinds(task)
-    assert set(offered) == {"choice", "sub-issue"} | ({"acceptance"} if task in APPROVED else set())
+    assert set(offered) == {"choice", "idea" if task in IDEAS else "sub-issue"} | ({"acceptance"} if task in APPROVED else set())
     assert accepts(task, {**OWN[task], "boxes": [{"kind": "acceptance"}]}) == (task in APPROVED)
     if task in APPROVED:
         description = offered["acceptance"]["description"]
@@ -156,7 +167,42 @@ def test_a_task_that_lost_status_from_required_has_drifted(copy):
     assert task.read_text() == before
 
 
+@pytest.mark.parametrize("bad", [
+    # the issue is filed from the box alone, with no other turn to write it
+    {"boxes": [without("body", IDEA)]},
+    {"boxes": [without("key", IDEA)]},
+    {"boxes": [{**IDEA, "type": "Bug"}]},
+    {"boxes": [SUB_ISSUE]},
+    {"verdict": "approve"},
+    {"bumps": [without("summary", OWN["bump-review"]["bumps"][0])]},
+    {"breaking": [without("link", OWN["bump-review"]["breaking"][0])]},
+], ids=json.dumps)
+def test_a_bump_review_offers_ideas_written_up_and_sources_what_broke(bad):
+    assert accepts("bump-review", {**OWN["bump-review"], "boxes": [IDEA]})
+    assert not accepts("bump-review", {**OWN["bump-review"], **bad})
+
+
+def frontmatter(agent):
+    text = (PLUGIN / "agents" / f"{agent}.md").read_text().split("---")[1]
+    return dict(line.split(": ", 1) for line in text.splitlines() if ": " in line), [line[2:] for line in text.splitlines() if line.startswith("- ")]
+
+
+def test_the_renovate_agent_leads_its_two_subagents_and_neither_can_edit_a_file():
+    _, tools = frontmatter("renovate")
+    (allowed,) = [tool for tool in tools if tool.startswith("Agent(")]
+    own = [name.removeprefix("kubed-runner:") for name in allowed[6:-1].split(", ") if name.startswith("kubed-runner:")]
+    assert own == ["release-reader", "usage-finder"]
+    for name in own:
+        head, theirs = frontmatter(name)
+        assert (head["name"], head["model"]) == (name, {"release-reader": "haiku", "usage-finder": "sonnet"}[name])
+        # a subagent starts no other, and leaves the repository as it is
+        assert not [tool for tool in theirs if tool.split("(")[0] in {"Edit", "Write", "NotebookEdit", "Agent"}]
+    # it reads what strangers wrote, so it has no shell
+    assert "Bash" not in frontmatter("release-reader")[1]
+
+
 def test_a_review_that_is_stuck_gives_no_verdict():
+    assert accepts("bump-review", {**without("verdict", OWN["bump-review"]), "status": "stuck"})
     assert accepts("review-pr", {"status": "stuck", "open_questions": [{"text": "Is the cache in scope?", "key": "cache"}]})
 
 

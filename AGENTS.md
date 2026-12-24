@@ -60,7 +60,8 @@ need a draw.io editor connected through the MCP, with the page the case names.
 The keys that kubed-runner's task schemas share, and which of them an output must have, are written
 in `plugins/kubed-runner/envelope.json` alone: edit it, then run
 `plugins/kubed-runner/scripts/envelope.py`, which copies them into each `tasks/<task>.json`. The
-`acceptance` box goes only to the tasks the envelope's `acceptance` names. The tests fail on a
+`acceptance` box goes only to the tasks the envelope's `acceptance` names, and the `idea` box, in
+place of `sub-issue`, only to those its `ideas` names. The tests fail on a
 copy that differs. They need `pytest` and `jsonschema`:
 
 ```bash

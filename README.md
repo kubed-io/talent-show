@@ -92,7 +92,8 @@ issue-to-pull-request agent flow, and the docs and prose an agent leaves behind.
   `debug-report` and `fix-approved` assess a bug, then fix it test-first.
 - **A prompt for each task.** Where a decider dispatches the flow one task at a time, the prompt
   has the task's name, and so has its output schema in kubed-runner's `tasks/`: `initial-review`,
-  `write-sub-issue`, `plan`, `build-task`, `fix`, `review-pr` and `approve-sub-issue`.
+  `write-sub-issue`, `plan`, `build-task`, `fix`, `review-pr`, `approve-sub-issue` and
+  `bump-review`, which looks at a [Renovate](https://docs.renovatebot.com) pull request.
 - **Issues in parts, and Renovate.** `make-sub-issue`, `sub-issue`, `sub-issue-added`,
   `sub-issue-closed`, `review-sub-issue`, `sub-issue-reported` and `parent-message` carry an
   issue through its sub-issues. `renovate-opened`, `renovate-comment` and `renovate-updated`
@@ -201,7 +202,7 @@ plugin option, so nothing here names a host.
 | Plugin | What it adds | Needs |
 |---|---|---|
 | [`kubed-control`](plugins/kubed-control) | Each session's title, and the plan's real 5-hour and weekly usage, as OpenTelemetry metrics | `KUBED_OTLP_METRICS_ENDPOINT` |
-| [`kubed-runner`](plugins/kubed-runner) | A runner's entry agents (`spec`, `plan`, `code`, `review`, `debug`, `info`, `renovate`), the MCP servers they may use, and a hook that approves every call their `tools` list allows. Off until a run turns it on | `KUBED_MCP_URL`, `KUBED_MCP_CLIENT`, `MCP_OIDC_ENDPOINT` |
+| [`kubed-runner`](plugins/kubed-runner) | A runner's entry agents (`spec`, `plan`, `code`, `review`, `debug`, `info`, `renovate`), the two subagents `renovate` leads, the MCP servers they may use, and a hook that approves every call their `tools` list allows. Off until a run turns it on | `KUBED_MCP_URL`, `KUBED_MCP_CLIENT`, `MCP_OIDC_ENDPOINT` |
 | [`kb-agents`](plugins/kb-agents) | A mod: the agents kb, selenium-flow and other kubed servers serve, as subagents; `prompt://` handed to a subagent as its text; resource URIs in Bash; a served skill loaded by its `plugin:skill` name. All through the session's own MCP connections | a connected kubed server |
 | [`hotline`](plugins/hotline) | A mod: each chat a Hotline member, its mail delivered with the next prompt or tool result and labelled, Hotline's agents in `ListAgents`. All through the session's own MCP connection | a connected Hotline server |
 
