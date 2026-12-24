@@ -3,10 +3,6 @@
   "description": "What an issue's first review (the initial review task) answers, and each reply to it (respond), which answers the same schema.",
   "additionalProperties": false,
   "properties": {
-    "report": {
-      "type": "string",
-      "description": "Only on a sub-issue, when its parent has something to act on: your homework is done, your spec is ready, or you are stuck. What you did, where your spec stands, and what you need from the parent. It is posted on the parent, which it wakes."
-    },
     "sub_issues": {
       "type": "array",
       "description": "Only when the work is several changes that each merge on their own, or when Dr K asks for more: the sub-issues to suggest, in the order to do them. Dr K ticks the ones to file. Give each as a sub-issue box in boxes too, in the same words.",
