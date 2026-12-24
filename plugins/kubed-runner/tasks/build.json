@@ -54,7 +54,7 @@
     },
     "boxes": {
       "type": "array",
-      "description": "Every turn: everything you offer Dr K to tick, each as one checkbox. Empty when there is nothing.",
+      "description": "Every turn: everything you offer Dr K to tick, each as one checkbox. The boxes are drawn under your reply from this list, so the reply never holds a checkbox or a \"tick here\" line of its own. Empty when there is nothing.",
       "items": {
         "anyOf": [
           {

@@ -13,7 +13,6 @@
       "Grep"
     ],
     "deny": [
-      "Bash",
       "Edit",
       "Write",
       "MultiEdit",
