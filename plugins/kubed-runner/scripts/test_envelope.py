@@ -194,7 +194,7 @@ def test_the_renovate_agent_leads_its_two_subagents_and_neither_can_edit_a_file(
     assert own == ["release-reader", "usage-finder"]
     for name in own:
         head, theirs = frontmatter(name)
-        assert (head["name"], head["model"]) == (name, {"release-reader": "haiku", "usage-finder": "sonnet"}[name])
+        assert (head["name"], head["model"]) == (name, {"release-reader": "sonnet", "usage-finder": "sonnet"}[name])
         # a subagent starts no other, and leaves the repository as it is
         assert not [tool for tool in theirs if tool.split("(")[0] in {"Edit", "Write", "NotebookEdit", "Agent"}]
     # it reads what strangers wrote, so it has no shell
