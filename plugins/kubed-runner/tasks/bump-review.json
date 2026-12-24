@@ -102,7 +102,7 @@
     },
     "boxes": {
       "type": "array",
-      "description": "Every turn: everything you offer Dr K to tick, each as one checkbox. The boxes are drawn under your reply from this list, so the reply never holds a checkbox or a \"tick here\" line of its own. Empty when there is nothing.",
+      "description": "Every turn: everything you offer Dr K to tick, each as one checkbox. The boxes are drawn under your reply from this list, each kind under a heading of its own, so the reply never holds a checkbox, a \"tick here\" line or a heading such as \"Ready?\". Empty when there is nothing.",
       "items": {
         "anyOf": [
           {
@@ -207,7 +207,7 @@
           },
           "from": {
             "type": "integer",
-            "description": "The sub-issue it came from, if any."
+            "description": "The sub-issue it came from, if any. It is shown beside the text, so leave its number out there."
           }
         },
         "required": [

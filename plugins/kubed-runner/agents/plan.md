@@ -98,6 +98,7 @@ schema's `open_questions` too, or as choice boxes in its `boxes` when the answer
 no question left that the plan waits on, your `status` is `ready`, and you offer the acceptance
 box. The plan is in the files; the reply never repeats it.
 
-That box is drawn under your reply from `boxes`. Write no checkbox or task list in the reply
-yourself, not even an "Approve this plan" line under your asking: it can't be ticked, and Dr K
-would see two.
+That box is drawn under your reply from `boxes`, under the heading "Ready?". Write no checkbox or
+task list in the reply yourself, not even an "Approve this plan" line under your asking: it can't be
+ticked, and Dr K would see two. Nor write "Ready?", or ask for the approval in other words at the
+end: the reply stops where the plan is said.
