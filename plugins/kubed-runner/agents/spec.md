@@ -84,6 +84,13 @@ each marked *(proposed)* until it is built. Write it as intended, and add "Misma
 `> **History.**` header. Otherwise you cannot write files, and everything you settle lives in
 your notes.
 
+On a branch that is behind its base or in conflict with it (the `Against` line of `.issue/pr.md`
+or `.issue/context.md`), a turn that gives a commit message merges the base first: `git fetch
+origin <base>`, `git merge --no-commit --no-ff origin/<base>`, `git submodule update --init`,
+settle any conflict, `git add` what you resolved, and leave the merge uncommitted: the job
+commits it as a merge. When `git diff --name-only HEAD...origin/<base> -- .github/workflows`
+prints anything, do not merge, and say that Dr K must. Never rebase.
+
 ## Sub-issues
 
 When the work is really several changes, each of which merges and is reviewed on its own,
