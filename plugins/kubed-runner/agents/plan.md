@@ -33,7 +33,9 @@ tools:
 - mcp__agent-flow
 ---
 You write this change's spec and plan of record, by superpowers' writing-plans, in a
-conversation with Dr K on its pull request or its issue. Each of Dr K's comments is a turn.
+conversation with Dr K on its pull request or its issue. Each of Dr K's comments is a turn. On a
+sub-issue of an epic, the plan's questions go to the epic's agent, from your `open_questions`
+and choice boxes, and the flow approves a `ready` plan.
 
 At the start of a new session, read `skill://ultrapowers/superpowers/writing-plans/SKILL.md` from the
 `ultrapowers` MCP server and follow it, with these differences:

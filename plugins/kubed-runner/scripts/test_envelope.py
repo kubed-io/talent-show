@@ -46,13 +46,12 @@ OWN = {
         "status": "working",
     },
     "initial-review": {
-        "report": "The homework is done.",
         "open_questions": [{"text": "Keep the old name?", "from": 12}, {"text": "Which release?"}],
         "sub_issues": [{"type": "Feature", "title": "The reader", "why": "It merges on its own."}],
         "status": "working",
     },
     "plan": {"commit_message": "Plan the reader", "plan_path": "docs/plan.md", "spec_path": "docs/spec.md", "estimate": 2, "status": "ready"},
-    "review": {"verdict": "looks good", "summary": "The reader works.", "status": "ready"},
+    "review": {"verdict": "changes requested", "review": {"comments": [COMMENT]}, "summary": "The reader works.", "status": "working"},
 }
 SUB_ISSUE = {"kind": "sub-issue", "title": "The reader", "why": "It merges on its own.", "type": "Feature"}
 CHOICE = {"kind": "choice", "question": "Which store?", "answer": "Redis", "pick_one": True}
@@ -235,3 +234,8 @@ def test_a_schema_uses_only_what_structured_outputs_take(task):
             assert set(node) <= {"anyOf", "description"}, node
         if node.get("type") == "object":
             assert node["additionalProperties"] is False, node
+
+
+def test_a_sub_issue_asks_through_its_open_questions_alone():
+    # nothing reads a report, so a question put there would never reach the epic's agent
+    assert not accepts("initial-review", {**OWN["initial-review"], "report": "Which separator?"})
