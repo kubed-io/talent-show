@@ -6,7 +6,7 @@ The spec was approved. If this session has not read these skills yet, read them 
 - `skill://ultrapowers/superpowers/writing-plans/SKILL.md`
 - `skill://testing/tdd/tdd/SKILL.md`, from the `testing` server: what a seam is, and which tests are worth keeping
 
-Write the spec and plan of record from the issue's notes, checked against the code. The plan goes to `docs/superpowers/plans/<date>-<slug>.md`, unless the repository's AGENTS.md keeps plans elsewhere: the build turns read it from this branch, not from this conversation. Every task of the plan names its seams and the checks it must pass. When the change touches `docs/superpowers/`, the plan names [model-docs](ultrapowers:model-docs)' check, green, as part of done.
+Write the spec and plan of record from the issue's notes, checked against the code. The plan goes to `docs/superpowers/plans/<date>-<slug>.md`, unless the repository's AGENTS.md keeps plans elsewhere: the build turns read it from this branch, not from this conversation. Every task of the plan names its seams and the checks it must pass. When the change touches `docs/superpowers/`, the plan names [model-docs](ultrapowers:model-docs)' check, green, as part of done. The repository's own rules for a plan (its AGENTS.md or contributing notes: length, place, form) win over this command's defaults: check the plan against them before you answer.
 
 Each task is one build turn and one commit, which is made for the agent after its turn, so a task has no commit step. Cut the work into as few tasks as can each be built and checked on their own: a small change is one task. A change small enough to build without subagents has a plan that says so.
 

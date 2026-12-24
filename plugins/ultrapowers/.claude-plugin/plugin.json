@@ -2,7 +2,7 @@
   "name": "ultrapowers",
   "displayName": "Ultrapowers",
   "description": "Everything written, on top of superpowers. The turns of an issue-to-pull-request agent flow: draft the spec, plan once it is approved, build the plan a task at a time, answer failed checks and reviews, review the change with a security pass by a subagent, assess a bug and build its fix once the report is approved, carry an issue through its sub-issues, and follow up a Renovate pull request. Specs shaped by the modelling standards: model-docs says which model fits a fact, how a spec folder is laid out and where each fact lives, with a check; reconcile-docs takes a stale superpowers folder to that shape. The docs and the writing: natural-writing for comments, commit messages, pull requests, READMEs and specs that read like a careful engineer wrote them; docs-round for a project's one-liner, README, wiki and commands, tested and rewritten in one pass, with three subagents (doc-tester, docs-lead, wiki-writer), four prompts and a link checker; and house rules, with rules by file for READMEs, package descriptions and wiki pages.",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"
