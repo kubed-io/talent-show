@@ -7,6 +7,10 @@
       "type": "string",
       "description": "The commit message for this turn's changes, in the repository's style. Empty only when nothing changed, which a working turn never is: the next build turn starts when this commit lands."
     },
+    "no_changelog": {
+      "type": "string",
+      "description": "Only with status ready. One sentence on why the whole pull request is internal work that this repository's changelog rule (CONTRIBUTING.md or AGENTS.md) gives no line: tests, CI, tooling, or dependency bumps no user notices. The pull request is then labelled `no changelog`. Empty for anything a user could notice, and where the repository asks for no changelog line: write the line instead."
+    },
     "status": {
       "type": "string",
       "enum": [
