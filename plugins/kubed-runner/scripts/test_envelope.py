@@ -14,6 +14,8 @@ ENVELOPE = json.loads((PLUGIN / "envelope.json").read_text())
 SHARED = ["build", "initial-review", "plan", "review"]
 NEW_FLOW = ["approve-sub-issue", "build-task", "fix", "review-pr", "write-sub-issue"]
 CARRIERS = SHARED + NEW_FLOW
+# The tasks whose ready answer waits for Dr K's approval, and what each has him approve
+APPROVED = {"initial-review": "the issue's spec or bug report", "plan": "the pull request's plan"}
 OLD_FLOW = ["assess-bug", "renovate", "spec-turn"]
 
 # What each task's agent sends beside `boxes` and `open_questions`, which the workflows act on.
@@ -95,9 +97,24 @@ def test_every_task_carries_the_envelope_but_the_old_flows():
     assert sorted(p.stem for p in (PLUGIN / "tasks").glob("*.json")) == sorted(CARRIERS + OLD_FLOW)
     for task in CARRIERS:
         properties = schema(task)["properties"]
-        assert {key: properties.get(key) for key in ENVELOPE["properties"]} == ENVELOPE["properties"], task
+        shared = [key for key in ENVELOPE["properties"] if key != "boxes"]
+        assert {key: properties.get(key) for key in shared} == {key: ENVELOPE["properties"][key] for key in shared}, task
     for task in OLD_FLOW:
         assert "boxes" not in schema(task)["properties"], task
+
+
+def kinds(task):
+    return {item["properties"]["kind"]["const"]: item for item in schema(task)["properties"]["boxes"]["items"]["anyOf"]}
+
+
+@pytest.mark.parametrize("task", CARRIERS)
+def test_only_a_task_that_waits_for_approval_can_offer_acceptance(task):
+    offered = kinds(task)
+    assert set(offered) == {"choice", "sub-issue"} | ({"acceptance"} if task in APPROVED else set())
+    assert accepts(task, {**OWN[task], "boxes": [{"kind": "acceptance"}]}) == (task in APPROVED)
+    if task in APPROVED:
+        description = offered["acceptance"]["description"]
+        assert [what for what in APPROVED.values() if what in description] == [APPROVED[task]]
 
 
 def test_drift_is_named_and_a_run_mends_it(copy):
@@ -153,7 +170,8 @@ def test_a_new_flow_task_has_a_prompt_of_its_name_in_ultrapowers(task):
 
 @pytest.mark.parametrize("task", CARRIERS)
 def test_the_envelope_is_accepted_beside_the_tasks_own_keys(task):
-    assert accepts(task, {**OWN[task], **FULL})
+    boxes = [box for box in FULL["boxes"] if box["kind"] in kinds(task)]
+    assert accepts(task, {**OWN[task], **FULL, "boxes": boxes})
     assert accepts(task, {**OWN[task], "status": "stuck", "boxes": [], "open_questions": []})
 
 
