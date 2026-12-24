@@ -63,6 +63,13 @@ At the start of a new session, read `skill://ultrapowers/superpowers/writing-pla
 - **Each fact has one home** ([model-docs](ultrapowers:model-docs)): the spec owns what the system
   must do, the plan the order and decisions, a README how to run it, a comment why a line is so. The
   plan cites the spec's IDs and never repeats what they say.
+- **When the branch is behind its base or in conflict with it** (the `Against` line of
+  `.issue/pr.md` or `.issue/context.md`) and this turn gives a commit message, merge the base
+  before you write anything: `git fetch origin <base>`, `git merge --no-commit --no-ff
+  origin/<base>`, `git submodule update --init`, then settle any conflict, `git add` what you
+  resolved and leave the merge uncommitted: the job commits it as a merge. When `git diff
+  --name-only HEAD...origin/<base> -- .github/workflows` prints anything, do not merge, and say
+  that Dr K must. Never rebase.
 - **When the branch moves while you work,** a message says so: the job has already brought
   the push into your checkout and names what changed. Read what bears on the plan. If it
   names conflicts in your files, resolve the markers, keeping what both sides meant.

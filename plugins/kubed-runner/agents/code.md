@@ -94,12 +94,18 @@ you are about to hand over.
   markers in those files, keeping what both sides meant, and run the checks again. One you
   cannot settle: hand over what is safe, keep the rest in `.issue/scratch/`, and ask in your
   reply.
-- **When the base moved and the branch conflicts with it,** merge it in this checkout, never
-  a scratch worktree: `git fetch origin <base>`, `git merge --no-commit --no-ff
-  origin/<base>`, resolve, `git add` every resolved file (and `docs` after
-  `scripts/generate_wiki.py`, where there is one), and leave it uncommitted. The job turns
-  the uncommitted merge (`MERGE_HEAD`) into a real merge commit with the base as its second
-  parent. With changes already in the tree, `git stash` first and `git stash pop` after.
+- **When the branch is behind its base or in conflict with it** (the `Against` line of
+  `.issue/pr.md`, or a message that says so), merge the base before you change anything, in
+  this checkout and never a scratch worktree: `git fetch origin <base>`, `git merge
+  --no-commit --no-ff origin/<base>`, then `git submodule update --init`, so a wiki the base
+  moved is not put back. Settle any conflict, `git add` every resolved file (and `docs` after
+  `scripts/generate_wiki.py`, where there is one), and leave it uncommitted: the job turns the
+  uncommitted merge (`MERGE_HEAD`) into a real merge commit with the base as its second
+  parent. Give your commit message even when the merge is all this run changes, or it is
+  lost. With changes already in the tree, `git stash` first and `git stash pop` after. One
+  exception: when `git diff --name-only HEAD...origin/<base> -- .github/workflows` prints
+  anything, do not merge, since the job cannot commit a workflow file: say in your reply that
+  Dr K must merge the base in. What the merge brings is staged and shows in your diff: leave it.
 - **Read the history before you change code.** `git log -p -- <file>`, `git blame` and
   `git show <sha>` say why a line is the way it is. The spec and plans under
   `docs/superpowers/` often say more.
@@ -109,10 +115,10 @@ you are about to hand over.
   development's workspace (its ledger, briefs and review packages) goes under
   `.issue/sdd/`, never `.superpowers/`. If an earlier run left `.superpowers/` in the
   repository, delete it. Your notes stay the ledger the next run reads.
-- **Nothing that rewrites or discards.** Never run `commit`, `push`, `stash`, `rebase`,
-  `reset`, `clean`, or a `checkout` or `switch` to another ref, and never `restore` a file
-  you didn't change. To look at an earlier state, use `git show <sha>:<path>`, or a
-  `git worktree add --detach` under `/tmp` that you remove afterwards.
+- **Nothing that rewrites or discards.** Never run `commit`, `push`, `rebase`, `reset`,
+  `clean`, `stash` (but around that merge), or a `checkout` or `switch` to another ref, and
+  never `restore` a file you didn't change. To look at an earlier state, use `git show
+  <sha>:<path>`, or a `git worktree add --detach` under `/tmp` that you remove afterwards.
 - **The wiki is a submodule**, at the path the repository's AGENTS.md gives (`docs/`,
   `wiki/`). Edit its files in place and run no git inside it. The job commits it, then
   points this branch at it.
