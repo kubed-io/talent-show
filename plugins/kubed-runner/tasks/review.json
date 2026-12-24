@@ -11,6 +11,48 @@
       ],
       "description": "looks good: nothing must change, the round ends. changes requested: the code agent answers your line comments. needs a human: say what Dr K should look at."
     },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The line comments, submitted as one review.",
+      "properties": {
+        "comments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "description": "The new-side line; the last line of a range."
+              },
+              "start_line": {
+                "type": "integer",
+                "description": "The first line of a range."
+              },
+              "body": {
+                "type": "string"
+              },
+              "suggestion": {
+                "type": "string",
+                "description": "Exactly what lines start_line..line should read, plain text, no fence."
+              }
+            },
+            "required": [
+              "path",
+              "line",
+              "body"
+            ]
+          }
+        }
+      },
+      "required": [
+        "comments"
+      ]
+    },
     "summary": {
       "type": "string",
       "description": "A sub-issue's review only, required with looks good: three to six lines for the parent issue, on what this sub-issue delivered, anything it left for the family, and anything the next sub-issue must know."
