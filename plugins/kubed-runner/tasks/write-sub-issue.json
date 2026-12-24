@@ -16,7 +16,7 @@
     },
     "body": {
       "type": "string",
-      "description": "The whole issue, in GitHub-flavoured markdown: what this part is, why it is its own issue, what done looks like, and what it needs from the others."
+      "description": "The whole issue, in GitHub-flavoured markdown: what this part is, why it is its own issue and what done looks like. It is built without its siblings' work, so it asks for nothing that waits for one of them to merge."
     },
     "status": {
       "type": "string",
@@ -32,20 +32,6 @@
       "description": "Every turn: everything you offer Dr K to tick, each as one checkbox. Empty when there is nothing.",
       "items": {
         "anyOf": [
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "Ticking it approves your work. Offer one, and only when status is ready and what you wrote waits for Dr K's approval: an issue's spec or bug report, or a pull request's plan.",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "acceptance"
-              }
-            },
-            "required": [
-              "kind"
-            ]
-          },
           {
             "type": "object",
             "additionalProperties": false,
