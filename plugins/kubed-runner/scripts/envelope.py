@@ -2,9 +2,11 @@
 """Copies the output envelope, ../envelope.json, into each task schema in ../tasks.
 
 The envelope is the keys every task's output has beside its own, and which of them an output must
-have. Without arguments it writes the files that differ; with --check it only names them, and exits
+have. Its `acceptance` names the tasks whose ready answer waits for an approval, and what each has
+approved: only their `boxes` take that kind. Without arguments it writes the files that differ; with --check it only names them, and exits
 1 if there are any.
 """
+import copy
 import json
 import sys
 from pathlib import Path
@@ -16,9 +18,25 @@ PLUGIN = Path(__file__).resolve().parent.parent
 WITHOUT = {"assess-bug", "renovate", "spec-turn"}
 
 
-def with_envelope(text, envelope):
+def shared_by(task, envelope):
+    """The envelope's properties as this task's schema has them."""
+    shared = copy.deepcopy(envelope["properties"])
+    approved = envelope["acceptance"].get(task)
+    items = shared["boxes"]["items"]
+    offered = []
+    for item in items["anyOf"]:
+        if item["properties"]["kind"]["const"] == "acceptance":
+            if approved is None:
+                continue
+            item["description"] = item["description"].format(approved=approved)
+        offered.append(item)
+    items["anyOf"] = offered
+    return shared
+
+
+def with_envelope(task, text, envelope):
     schema = json.loads(text)
-    shared = envelope["properties"]
+    shared = shared_by(task, envelope)
     own = {key: value for key, value in schema["properties"].items() if key not in shared}
     schema["properties"] = {**own, **shared}
     required = [key for key in schema.get("required", []) if key not in shared]
@@ -35,7 +53,7 @@ def main(args):
         if path.stem in WITHOUT:
             continue
         text = path.read_text(encoding="utf-8")
-        wanted = with_envelope(text, envelope)
+        wanted = with_envelope(path.stem, text, envelope)
         if text == wanted:
             continue
         drifted = True

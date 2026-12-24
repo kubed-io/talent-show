@@ -55,20 +55,6 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "description": "Ticking it approves your work. Offer one, and only when status is ready and what you wrote waits for Dr K's approval: an issue's spec or bug report, or a pull request's plan.",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "const": "acceptance"
-              }
-            },
-            "required": [
-              "kind"
-            ]
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
             "description": "One set answer to a question. A question with two to four set answers has one of these for each answer, one after the other.",
             "properties": {
               "kind": {
