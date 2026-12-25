@@ -10,7 +10,9 @@ Say too:
 
 - what must merge into the epic's branch before it, by title, and what it takes from that work. It is planned and built on its own branch, made from the epic's branch, so it has what merged there by then, and nothing of a sibling still being built. One in another repository has nothing of the epic's branch: say what must be merged or released here before it, and put into the issue what it needs to know of it;
 - how its first turn reads that work, which runs on the default branch: `git show origin/issue-<epic>:<path>`, with the epic's number and the paths of its spec rows and plan, and which of them are in the wiki, a submodule that this command does not reach into. From another repository it is a clone beside its notes: `git clone --depth 1 --branch issue-<epic> https://github.com/<owner/name of the epic> .issue/scratch/epic`;
-- which open issues its merge overtakes, for a person to close then. Write no `closes #n` for them.
+- which open issues it overtakes, for Dr K to close when the work reaches the default branch: here, when the epic's pull request merges. Write no `closes #n` for them.
+
+What the issue decides about what the system must do goes into the epic's rows in this turn too, or into `open_questions` when the design does not settle it.
 
 Keep it to what about ten commits can build, since a build stops after 15 turns. If it grew past that, write the first part, and offer the rest as a new sub-issue box. Name another sub-issue by its title; write a number only where one was given to you, since a guessed one points at another issue.
 

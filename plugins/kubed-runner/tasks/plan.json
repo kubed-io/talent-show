@@ -65,7 +65,7 @@
               },
               "answer": {
                 "type": "string",
-                "description": "The answer this box stands for, in a few words."
+                "description": "The answer this box stands for, in a few words. The one you recommend comes first and ends with `(recommended: <why, in a few words>)`."
               },
               "key": {
                 "type": "string",
@@ -104,7 +104,7 @@
               },
               "why": {
                 "type": "string",
-                "description": "One line: what this part is, why it is its own issue and, when another must merge before it, that one's title. Shown beside the box, so Dr K knows when to tick it."
+                "description": "One line: what this part is, the spec IDs it builds where there is a spec, why it is its own issue and, when another must merge before it, that one's title. Shown beside the box, so Dr K knows when to tick it."
               },
               "repo": {
                 "type": "string",

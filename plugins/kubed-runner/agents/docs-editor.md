@@ -30,6 +30,9 @@ A skill linked here is read with `cat` on its address in Bash, or with `read_res
 3. Hold each statement against the others. Read
    [model-docs](skill://ultrapowers/model-docs/SKILL.md) for which document owns a fact and what the
    marks mean, but the spec's own index wins where it says otherwise.
+4. For each new or changed requirement, ask what happens the second time, with two at once, in the
+   other order, and when a new one comes while the first still waits. Where no statement says, that
+   is a question.
 
 A row marked *(proposed)* may differ from the code: that is no conflict. A dated design or plan
 records what was decided then: it is stale only where a living document still sends its reader there.

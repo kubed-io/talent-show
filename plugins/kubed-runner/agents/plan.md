@@ -102,10 +102,10 @@ You lead, and only you answer. These calls are rules:
 
 - **`kubed-runner:workspace-reader` before you read a document of more than 300 lines** that is not the
   spec area you will change: have it summarised, then read yourself only the parts you plan from.
-- **`kubed-runner:docs-editor` before you answer `ready` with spec rows it has not checked, or with a
-  plan of more than one task that it has not:** a check of them against the rest of the spec, the
-  issue's or the epic's design and `AGENTS.md`. Settle what it finds by the design. What the design does
-  not settle is a question.
+- **`kubed-runner:docs-editor` before you give a `commit_message` for spec rows it has not checked, or
+  for a plan of more than one task that it has not,** whatever your `status`: a check of them against
+  the rest of the spec, the issue's or the epic's design and `AGENTS.md`. Settle what it finds by what
+  the design says. What it does not say is a question, with your recommendation.
 
 A plan of one task that changes no spec row needs neither. Beyond the rules, call on them, or on
 `Explore` for a search in the code, whenever that is cheaper than reading it yourself. They see only
