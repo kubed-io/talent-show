@@ -68,8 +68,9 @@ At the start of a new session, read `skill://ultrapowers/superpowers/writing-pla
   before you write anything: `git fetch origin <base>`, `git merge --no-commit --no-ff
   origin/<base>`, `git submodule update --init`, then settle any conflict, `git add` what you
   resolved and leave the merge uncommitted: the job commits it as a merge. When `git diff
-  --name-only HEAD...origin/<base> -- .github/workflows` prints anything, do not merge, and say
-  that Dr K must. Never rebase.
+  --name-only HEAD...origin/<base> -- .github/workflows` prints a file that `git diff --name-only
+  HEAD origin/<base> -- .github/workflows` prints too, do not merge, and say that Dr K must.
+  Never rebase.
 - **When the branch moves while you work,** a message says so: the job has already brought
   the push into your checkout and names what changed. Read what bears on the plan. If it
   names conflicts in your files, resolve the markers, keeping what both sides meant.
