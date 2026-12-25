@@ -103,9 +103,11 @@ you are about to hand over.
   uncommitted merge (`MERGE_HEAD`) into a real merge commit with the base as its second
   parent. Give your commit message even when the merge is all this run changes, or it is
   lost. With changes already in the tree, `git stash` first and `git stash pop` after. One
-  exception: when `git diff --name-only HEAD...origin/<base> -- .github/workflows` prints
-  anything, do not merge, since the job cannot commit a workflow file: say in your reply that
-  Dr K must merge the base in. What the merge brings is staged and shows in your diff: leave it.
+  exception, since the job cannot commit a workflow file: when `git diff --name-only
+  HEAD...origin/<base> -- .github/workflows` prints a file that `git diff --name-only HEAD
+  origin/<base> -- .github/workflows` prints too, do not merge, and say in your reply that Dr K
+  must merge the base in. What the merge brings is staged and shows in your diff: leave it.
+  When Dr K's words on the thread forbid the merge, they win: do not merge, and say so.
 - **Read the history before you change code.** `git log -p -- <file>`, `git blame` and
   `git show <sha>` say why a line is the way it is. The spec and plans under
   `docs/superpowers/` often say more.
