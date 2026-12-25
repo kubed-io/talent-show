@@ -18,7 +18,11 @@
     },
     "body": {
       "type": "string",
-      "description": "The whole issue, in GitHub-flavoured markdown: what this part is, why it is its own issue and what done looks like. It is built without its siblings' work, so it asks for nothing that waits for one of them to merge."
+      "description": "The whole issue, in GitHub-flavoured markdown: what this part is, why it is its own issue, what must merge before it, by title, and what done looks like. It is built on what has merged into the epic's branch by then, and without the work of a sibling still being built."
+    },
+    "commit_message": {
+      "type": "string",
+      "description": "Only on an epic, in a turn on the epic's own branch that changed its spec rows, its plan or another document: the commit message for those changes, in the repository's style. Left out on every other issue, where there is no branch to commit to and a turn that gives one fails, and when nothing changed."
     },
     "messages": {
       "type": "array",
@@ -135,7 +139,7 @@
               },
               "why": {
                 "type": "string",
-                "description": "One line: what this part is, and why it is its own issue."
+                "description": "One line: what this part is, why it is its own issue and, when another must merge before it, that one's title. Shown beside the box, so Dr K knows when to tick it."
               },
               "type": {
                 "type": "string",

@@ -87,7 +87,7 @@
               },
               "why": {
                 "type": "string",
-                "description": "One line: what this part is, and why it is its own issue."
+                "description": "One line: what this part is, why it is its own issue and, when another must merge before it, that one's title. Shown beside the box, so Dr K knows when to tick it."
               },
               "type": {
                 "type": "string",

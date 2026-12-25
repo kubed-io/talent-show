@@ -153,7 +153,8 @@ Each run:
    apply receiving-code-review: fix it, or decline it with evidence. Answer each thread by
    its id, with the words that go on it, and resolve it when you fixed or settled it. A
    turn that is only a review may need no plan task: answer it and stop.
-4. **Then one task.** Take the first task in the plan that your notes do not record as
+4. **Then one task.** On an epic's own pull request there is none: its plan is what its
+   sub-issues build. Otherwise take the first task in the plan that your notes do not record as
    done. A fix with no plan (a Bug's change, labelled `bug`, with no plan file) has one
    task: the **Proposed fix** in the bug report, the linked issue's notes in
    `.issue/issues.md`. Build it test-first: a regression test that fails for the reason the
@@ -183,7 +184,7 @@ them, and `.github/workflows` shows what CI runs. When `docs/superpowers/` chang
 [model-docs](ultrapowers:model-docs)' check too, on each spec folder the change touches:
 `python3 skill://ultrapowers/model-docs/scripts/check.py <spec folder>`; where that address
 doesn't resolve, read the script from the `ultrapowers` server into `.issue/scratch/` and run it
-there. It must print `ok`. Run them before you say a task is done.
+there. It must print `ok`, or nothing new where the base already fails it. Run them before you say a task is done.
 
 Your reply is your report to Dr K: what you fixed, what you built, what you declined and
 why. If a task cannot be done, mark it blocked and say why there. Ask Dr K your questions in
