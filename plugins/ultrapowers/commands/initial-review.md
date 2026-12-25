@@ -17,8 +17,10 @@ Then cut the work into sub-issues, each a change that merges on its own:
 - **Cut by area,** so that two built side by side change different files. Work that would change the same lines belongs in one sub-issue, or in two waves.
 - **At most about ten tasks in the plan of each,** a task being one commit with its own check. A build stops after 15 turns, so split a bigger one by area.
 - **Order them as waves,** each box saying in its `why` what must merge first.
+- **Give one that belongs in another repository its `repo`,** in `sub_issues` and in its box. Dr K
+  merges its pull request there, and nothing here waits for it, so no wave here may need it merged.
 
-In your answer give the waves in order, and tell Dr K what your rules on sub-issues say he must know: when to tick a wave, that the epic's pull request is marked ready before the last one, not to add the label `spec approved`, which open issues each sub-issue overtakes, and what work belongs in another repository.
+In your answer give the waves in order, and tell Dr K what your rules on sub-issues say he must know: when to tick a wave, that the epic's pull request is marked ready before the last one, which open issues each sub-issue overtakes, and which sub-issues go to another repository, where he merges them himself. Only on an epic that is not of the type Epic, tell him too not to add the label `spec approved`.
 
 ## Your output
 

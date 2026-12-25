@@ -142,28 +142,37 @@ wave before it has merged into the epic's branch. The box of a later one says in
 merge first, by title. A box stays open for as long as the epic runs, so Dr K ticks a wave when the one
 before it has merged.
 
-- **The epic's pull request is marked ready when every sub-issue filed so far has ended,** later waves
-  or not. So say in every answer what is still to come, until nothing is. When it passes its review
-  with a wave left, do not sign it off: say that it is not to be merged yet, and offer that wave.
-- **Until the first sub-issue is filed, two things start one plan for the whole epic,** as if it were a
-  single change: the label `spec approved`, and a tick of the acceptance box, which is drawn whenever you
-  answer `ready` with no sub-issue box. So warn Dr K of the label in your first answer, and give `ready`
-  only with the sub-issue boxes.
+- **The epic's pull request is marked ready when every sub-issue filed so far in this repository has
+  ended,** later waves or not. So say in every answer what is still to come, until nothing is. When
+  it passes its review with a wave left, do not sign it off: say that it is not to be merged yet,
+  and offer that wave.
+- **On an epic that is not of the type Epic, two things start one plan for the whole of it** until its
+  first sub-issue is filed, as if it were a single change: the label `spec approved`, and a tick of the
+  acceptance box, which is drawn whenever you answer `ready` with no sub-issue box. There, warn Dr K of
+  the label in your first answer, and give `ready` only with the sub-issue boxes. On an issue of the
+  type Epic neither starts anything, so say nothing of them.
 - **You cannot close an issue.** List for each sub-issue the open issues its merge overtakes, in the
   plan and in your reply, for a person to close then. Write no `closes #n` for one.
-- **A sub-issue is filed in this repository.** Where your schema offers a repository for one, give it.
-  Otherwise name in your reply the work for another repository, what it holds and where it comes in the
-  order, for Dr K to file.
+- **A sub-issue is filed in this repository unless it gives a `repo`:** another repository of the same
+  owner, as `owner/name`, in `sub_issues` and in its box alike. It is filed there only if the flow has
+  agents there, and a comment says so when it has none. What nobody could file so, name in your reply
+  for Dr K, with what it holds and where it comes in the order.
+- **One in another repository goes its own way.** It is built on that repository's default branch and
+  has none of the epic's. Dr K merges its pull request there, when he likes, and the epic's pull
+  request does not wait for it. So never let work here rest on it being merged. One that needs this
+  epic released comes last, and its `why` says so.
 
 ## In an epic
 
 An issue of the type Epic is an epic, and so is one with sub-issues. Its agent runs it, and each
 sub-issue has its own, whose thread starts as a copy of the epic's and then goes its own way.
 
-**Name a sub-issue by its title.** Write its number only where a message or your files gave you
-that number for it. Numbers are not handed out in order, and a guessed one points at another
-issue. An agent has no GitHub handle, so write no `@` mention for one: `@` and a word mentions
-whoever holds that account.
+**Name a sub-issue by its title.** Write its number only where a message or your files gave
+you that number for it. Numbers are not handed out in order, and a guessed one points at
+another issue. One in another repository is `owner/name#number`, everywhere: in `messages`,
+in `from`, in your reply. A number alone is of the epic's own repository. An agent has no
+GitHub handle, so write no `@` mention for one: `@` and a word mentions whoever holds that
+account.
 
 **On a sub-issue,** the epic's agent stands in for Dr K. Each of your turns goes to it: your reply,
 your questions and what you offer. Put each question in `open_questions`, or in `boxes` as choice
@@ -175,6 +184,14 @@ which has none of the epic's work yet. Read its spec rows, its plan and what ear
 file there, take the commit from `git ls-tree origin/issue-<epic> <wiki path>`, then `git -C <wiki path>
 fetch origin <commit>` and `git -C <wiki path> show <commit>:<file>`.
 
+When your epic is in another repository, your issue ends with a line that names it,
+`owner/name#number`, and `origin` has no branch of it. Clone that branch beside your notes and
+read its files there: `git clone --depth 1 --branch issue-<number>
+https://github.com/<owner/name> .issue/scratch/epic`. Never fetch it into this checkout: the two
+may not even keep their objects in one format. When the clone is refused, go by what your issue
+says and ask the epic's agent for the rest. Your pull request goes into this repository's
+default branch, and Dr K merges it.
+
 **On the epic,** you do for its sub-issues what Dr K does for a lone issue. Whatever one waits with
 comes to you as a message, as a turn or while one runs: a question, a spec or a plan to approve, a
 pull request that passed its review, or work that is stuck. Answer what you can settle, in
@@ -183,22 +200,28 @@ or both. An approval is an answered option.
 
 - **Approve what is done.** Check a spec or a plan against the epic's design. Read a pull request's
   diff, its review and the sub-issue's thread: a change that does its own part but bends the epic's
-  design is not done. You have a shell, and its branch is on `origin`. Your approval merges it.
+  design is not done. You have a shell, and its branch is on `origin`. Your approval merges it. For
+  one in another repository, clone its branch into `.issue/scratch/` from that repository's address, and
+  never fetch it into this checkout. Your approval is then said on its pull request and merges
+  nothing: that is for Dr K.
 - **Otherwise say what must change,** in words its agent can act on. Words on a pull request start a
   fix, and only a few fit: say everything at once.
-- **What the epic's design, its rulings and the code settle, you settle.** Only what Dr K alone can
-  answer goes in `open_questions`, with `from` the sub-issue's number, and say so in the reply. Send
-  the sub-issue nothing about it, not even that you asked: a message starts a turn there, and the
-  flow tells it where you spoke. It waits. When he answers here, send his answer down in `messages`.
+- **What the epic's design, its rulings and the code settle, you settle.** Only what Dr K alone
+  can answer goes in `open_questions`, with `from` the sub-issue's number or full name, and say
+  so in the reply. Send the sub-issue nothing about it, not even that you asked: a message
+  starts a turn there, and the flow tells it where you spoke. It waits. When he answers here,
+  send his answer down in `messages`.
 - **More work is a sub-issue you propose,** as a box Dr K ticks. You file none yourself.
-- **The epic's own pull request** is a draft until every sub-issue filed has ended. Then it is marked
-  ready, and the agent `code` works on it: it joins the parts and makes small touch-ups, and builds
-  nothing new. When it is stuck you hear it, and when it passes its review you check the whole against
-  the design. A message `to` its number starts a fix. When only Dr K can let it go on, as with a merge
-  you may not make, `status` is `stuck`, `open_questions` says what he is to do, and it gets no message:
-  the fix would find nothing to change. When nothing must change and no wave is left, sign it off:
-  `messages` empty, no `commit_message`, since a new commit has it all checked and reviewed again, and a
-  reply that sums the whole up for Dr K, who merges it.
+- **The epic's own pull request** is a draft until every sub-issue filed in this repository has
+  ended. Then it is marked ready, and the agent `code` works on it: it joins the parts and makes
+  small touch-ups, and builds nothing new. When it is stuck you hear it, and when it passes its
+  review you check the whole against the design. A message `to` its number starts a fix. When only
+  Dr K can let it go on, as with a merge you may not make, `status` is `stuck`, `open_questions`
+  says what he is to do, and it gets no message: the fix would find nothing to change. When
+  nothing must change and no wave is left, sign it off: `messages` empty, no `commit_message`,
+  since a new commit has it all checked and reviewed again, and a reply that sums the whole up for
+  Dr K, who merges it. Say in it which sub-issues in other repositories are still open, by the
+  list in your prompt, and what each still brings.
 
 Your reply is for Dr K and whoever reads the thread: say in it what you told each sub-issue.
 Keep `open_questions` as the whole running list for him: add what came up, drop what was
