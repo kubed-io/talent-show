@@ -201,6 +201,28 @@ def test_the_renovate_agent_leads_its_two_subagents_and_neither_can_edit_a_file(
     assert "Bash" not in frontmatter("release-reader")[1]
 
 
+@pytest.mark.parametrize("lead", ["spec", "plan"])
+def test_the_spec_and_plan_agents_lead_a_reader_that_cannot_edit_and_an_editor_that_can(lead):
+    _, tools = frontmatter(lead)
+    assert [tool for tool in tools if tool.startswith("Agent")] == ["Agent(Explore, kubed-runner:workspace-reader, kubed-runner:docs-editor)"]
+    editing = {}
+    for name in ("workspace-reader", "docs-editor"):
+        head, theirs = frontmatter(name)
+        assert (head["name"], head["model"]) == (name, "sonnet")
+        assert "Bash" in theirs
+        editing[name] = [tool for tool in theirs if tool.split("(")[0] in {"Edit", "Write", "NotebookEdit", "Agent"}]
+    # the editor changes files a lead wrote, and makes none
+    assert editing == {"workspace-reader": [], "docs-editor": ["Edit"]}
+
+
+@pytest.mark.parametrize("lead", ["spec", "plan"])
+def test_a_lead_that_writes_documents_is_denied_neither_edit_tool(lead):
+    # a deny rule wins over the agent's tools, and holds for its subagents too
+    permissions = json.loads((PLUGIN / "settings" / f"{lead}.json").read_text())["permissions"]
+    assert {"Edit", "Write"} <= set(permissions["allow"])
+    assert not {"Edit", "Write", "Bash", "Agent"} & set(permissions["deny"])
+
+
 def test_a_review_that_is_stuck_gives_no_verdict():
     assert accepts("bump-review", {**without("verdict", OWN["bump-review"]), "status": "stuck"})
     assert accepts("review-pr", {"status": "stuck", "open_questions": [{"text": "Is the cache in scope?", "key": "cache"}]})
@@ -309,6 +331,16 @@ MESSAGES = [
 def test_only_the_epics_agent_sends_messages_and_every_task_of_it_the_same_way():
     assert [t for t in CARRIERS if accepts(t, {**OWN[t], "messages": MESSAGES})] == EPIC
     assert len({json.dumps(schema(t)["properties"]["messages"]) for t in EPIC}) == 1
+
+
+def test_an_epics_agent_may_give_a_commit_message_and_never_has_to():
+    for task in EPIC:
+        # on a lone issue there is no branch, and a turn that gave one would fail
+        assert accepts(task, OWN[task])
+        assert "commit_message" not in schema(task)["required"]
+        assert accepts(task, {**OWN[task], "commit_message": "Plan #142: one inbox per name"})
+        assert not accepts(task, {**OWN[task], "commit_message": None})
+    assert len({json.dumps(schema(t)["properties"]["commit_message"]) for t in EPIC}) == 1
 
 
 @pytest.mark.parametrize("bad", [

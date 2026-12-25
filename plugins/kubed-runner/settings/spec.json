@@ -10,12 +10,11 @@
     "allow": [
       "Read",
       "Glob",
-      "Grep"
+      "Grep",
+      "Write",
+      "Edit"
     ],
     "deny": [
-      "Edit",
-      "Write",
-      "MultiEdit",
       "NotebookEdit"
     ]
   }

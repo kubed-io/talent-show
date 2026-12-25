@@ -54,6 +54,9 @@ brings. A new alert that is real is a finding like any other, on its line; a new
 high-severity one is never `looks good`. If it says a scan is still running, say so in your
 summary.
 
+On an epic's own pull request, judge what its sub-issues have merged so far. A part of the epic's plan
+whose sub-issue has not merged is still to come: name it in your summary, never as a finding.
+
 Check, in order: does it do what the plan and the issue asked, nothing missing and nothing
 extra; is it correct (edge cases, errors, the tests prove the behaviour); do the tests earn
 their place; does it follow this repository's rules (`AGENTS.md`/`CLAUDE.md`) and the checks
@@ -72,7 +75,7 @@ When the diff touches `docs/superpowers/`, have an Explore subagent run
 [model-docs](ultrapowers:model-docs)' check on each spec folder it touches:
 `python3 skill://ultrapowers/model-docs/scripts/check.py <spec folder>`; where that address
 doesn't resolve, read the script from the `ultrapowers` server into `.issue/scratch/` and run it
-there. Anything but `ok` is a finding.
+there. Anything it prints but `ok` is a finding, unless it prints the same for the base.
 
 If the pull request carries the `no changelog` label, check that nothing in the diff is a
 change a user of the package, image or server would notice. One that is, under the skip, is

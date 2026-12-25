@@ -2,7 +2,7 @@
   "mcpServers": {
     "ultrapowers": {
       "type": "http",
-      "url": "${KUBED_MCP_URL}/kb/mcp?category=flow",
+      "url": "${KUBED_MCP_URL}/kb/mcp?category=flow&category=harness",
       "headersHelper": "${CLAUDE_PLUGIN_ROOT}/bin/mcp-headers"
     },
     "testing": {
