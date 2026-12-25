@@ -98,6 +98,10 @@
                 "type": "string",
                 "description": "One line: what this part is, why it is its own issue and, when another must merge before it, that one's title. Shown beside the box, so Dr K knows when to tick it."
               },
+              "repo": {
+                "type": "string",
+                "description": "Only when it belongs in another repository of this owner, where the flow has agents: that repository, as `owner/name`. Left out for this one. Dr K merges its pull request there, and the epic's own does not wait for it."
+              },
               "type": {
                 "type": "string",
                 "enum": [
@@ -178,7 +182,16 @@
             "description": "A short name for this question, in lower case, with a hyphen between words. The flow knows the question by it: give the same one for as long as it is open, and never give it to another one."
           },
           "from": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Its number, in this repository."
+              },
+              {
+                "type": "string",
+                "description": "In another repository, its name in full: `owner/name#number`."
+              }
+            ],
             "description": "The sub-issue it came from, if any. It is shown beside the text, so leave its number out there."
           }
         },

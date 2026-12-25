@@ -250,6 +250,24 @@ def test_a_sub_issue_is_of_any_type_that_may_stand_under_another(kind):
     assert accepts("write-sub-issue", {**OWN["write-sub-issue"], "type": kind})
 
 
+def test_a_sub_issue_may_name_another_repository_and_never_has_to():
+    far = {"repo": "example/other"}
+    first = OWN["initial-review"]["sub_issues"][0]
+    assert accepts("initial-review", {**OWN["initial-review"], "sub_issues": [{**first, **far}, first], "boxes": [{**SUB_ISSUE, **far}, SUB_ISSUE]})
+    assert accepts("write-sub-issue", {**OWN["write-sub-issue"], **far})
+    assert not accepts("write-sub-issue", {**OWN["write-sub-issue"], "repo": None})
+    # an idea is filed in the repository of its bump, and a choice in none
+    assert not accepts("bump-review", {**OWN["bump-review"], "boxes": [{**IDEA, **far}]})
+    assert not accepts("initial-review", {**OWN["initial-review"], "boxes": [{**CHOICE, **far}]})
+
+
+def test_a_sub_issue_in_another_repository_is_named_in_full():
+    message = {"to": "example/other#12", "text": "Name it once."}
+    question = {"text": "Which release?", "key": "release", "from": "example/other#12"}
+    for task in EPIC:
+        assert accepts(task, {**OWN[task], "messages": [message, {**message, "to": 12}], "open_questions": [question, {**question, "from": 12}]})
+
+
 @pytest.mark.parametrize("task", CARRIERS)
 @pytest.mark.parametrize("bad", [
     {"status": "done"},
@@ -345,7 +363,9 @@ def test_an_epics_agent_may_give_a_commit_message_and_never_has_to():
 
 @pytest.mark.parametrize("bad", [
     {"text": "Name it once."},
-    {"to": "12", "text": "Name it once."},
+    {"to": None, "text": "Name it once."},
+    {"to": 1.5, "text": "Name it once."},
+    {"to": ["example/other#12"], "text": "Name it once."},
     {"to": 12, "answers": [{"question": "spec"}]},
     {"to": 12, "decision": "approve"},
 ], ids=json.dumps)
