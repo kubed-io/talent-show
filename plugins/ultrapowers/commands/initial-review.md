@@ -9,7 +9,7 @@ On a sub-issue of an epic, the epic's agent answers in place of Dr K, and your t
 
 ## On an epic, or work that is several changes
 
-On an issue of the type Epic, when `git branch --show-current` prints `issue-<n>` with this issue's number, write the design's requirements into the spec as *(proposed)* rows, in the shape that spec has, and then the epic's plan. A `kubed-runner:docs-editor` checks both before you answer `ready`. On any other branch or type of issue write no file: your notes hold them.
+On an issue of the type Epic, when `git branch --show-current` prints `issue-<n>` with this issue's number, write the design's requirements into the spec as *(proposed)* rows, in the shape that spec has, and then the epic's plan. A `kubed-runner:docs-editor` checks both before you give the `commit_message`. On any other branch or type of issue write no file: your notes hold them.
 
 Then cut the work into sub-issues, each a change that merges on its own:
 

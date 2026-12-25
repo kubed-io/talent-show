@@ -124,7 +124,7 @@
               },
               "answer": {
                 "type": "string",
-                "description": "The answer this box stands for, in a few words."
+                "description": "The answer this box stands for, in a few words. The one you recommend comes first and ends with `(recommended: <why, in a few words>)`."
               },
               "key": {
                 "type": "string",

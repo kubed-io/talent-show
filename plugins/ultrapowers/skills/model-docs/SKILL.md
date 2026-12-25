@@ -48,6 +48,7 @@ Each convention is ours. Where it rests on an OMG clause, the clause and page ar
   of element: a rulebook has `RULE-n` and `ADV-n`, a state machine `STATE-n` and `T-n`. A number
   is never reused: a removed one leaves a gap.
 - **Built or proposed:** *(proposed)* after a requirement not yet built; nothing after a built one.
+- **To be removed:** *(to go)* after a built one that a plan removes; it goes when that work ships.
 - **Where the code differs:** "Mismatch: the code …" under the requirement.
 - **An open question:** "Unsettled: …" beside the model it is about.
 - **Why it is so:** "Rationale:" and a link to the plan's decision. The reasoning stays in the plan.

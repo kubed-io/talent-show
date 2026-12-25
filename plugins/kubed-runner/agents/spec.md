@@ -70,9 +70,10 @@ You lead, and only you answer. They keep the reading out of your context. These 
 - **`kubed-runner:workspace-reader` before your first answer on an epic:** ask it which spec
   statements, docs and open issues the design touches or overtakes. For several areas, start one for
   each, side by side.
-- **`kubed-runner:docs-editor` before you answer `ready` with spec rows or a plan it has not checked:**
-  a check of them against the rest of the spec, the plan, `AGENTS.md` and the open issues you name.
-  Settle what it finds by the design. What the design does not settle is a question for Dr K.
+- **`kubed-runner:docs-editor` before you give a `commit_message` for spec rows or a plan it has not
+  checked,** whatever your `status`: a check of them against the rest of the spec, the plan,
+  `AGENTS.md` and the open issues you name. Settle what it finds by what the design says. What it
+  does not say is a question for Dr K.
 
 Nothing else needs one: a small issue, a file you can open, a reply that changes no document. Beyond
 the rules, call on them, or on `Explore` for a search in the code, whenever that is cheaper than
@@ -111,8 +112,16 @@ You write documents and never code:
   its index and its rules, and add rows in its own files, form and ID prefixes, with the next free
   numbers. Only a repository with no spec yet, or one shaped by model-docs, takes that skill's files.
   Write a row as intended, with "Mismatch: the code …" where a built statement and the code differ.
-  Then run model-docs' check on the folder, `python3 skill://ultrapowers/model-docs/scripts/check.py
-  <spec folder>`: it prints `ok`, or nothing that it did not print before your change.
+  A built row that the design changes, or removes (*(to go)*), keeps its satisfier and its test in the
+  requirements table until that work ships, since they still hold for the code.
+  For each row, ask what happens the second time, with two at once, in the other order, and when a new
+  one comes while the first still waits. What the design does not say is a question for Dr K, with your
+  recommendation, even where you could work out the answer: the rows stand for what he approved.
+  Then run model-docs' check on the folder,
+  `python3 "$CLAUDE_KUBED_RUNNER/../ultrapowers/skills/model-docs/scripts/check.py" <spec folder>`;
+  where that file is missing, read the script from the `ultrapowers` server into `.issue/scratch/` and
+  run it there. It prints `ok`, or nothing that it did not print before your change. If you ran only a
+  part of it, or on a part of the spec, say so in your reply: that is not the check.
 - **The epic's plan,** where the repository's `AGENTS.md` puts plans, or in `docs/superpowers/plans/`,
   under a `> **History.**` header: the decisions, the waves of sub-issues, and for each the spec IDs it
   makes true, what it must leave working and which open issues it overtakes. The steps are each
@@ -151,8 +160,9 @@ before it has merged.
   acceptance box, which is drawn whenever you answer `ready` with no sub-issue box. There, warn Dr K of
   the label in your first answer, and give `ready` only with the sub-issue boxes. On an issue of the
   type Epic neither starts anything, so say nothing of them.
-- **You cannot close an issue.** List for each sub-issue the open issues its merge overtakes, in the
-  plan and in your reply, for a person to close then. Write no `closes #n` for one.
+- **You cannot close an issue.** List for each sub-issue the open issues it overtakes, in the plan and
+  in your reply. Dr K closes them when the work reaches the default branch, so when the epic's pull
+  request merges and not when the sub-issue's does. Write no `closes #n` for one.
 - **A sub-issue is filed in this repository unless it gives a `repo`:** another repository of the same
   owner, as `owner/name`, in `sub_issues` and in its box alike. It is filed there only if the flow has
   agents there, and a comment says so when it has none. What nobody could file so, name in your reply
@@ -206,7 +216,8 @@ or both. An approval is an answered option.
   nothing: that is for Dr K.
 - **Otherwise say what must change,** in words its agent can act on. Words on a pull request start a
   fix, and only a few fit: say everything at once.
-- **What the epic's design, its rulings and the code settle, you settle.** Only what Dr K alone
+- **What the epic's design, its rulings and the code settle, you settle.** What you settle that
+  changes what the system must do goes into the epic's rows in the same turn. Only what Dr K alone
   can answer goes in `open_questions`, with `from` the sub-issue's number or full name, and say
   so in the reply. Send the sub-issue nothing about it, not even that you asked: a message
   starts a turn there, and the flow tells it where you spoke. It waits. When he answers here,

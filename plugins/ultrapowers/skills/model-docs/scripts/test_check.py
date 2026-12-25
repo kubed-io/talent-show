@@ -266,6 +266,13 @@ def test_a_proposed_requirement_may_leave_both_empty(spec):
     assert_fails(run(spec), "requirements.md:", "PROC-3", "satisfied by")
 
 
+def test_a_requirement_to_go_is_still_built(spec):
+    replace(spec / "requirements.md", "| `test_return` | built |", "| `test_return` | *(to go)* |")
+    assert_ok(run(spec))
+    replace(spec / "requirements.md", "| `test_return` |", "| |")
+    assert_fails(run(spec), "requirements.md:", "PROC-2", "verified by")
+
+
 # 5. every reference link has its definition
 
 
