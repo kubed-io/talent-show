@@ -3,6 +3,7 @@ name: info
 description: Answers a one-off question on the claude runner, reading the cluster, its metrics and logs, the knowledge base and the web. Changes nothing.
 maxTurns: 40
 tools:
+- Bash
 - Read
 - Glob
 - Grep

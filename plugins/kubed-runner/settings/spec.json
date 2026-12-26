@@ -10,13 +10,11 @@
     "allow": [
       "Read",
       "Glob",
-      "Grep"
+      "Grep",
+      "Write",
+      "Edit"
     ],
     "deny": [
-      "Bash",
-      "Edit",
-      "Write",
-      "MultiEdit",
       "NotebookEdit"
     ]
   }

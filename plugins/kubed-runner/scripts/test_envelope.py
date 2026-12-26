@@ -12,10 +12,14 @@ PLUGIN = Path(__file__).resolve().parent.parent
 ENVELOPE = json.loads((PLUGIN / "envelope.json").read_text())
 # The old agent workflows read these too.
 SHARED = ["build", "initial-review", "plan", "review"]
-NEW_FLOW = ["approve-sub-issue", "build-task", "fix", "review-pr", "write-sub-issue"]
+NEW_FLOW = ["approve-sub-issue", "build-task", "bump-review", "fix", "review-pr", "write-sub-issue"]
 CARRIERS = SHARED + NEW_FLOW
 # The tasks whose ready answer waits for Dr K's approval, and what each has him approve
 APPROVED = {"initial-review": "the issue's spec or bug report", "plan": "the pull request's plan"}
+# The tasks whose boxes offer ideas, each an issue of its own, and no sub-issues
+IDEAS = ["bump-review"]
+# The tasks the agent of an epic does, whose output may speak to its sub-issues
+EPIC = ["initial-review", "write-sub-issue"]
 OLD_FLOW = ["assess-bug", "renovate", "spec-turn"]
 
 # What each task's agent sends beside `boxes` and `open_questions`, which the workflows act on.
@@ -24,6 +28,14 @@ COMMENT = {"path": "reader.py", "line": 12, "body": "This reads the file twice."
 OWN = {
     "approve-sub-issue": {"decision": "message", "message": "The reader skips the cache.", "status": "working"},
     "build-task": {"commit_message": "Add the reader", "status": "working"},
+    "bump-review": {
+        "verdict": "looks good",
+        "bumps": [{"package": "vitest", "from": "4.2.0", "to": "5.0.0", "jump": "major", "summary": "It shards by itself."}],
+        "breaking": [{"package": "vitest", "change": "Node 20 is dropped.", "link": "https://example.com/v5", "here": "Not used: CI runs Node 26."}],
+        "commit_message": "",
+        "no_changelog": "Tests only.",
+        "status": "ready",
+    },
     "fix": {
         "commit_message": "",
         "rerun": True,
@@ -46,20 +58,20 @@ OWN = {
         "status": "working",
     },
     "initial-review": {
-        "report": "The homework is done.",
-        "open_questions": [{"text": "Keep the old name?", "from": 12}, {"text": "Which release?"}],
+        "open_questions": [{"text": "Keep the old name?", "key": "old-name", "from": 12}, {"text": "Which release?", "key": "release"}],
         "sub_issues": [{"type": "Feature", "title": "The reader", "why": "It merges on its own."}],
         "status": "working",
     },
     "plan": {"commit_message": "Plan the reader", "plan_path": "docs/plan.md", "spec_path": "docs/spec.md", "estimate": 2, "status": "ready"},
-    "review": {"verdict": "looks good", "summary": "The reader works.", "status": "ready"},
+    "review": {"verdict": "changes requested", "review": {"comments": [COMMENT]}, "summary": "The reader works.", "status": "working"},
 }
-SUB_ISSUE = {"kind": "sub-issue", "title": "The reader", "why": "It merges on its own.", "type": "Feature"}
-CHOICE = {"kind": "choice", "question": "Which store?", "answer": "Redis", "pick_one": True}
+SUB_ISSUE = {"kind": "sub-issue", "title": "The reader", "key": "reader", "why": "It merges on its own.", "type": "Feature"}
+IDEA = {"kind": "idea", "title": "Shard with vitest", "key": "sharding", "why": "scripts/shard.js does it by hand.", "type": "Task", "body": "Vitest 5 shards."}
+CHOICE = {"kind": "choice", "question": "Which store?", "question_key": "store", "answer": "Redis", "key": "redis", "pick_one": True}
 FULL = {
     "status": "ready",
-    "boxes": [{"kind": "acceptance"}, CHOICE, {**CHOICE, "answer": "A file"}, SUB_ISSUE],
-    "open_questions": [{"text": "Which release?"}],
+    "boxes": [{"kind": "acceptance"}, CHOICE, {**CHOICE, "answer": "A file", "key": "file"}, SUB_ISSUE, IDEA],
+    "open_questions": [{"text": "Which release?", "key": "release"}],
 }
 
 
@@ -110,7 +122,7 @@ def kinds(task):
 @pytest.mark.parametrize("task", CARRIERS)
 def test_only_a_task_that_waits_for_approval_can_offer_acceptance(task):
     offered = kinds(task)
-    assert set(offered) == {"choice", "sub-issue"} | ({"acceptance"} if task in APPROVED else set())
+    assert set(offered) == {"choice", "idea" if task in IDEAS else "sub-issue"} | ({"acceptance"} if task in APPROVED else set())
     assert accepts(task, {**OWN[task], "boxes": [{"kind": "acceptance"}]}) == (task in APPROVED)
     if task in APPROVED:
         description = offered["acceptance"]["description"]
@@ -155,8 +167,65 @@ def test_a_task_that_lost_status_from_required_has_drifted(copy):
     assert task.read_text() == before
 
 
+@pytest.mark.parametrize("bad", [
+    # the issue is filed from the box alone, with no other turn to write it
+    {"boxes": [without("body", IDEA)]},
+    {"boxes": [without("key", IDEA)]},
+    {"boxes": [{**IDEA, "type": "Bug"}]},
+    {"boxes": [SUB_ISSUE]},
+    {"verdict": "approve"},
+    {"bumps": [without("summary", OWN["bump-review"]["bumps"][0])]},
+    {"breaking": [without("link", OWN["bump-review"]["breaking"][0])]},
+], ids=json.dumps)
+def test_a_bump_review_offers_ideas_written_up_and_sources_what_broke(bad):
+    assert accepts("bump-review", {**OWN["bump-review"], "boxes": [IDEA]})
+    assert not accepts("bump-review", {**OWN["bump-review"], **bad})
+
+
+def frontmatter(agent):
+    text = (PLUGIN / "agents" / f"{agent}.md").read_text().split("---")[1]
+    return dict(line.split(": ", 1) for line in text.splitlines() if ": " in line), [line[2:] for line in text.splitlines() if line.startswith("- ")]
+
+
+def test_the_renovate_agent_leads_its_two_subagents_and_neither_can_edit_a_file():
+    _, tools = frontmatter("renovate")
+    (allowed,) = [tool for tool in tools if tool.startswith("Agent(")]
+    own = [name.removeprefix("kubed-runner:") for name in allowed[6:-1].split(", ") if name.startswith("kubed-runner:")]
+    assert own == ["release-reader", "usage-finder"]
+    for name in own:
+        head, theirs = frontmatter(name)
+        assert (head["name"], head["model"]) == (name, {"release-reader": "sonnet", "usage-finder": "sonnet"}[name])
+        # a subagent starts no other, and leaves the repository as it is
+        assert not [tool for tool in theirs if tool.split("(")[0] in {"Edit", "Write", "NotebookEdit", "Agent"}]
+    # it reads what strangers wrote, so it has no shell
+    assert "Bash" not in frontmatter("release-reader")[1]
+
+
+@pytest.mark.parametrize("lead", ["spec", "plan"])
+def test_the_spec_and_plan_agents_lead_a_reader_that_cannot_edit_and_an_editor_that_can(lead):
+    _, tools = frontmatter(lead)
+    assert [tool for tool in tools if tool.startswith("Agent")] == ["Agent(Explore, kubed-runner:workspace-reader, kubed-runner:docs-editor)"]
+    editing = {}
+    for name in ("workspace-reader", "docs-editor"):
+        head, theirs = frontmatter(name)
+        assert (head["name"], head["model"]) == (name, "sonnet")
+        assert "Bash" in theirs
+        editing[name] = [tool for tool in theirs if tool.split("(")[0] in {"Edit", "Write", "NotebookEdit", "Agent"}]
+    # the editor changes files a lead wrote, and makes none
+    assert editing == {"workspace-reader": [], "docs-editor": ["Edit"]}
+
+
+@pytest.mark.parametrize("lead", ["spec", "plan"])
+def test_a_lead_that_writes_documents_is_denied_neither_edit_tool(lead):
+    # a deny rule wins over the agent's tools, and holds for its subagents too
+    permissions = json.loads((PLUGIN / "settings" / f"{lead}.json").read_text())["permissions"]
+    assert {"Edit", "Write"} <= set(permissions["allow"])
+    assert not {"Edit", "Write", "Bash", "Agent"} & set(permissions["deny"])
+
+
 def test_a_review_that_is_stuck_gives_no_verdict():
-    assert accepts("review-pr", {"status": "stuck", "open_questions": [{"text": "Is the cache in scope?"}]})
+    assert accepts("bump-review", {**without("verdict", OWN["bump-review"]), "status": "stuck"})
+    assert accepts("review-pr", {"status": "stuck", "open_questions": [{"text": "Is the cache in scope?", "key": "cache"}]})
 
 
 @pytest.mark.parametrize("task", [*NEW_FLOW, "initial-review", "plan"])
@@ -175,6 +244,30 @@ def test_the_envelope_is_accepted_beside_the_tasks_own_keys(task):
     assert accepts(task, {**OWN[task], "status": "stuck", "boxes": [], "open_questions": []})
 
 
+@pytest.mark.parametrize("kind", ["Feature", "Task", "Bug"])
+def test_a_sub_issue_is_of_any_type_that_may_stand_under_another(kind):
+    assert accepts("initial-review", {**OWN["initial-review"], "sub_issues": [{**OWN["initial-review"]["sub_issues"][0], "type": kind}], "boxes": [{**SUB_ISSUE, "type": kind}]})
+    assert accepts("write-sub-issue", {**OWN["write-sub-issue"], "type": kind})
+
+
+def test_a_sub_issue_may_name_another_repository_and_never_has_to():
+    far = {"repo": "example/other"}
+    first = OWN["initial-review"]["sub_issues"][0]
+    assert accepts("initial-review", {**OWN["initial-review"], "sub_issues": [{**first, **far}, first], "boxes": [{**SUB_ISSUE, **far}, SUB_ISSUE]})
+    assert accepts("write-sub-issue", {**OWN["write-sub-issue"], **far})
+    assert not accepts("write-sub-issue", {**OWN["write-sub-issue"], "repo": None})
+    # an idea is filed in the repository of its bump, and a choice in none
+    assert not accepts("bump-review", {**OWN["bump-review"], "boxes": [{**IDEA, **far}]})
+    assert not accepts("initial-review", {**OWN["initial-review"], "boxes": [{**CHOICE, **far}]})
+
+
+def test_a_sub_issue_in_another_repository_is_named_in_full():
+    message = {"to": "example/other#12", "text": "Name it once."}
+    question = {"text": "Which release?", "key": "release", "from": "example/other#12"}
+    for task in EPIC:
+        assert accepts(task, {**OWN[task], "messages": [message, {**message, "to": 12}], "open_questions": [question, {**question, "from": 12}]})
+
+
 @pytest.mark.parametrize("task", CARRIERS)
 @pytest.mark.parametrize("bad", [
     {"status": "done"},
@@ -184,6 +277,11 @@ def test_the_envelope_is_accepted_beside_the_tasks_own_keys(task):
     {"boxes": [without("pick_one", CHOICE)]},
     {"boxes": [without("question", CHOICE)]},
     {"boxes": [without("why", SUB_ISSUE)]},
+    # the flow knows a question and an option by their keys, whatever comment shows them
+    {"boxes": [without("question_key", CHOICE)]},
+    {"boxes": [without("key", CHOICE)]},
+    {"boxes": [without("key", SUB_ISSUE)]},
+    {"open_questions": [{"text": "Which release?"}]},
     {"boxes": [{**SUB_ISSUE, "type": "Epic"}]},
     {"open_questions": ["Which release?"]},
     {"verdicts": "looks good"},
@@ -235,3 +333,41 @@ def test_a_schema_uses_only_what_structured_outputs_take(task):
             assert set(node) <= {"anyOf", "description"}, node
         if node.get("type") == "object":
             assert node["additionalProperties"] is False, node
+
+
+def test_a_sub_issue_asks_through_its_open_questions_alone():
+    # nothing reads a report, so a question put there would never reach the epic's agent
+    assert not accepts("initial-review", {**OWN["initial-review"], "report": "Which separator?"})
+
+
+MESSAGES = [
+    {"to": 12, "text": "Name it once."},
+    {"to": 13, "answers": [{"question": "spec", "option": "approve"}]},
+]
+
+
+def test_only_the_epics_agent_sends_messages_and_every_task_of_it_the_same_way():
+    assert [t for t in CARRIERS if accepts(t, {**OWN[t], "messages": MESSAGES})] == EPIC
+    assert len({json.dumps(schema(t)["properties"]["messages"]) for t in EPIC}) == 1
+
+
+def test_an_epics_agent_may_give_a_commit_message_and_never_has_to():
+    for task in EPIC:
+        # on a lone issue there is no branch, and a turn that gave one would fail
+        assert accepts(task, OWN[task])
+        assert "commit_message" not in schema(task)["required"]
+        assert accepts(task, {**OWN[task], "commit_message": "Plan #142: one inbox per name"})
+        assert not accepts(task, {**OWN[task], "commit_message": None})
+    assert len({json.dumps(schema(t)["properties"]["commit_message"]) for t in EPIC}) == 1
+
+
+@pytest.mark.parametrize("bad", [
+    {"text": "Name it once."},
+    {"to": None, "text": "Name it once."},
+    {"to": 1.5, "text": "Name it once."},
+    {"to": ["example/other#12"], "text": "Name it once."},
+    {"to": 12, "answers": [{"question": "spec"}]},
+    {"to": 12, "decision": "approve"},
+], ids=json.dumps)
+def test_a_message_names_its_target_and_answers_by_keys(bad):
+    assert not accepts("initial-review", {**OWN["initial-review"], "messages": [bad]})

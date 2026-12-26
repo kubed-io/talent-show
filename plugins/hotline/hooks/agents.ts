@@ -3,12 +3,16 @@
 
 export const AGENTS_INDEX = 'a2a://agents/_index.json'
 
+// In place of the block when the `agent` option is empty.
+export const NO_NAME =
+  'Hotline: this workspace has not joined. Set the hotline plugin\'s "agent" option to a name to see its agents.'
+
 export type AgentRow = { name: string; uri: string; description?: string; _meta?: Record<string, unknown> }
 
 const ROW_URI = /^a2a:\/\/agents\/([^/\s]+)\/([^/\s]+)$/
 const META = 'io.kubed.hotline/'
 // Hotline keeps a member's title to this many characters.
-export const MAX_TITLE = 200
+const MAX_TITLE = 200
 // A line's description is cut to this many characters.
 const MAX_DESCRIPTION = 120
 
@@ -44,7 +48,7 @@ function bareName(row: AgentRow): string {
 }
 
 // A title as Hotline keeps it: its first MAX_TITLE characters (code points, as Python counts).
-export function hotlineTitle(title: string): string {
+function hotlineTitle(title: string): string {
   return [...title].slice(0, MAX_TITLE).join('')
 }
 
@@ -69,7 +73,7 @@ function described(row: AgentRow, status: string | undefined): string {
 // The listing's first line names this session: `This session is <name> [<ref>] — …` (S1). The
 // name is a chat's title from 2.1.341 on, and may hold spaces, brackets and dashes: the ref is
 // the last bracket before ` —` or the line's end.
-export function ownName(listing: string): string | undefined {
+function ownName(listing: string): string | undefined {
   return /^This session is (.+) \[[0-9a-f]+\](?= —|\n|$)/.exec(listing)?.[1]
 }
 
@@ -89,9 +93,9 @@ export function nativeNames(result: unknown): Set<string> {
 }
 
 // The "Hotline agents" block, in the look of the native peer lines, or '' when no row is left. A
-// row is left out when its name, address or title is in `shown`, or when its address is `self`
-// (this chat's own member).
-export function agentsSection(rows: AgentRow[], shown: Set<string>, self?: string): string {
+// row is left out when its name, address or title is in `shown`, or when its address is `self`,
+// this workspace's own.
+export function agentsSection(rows: AgentRow[], shown: Set<string>, self: string): string {
   const lines = rows
     // A bare name shown natively hides a Hotline agent of the same name, even an unrelated one:
     // ListAgents already lists that name, and listing it twice would name two agents alike.
@@ -106,6 +110,5 @@ export function agentsSection(rows: AgentRow[], shown: Set<string>, self?: strin
       return `  ${[address(r), status && oneLine(status, 20), described(r, status)].filter(Boolean).join('  ·  ')}`
     })
   if (!lines.length) return ''
-  const you = self ? `you are ${self}; ` : ''
-  return [`Hotline agents (${lines.length}), ${you}SendMessage to <namespace>/<name>:`, ...lines].join('\n')
+  return [`Hotline agents (${lines.length}), you are ${oneLine(self, MAX_DESCRIPTION)}; send_message to <namespace>/<name>:`, ...lines].join('\n')
 }

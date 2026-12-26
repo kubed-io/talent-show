@@ -3,13 +3,9 @@
   "description": "What an issue's first review (the initial review task) answers, and each reply to it (respond), which answers the same schema.",
   "additionalProperties": false,
   "properties": {
-    "report": {
-      "type": "string",
-      "description": "Only on a sub-issue, when its parent has something to act on: your homework is done, your spec is ready, or you are stuck. What you did, where your spec stands, and what you need from the parent. It is posted on the parent, which it wakes."
-    },
     "sub_issues": {
       "type": "array",
-      "description": "Only when the work is several changes that each merge on their own, or when Dr K asks for more: the sub-issues to suggest, in the order to do them. Dr K ticks the ones to file. Give each as a sub-issue box in boxes too, in the same words.",
+      "description": "Only when the work is several changes that each merge on their own, or when Dr K asks for more: the sub-issues to suggest, in the order to do them. One may need another merged before it: its `why` then names that one. Dr K ticks the ones to file, each when what it needs has merged. Give each as a sub-issue box in boxes too, in the same words.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -18,8 +14,10 @@
             "type": "string",
             "enum": [
               "Feature",
+              "Task",
               "Bug"
-            ]
+            ],
+            "description": "Feature: users of this repository would notice it. Task: work they would not, such as docs, a cleanup or CI. Bug: something that is broken today."
           },
           "title": {
             "type": "string",
@@ -27,13 +25,73 @@
           },
           "why": {
             "type": "string",
-            "description": "One line: what this part is, and why it is its own issue."
+            "description": "One line: what this part is, the spec IDs it builds where there is a spec, why it is its own issue and, when another must merge before it, that one's title."
+          },
+          "repo": {
+            "type": "string",
+            "description": "Only when it belongs in another repository of this owner, where the flow has agents: that repository, as `owner/name`. Left out for this one. The same as in its box."
           }
         },
         "required": [
           "type",
           "title",
           "why"
+        ]
+      }
+    },
+    "commit_message": {
+      "type": "string",
+      "description": "Only on an epic, in a turn on the epic's own branch that changed its spec rows, its plan or another document: the commit message for those changes, in the repository's style. Left out on every other issue, where there is no branch to commit to and a turn that gives one fails, and when nothing changed."
+    },
+    "messages": {
+      "type": "array",
+      "description": "On an epic: what you send its sub-issues and its own pull request, one entry for each. You stand in for Dr K there: words do what a reply of his would, and an answered option what his tick would. Each entry is carried to its target as its agent's next turn. Send nothing to say that you asked Dr K or that somebody is to wait: a message starts a turn, and the flow tells a sub-issue you left without one where you spoke. Empty when nobody needs a word; left out on an issue with no sub-issues.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "A sub-issue of this repository by its number, or the epic's own pull request once it has left draft."
+              },
+              {
+                "type": "string",
+                "description": "A sub-issue in another repository, in full: `owner/name#number`."
+              }
+            ],
+            "description": "Who it is for. Only a number or a name that a message or your prompt gave you."
+          },
+          "text": {
+            "type": "string",
+            "description": "Your words, written to the agent there. Left out when an answer below says it all."
+          },
+          "answers": {
+            "type": "array",
+            "description": "Answers to that sub-issue's open options, by the keys its message lists. An approval is one: `approve` for the question `spec`, `plan` or `pull-request`; the last also merges it into the epic's branch, with no one reading it after you, but for a sub-issue in another repository, which Dr K merges.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "question": {
+                  "type": "string",
+                  "description": "The key of the question."
+                },
+                "option": {
+                  "type": "string",
+                  "description": "The key of the option you choose."
+                }
+              },
+              "required": [
+                "question",
+                "option"
+              ]
+            }
+          }
+        },
+        "required": [
+          "to"
         ]
       }
     },
@@ -48,7 +106,7 @@
     },
     "boxes": {
       "type": "array",
-      "description": "Every turn: everything you offer Dr K to tick, each as one checkbox. Empty when there is nothing.",
+      "description": "Every turn: everything you offer Dr K to tick, each as one checkbox. The boxes are drawn under your reply from this list, each kind under a heading of its own, so the reply never holds a checkbox, a \"tick here\" line or a heading such as \"Ready?\". Empty when there is nothing.",
       "items": {
         "anyOf": [
           {
@@ -78,9 +136,17 @@
                 "type": "string",
                 "description": "The question, in one short line; the same words in each of its boxes."
               },
+              "question_key": {
+                "type": "string",
+                "description": "A short name for this question, in lower case, with a hyphen between words. The flow knows the question by it: give the same one in each of its boxes, and each time you ask it again, however you word it then, and never give it to another one."
+              },
               "answer": {
                 "type": "string",
-                "description": "The answer this box stands for, in a few words."
+                "description": "The answer this box stands for, in a few words. The one you recommend comes first and ends with `(recommended: <why, in a few words>)`."
+              },
+              "key": {
+                "type": "string",
+                "description": "A short name for this answer, in lower case, with a hyphen between words. The flow knows the answer by it: give the same one each time you offer it again under this question, and never give it to another one."
               },
               "pick_one": {
                 "type": "boolean",
@@ -90,7 +156,9 @@
             "required": [
               "kind",
               "question",
+              "question_key",
               "answer",
+              "key",
               "pick_one"
             ]
           },
@@ -107,21 +175,32 @@
                 "type": "string",
                 "description": "The issue's title."
               },
+              "key": {
+                "type": "string",
+                "description": "A short name for this sub-issue, in lower case, with a hyphen between words. The flow knows the sub-issue by it: give the same one each time you propose it again, under another title too, and never give it to another one."
+              },
               "why": {
                 "type": "string",
-                "description": "One line: what this part is, and why it is its own issue."
+                "description": "One line: what this part is, the spec IDs it builds where there is a spec, why it is its own issue and, when another must merge before it, that one's title. Shown beside the box, so Dr K knows when to tick it."
+              },
+              "repo": {
+                "type": "string",
+                "description": "Only when it belongs in another repository of this owner, where the flow has agents: that repository, as `owner/name`. Left out for this one. Dr K merges its pull request there, and the epic's own does not wait for it."
               },
               "type": {
                 "type": "string",
                 "enum": [
                   "Feature",
+                  "Task",
                   "Bug"
-                ]
+                ],
+                "description": "Feature: users of this repository would notice it. Task: work they would not, such as docs, a cleanup or CI. Bug: something that is broken today."
               }
             },
             "required": [
               "kind",
               "title",
+              "key",
               "why",
               "type"
             ]
@@ -140,13 +219,27 @@
             "type": "string",
             "description": "The question or problem, in one short line."
           },
+          "key": {
+            "type": "string",
+            "description": "A short name for this question, in lower case, with a hyphen between words. The flow knows the question by it: give the same one for as long as it is open, and never give it to another one."
+          },
           "from": {
-            "type": "integer",
-            "description": "The sub-issue it came from, if any."
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Its number, in this repository."
+              },
+              {
+                "type": "string",
+                "description": "In another repository, its name in full: `owner/name#number`."
+              }
+            ],
+            "description": "The sub-issue it came from, if any. It is shown beside the text, so leave its number out there."
           }
         },
         "required": [
-          "text"
+          "text",
+          "key"
         ]
       }
     }

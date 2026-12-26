@@ -3,7 +3,8 @@
 
 The envelope is the keys every task's output has beside its own, and which of them an output must
 have. Its `acceptance` names the tasks whose ready answer waits for an approval, and what each has
-approved: only their `boxes` take that kind. Without arguments it writes the files that differ; with --check it only names them, and exits
+approved: only their `boxes` take that kind. Its `ideas` names the tasks that offer ideas, whose
+`boxes` take that kind in place of a sub-issue. Without arguments it writes the files that differ; with --check it only names them, and exits
 1 if there are any.
 """
 import copy
@@ -22,10 +23,14 @@ def shared_by(task, envelope):
     """The envelope's properties as this task's schema has them."""
     shared = copy.deepcopy(envelope["properties"])
     approved = envelope["acceptance"].get(task)
+    left_out = "sub-issue" if task in envelope["ideas"] else "idea"
     items = shared["boxes"]["items"]
     offered = []
     for item in items["anyOf"]:
-        if item["properties"]["kind"]["const"] == "acceptance":
+        kind = item["properties"]["kind"]["const"]
+        if kind == left_out:
+            continue
+        if kind == "acceptance":
             if approved is None:
                 continue
             item["description"] = item["description"].format(approved=approved)

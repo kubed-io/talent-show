@@ -48,6 +48,7 @@ Each convention is ours. Where it rests on an OMG clause, the clause and page ar
   of element: a rulebook has `RULE-n` and `ADV-n`, a state machine `STATE-n` and `T-n`. A number
   is never reused: a removed one leaves a gap.
 - **Built or proposed:** *(proposed)* after a requirement not yet built; nothing after a built one.
+- **To be removed:** *(to go)* after a built one that a plan removes; it goes when that work ships.
 - **Where the code differs:** "Mismatch: the code …" under the requirement.
 - **An open question:** "Unsettled: …" beside the model it is about.
 - **Why it is so:** "Rationale:" and a link to the plan's decision. The reasoning stays in the plan.
@@ -139,11 +140,12 @@ python3 scripts/check.py <spec folder> [--diagram <file.drawio>] [--cite <path>.
 ```
 
 It prints one line per problem and exits 1, or prints `ok`. It fails when an ID is defined twice,
-a cited ID or a relative link resolves nowhere, a cell's `spec` names an unknown ID, or a
+a cited ID or a relative link resolves nowhere, a reference link has no definition, a cell's `spec` names an unknown ID, or a
 requirement not marked *(proposed)* lacks a satisfier or a verifier. It warns, and still passes:
 
 - on a behavioural rule without *must*, *must not*, *may … only*, *it is obligatory that* or *it
   is prohibited that*; never on an advice;
+- on a reference definition no link uses;
 - on a term spelt otherwise than the vocabulary has it;
 - on a "Drawn" entry that no cell's `spec` names. Drawing by label alone is normal until a
   reconcile adds `spec`, so this stays a warning.

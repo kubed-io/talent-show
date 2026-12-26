@@ -8,6 +8,7 @@ Reads every Markdown file under the folder. Fails on:
 - a cited ID that is defined nowhere, among the prefixes the folder uses (a prefix is used when an
   ID of it is defined, or the README writes `PREFIX-n`), so `HTTP-2` is never a citation;
 - a relative link to a missing file, or to a heading the file doesn't have (GitHub's slugs);
+- a full or collapsed reference link whose label its file never defines;
 - with --diagram, a cell whose `spec` names an unknown ID;
 - a requirements table row (a table with "satisfied by" and "verified by" columns) not marked
   (proposed) whose satisfier or verifier is empty;
@@ -15,7 +16,8 @@ Reads every Markdown file under the folder. Fails on:
 Warns on a behavioural rule without must, must not, may ... only, it is obligatory that or it is
 prohibited that (never on an advice: an ADV-n, or a block that says "advice"); on a term spelt
 otherwise than the vocabulary has it; and, with --diagram, on a "Drawn" entry whose ID no cell's
-`spec` names, since drawing by label alone is normal until a reconcile adds `spec`.
+`spec` names, since drawing by label alone is normal until a reconcile adds `spec`; and on a
+reference definition no link uses.
 Code fences and inline code are skipped.
 
 --drawn prints each diagram page's cells with their labels and spec IDs; --labels prints every
@@ -40,11 +42,19 @@ ID = r"[A-Z]+-\d+"
 ID_RE = re.compile(rf"(?<![\w-])({ID})(?![\w-])")
 DECLARED = re.compile(r"(?<![\w-])([A-Z]+)-n(?![\w-])")
 DEF = re.compile(rf"^\*\*({ID})\.\*\*")
-FENCE = re.compile(r"^\s*(```|~~~)")
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)")
 INLINE_CODE = re.compile(r"`[^`\n]*`")
 HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$")
 INLINE_LINK = re.compile(r"!?\[(?:[^\]\[]|\[[^\]]*\])*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
-REF_DEF = re.compile(r"^ {0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s+[\"'(].*)?\s*$")
+REF_DEF = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:\s*<?(\S+?)>?(?:\s+[\"'(].*)?\s*$")
+LABEL = r"(?:\\.|[^\[\]\\])"
+# A definition's destination may be on the next line; words after it make the line prose.
+LABEL_DEF = re.compile(rf"^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?\[((?!\^){LABEL}+)\]:"
+                       r"\s*(?:(?:<[^>]*>|\S+)(?:\s+[\"'(].*)?)?\s*$")
+SECOND_BRACKETS = re.compile(rf"\[({LABEL}*)\]")
+BLOCK_START = re.compile(r"^\s*(?:$|#{1,6}\s|\||(?:[-*+]|\d+[.)])\s)")
+# Matched in one pass, so a backtick inside a comment and "<!--" inside code each stay put.
+NOT_PROSE = re.compile(r"\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--.*?-->", re.DOTALL)
 SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:|^//", re.IGNORECASE)
 MODAL = re.compile(r"\bmust\b|\bmay\b.*\bonly\b|\bit is (?:obligatory|prohibited) that\b", re.IGNORECASE)
 EMPTY = {"", "-", "—", "–"}
@@ -56,12 +66,16 @@ warnings: list[str] = []
 
 def read_lines(path: Path, keep_code: bool = False) -> list[str]:
     """The file's lines, fenced blocks blanked; inline code emptied to `` unless keep_code."""
-    out, fenced = [], False
+    out, fence = [], ""
     for line in path.read_text(encoding="utf-8").splitlines():
-        if FENCE.match(line):
-            fenced = not fenced
+        m = FENCE.match(line)
+        if m and not fence:
+            fence = m.group(1)
             out.append("")
-        elif fenced:
+        elif m and m.group(1).startswith(fence) and not m.group(2).strip():
+            fence = ""
+            out.append("")
+        elif fence:
             out.append("")
         else:
             out.append(line if keep_code else INLINE_CODE.sub("``", line))
@@ -87,6 +101,45 @@ def anchors(path: Path) -> frozenset[str]:
             seen[s] = n + 1
             found.add(s if n == 0 else f"{s}-{n}")
     return frozenset(found)
+
+
+def label_key(label: str) -> str:
+    """A link label as CommonMark matches it."""
+    return " ".join(label.split()).casefold()
+
+
+def blocks(lines: list[str]):
+    """(first line number, text) of each run of lines a link or code span may wrap across."""
+    start, text = 1, []
+    for n, line in enumerate(lines + [""], 1):
+        if BLOCK_START.match(line) and text:
+            yield start, "\n".join(text)
+            text = []
+        if line.strip():
+            start = start if text else n
+            text.append(line)
+
+
+def brackets(text: str):
+    """(offset, inner text, label it refers to or None) for each balanced [...] in the text."""
+    opened, i = [], 0
+    while i < len(text):
+        if text[i] == "\\":
+            i += 1
+        elif text[i] == "[":
+            opened.append(i + 1)
+        elif text[i] == "]" and opened:
+            inner = text[opened.pop():i]
+            second = SECOND_BRACKETS.match(text, i + 1)
+            label = None
+            if second and not inner.startswith("^"):
+                label = second.group(1) or inner
+                if not label.strip() or label.startswith("^"):
+                    label = None
+            yield i, inner, label
+            if label is not None:
+                i = second.end() - 1
+        i += 1
 
 
 def cells(line: str) -> list[str]:
@@ -177,6 +230,28 @@ class Spec:
                     hint = "; an ID's paragraph has no anchor, so link its section heading" if re.fullmatch(
                         r"[a-z]+-\d+", anchor.lower()) else ""
                     problems.append(f"{path}:{n}: link to {target}: no heading has that anchor{hint}")
+
+    def check_references(self, path: Path) -> None:
+        lines = list(self.raw[path])
+        defined: dict[str, tuple[int, str]] = {}
+        for n, line in enumerate(lines, 1):
+            m = LABEL_DEF.match(line)
+            if m:
+                defined.setdefault(label_key(m.group(1)), (n, m.group(1)))
+                lines[n - 1] = ""
+        used = set()
+        for start, text in blocks(lines):
+            # Code and comments become spaces, their line breaks kept; escapes stay.
+            text = NOT_PROSE.sub(
+                lambda m: m[0] if m[0].startswith("\\") else re.sub(r"[^\n]", " ", m[0]), text)
+            for at, inner, label in brackets(text):
+                used.add(label_key(inner if label is None else label))
+                if label is not None and label_key(label) not in defined:
+                    n = start + text.count("\n", 0, at)
+                    problems.append(f'{path}:{n}: reference link "{" ".join(label.split())}" has no definition')
+        for key, (n, label) in defined.items():
+            if key not in used:
+                warnings.append(f'{path}:{n}: no link uses the definition of "{label}"')
 
     def read_blocks(self, path: Path) -> None:
         """Each ID's paragraph block, for the behavioural warning and its "Drawn" entries."""
@@ -273,6 +348,7 @@ class Spec:
         for path in self.files:
             self.check_citations(path, self.lines[path])
             self.check_links(path)
+            self.check_references(path)
             self.read_blocks(path)
             self.check_requirements(path)
         self.check_terms()

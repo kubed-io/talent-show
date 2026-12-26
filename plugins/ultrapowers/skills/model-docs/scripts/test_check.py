@@ -266,7 +266,60 @@ def test_a_proposed_requirement_may_leave_both_empty(spec):
     assert_fails(run(spec), "requirements.md:", "PROC-3", "satisfied by")
 
 
-# 5. warnings
+def test_a_requirement_to_go_is_still_built(spec):
+    replace(spec / "requirements.md", "| `test_return` | built |", "| `test_return` | *(to go)* |")
+    assert_ok(run(spec))
+    replace(spec / "requirements.md", "| `test_return` |", "| |")
+    assert_fails(run(spec), "requirements.md:", "PROC-2", "verified by")
+
+
+# 5. every reference link has its definition
+
+
+@pytest.mark.parametrize("link", ["[the fee][late-fee]", "[late-fee][]", "![a chart][late-fee]",
+                                  "[![badge][late-fee]](rules.md)", "[the\nfee][late-fee]"])
+def test_a_reference_link_with_no_definition_fails(spec, link):
+    before = len((spec / "rules.md").read_text().splitlines())
+    append(spec / "rules.md", f"\nSee {link}.\n")
+    result = run(spec)
+    assert_fails(result, "rules.md:", "late-fee", "no definition")
+    last = before + 2 + link.count("\n")
+    assert problems(result)[0].startswith(f"{spec / 'rules.md'}:{last}:"), result.stdout
+
+
+def test_a_definition_in_another_file_does_not_count(spec):
+    append(spec / "process.md", "\n[fees]: rules.md\n")
+    append(spec / "rules.md", "\nSee [the fees][fees].\n")
+    assert_fails(run(spec), "rules.md:", "fees", "no definition")
+
+
+def test_labels_match_without_case_and_with_whitespace_collapsed(spec):
+    append(
+        spec / "rules.md",
+        "\nSee [one][Late  Fee], [LATE FEE][], [two][late\nfee] and [late fee].\n\n[late fee]: process.md\n",
+    )
+    assert_ok(run(spec))
+
+
+def test_what_only_looks_like_a_reference_link_passes(spec):
+    append(
+        spec / "rules.md",
+        "\nPlain [brackets], a footnote[^1][^2], \\[not\\]\\[a link] and `[a][code]`.\n"
+        "A span `that wraps\n[b][code]` too.\n\n- [ ] [open](process.md)\n- [x] done\n\n"
+        "```\n[c][code]\n```\n\n````markdown\n```\n[d][code]\n```\n[e][code]\n````\n\n"
+        "<!-- [f][comment] -->\n\n[^1]: A note.\n[^2]: Another.\n",
+    )
+    assert_ok(run(spec))
+
+
+def test_a_definition_no_link_uses_warns_and_passes(spec):
+    append(spec / "rules.md", "\nSee [used].\n\n[used]: process.md\n[unused]: process.md\n")
+    result = run(spec)
+    assert result.returncode == 0, result.stdout
+    assert [w.split(": ", 2)[2] for w in warnings(result)] == ['no link uses the definition of "unused"']
+
+
+# 6. warnings
 
 
 def test_a_behavioural_rule_without_must_or_may_only_warns(spec):
@@ -330,7 +383,7 @@ def test_a_term_capitalised_at_a_sentence_start_does_not_warn(spec):
     assert_ok(run(spec))
 
 
-# 6. --cite
+# 7. --cite
 
 
 def test_cite_fails_on_an_unknown_id_and_passes_a_known_one(spec, tmp_path):

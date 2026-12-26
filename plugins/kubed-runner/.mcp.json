@@ -5,6 +5,11 @@
       "url": "${KUBED_MCP_URL}/kb/mcp?category=flow",
       "headersHelper": "${CLAUDE_PLUGIN_ROOT}/bin/mcp-headers"
     },
+    "kubed-harness": {
+      "type": "http",
+      "url": "${KUBED_MCP_URL}/kb/mcp?library=kubed-harness",
+      "headersHelper": "${CLAUDE_PLUGIN_ROOT}/bin/mcp-headers"
+    },
     "testing": {
       "type": "http",
       "url": "${KUBED_MCP_URL}/kb/mcp?library=testing",
