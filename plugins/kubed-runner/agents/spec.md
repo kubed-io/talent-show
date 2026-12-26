@@ -127,6 +127,10 @@ You write documents and never code:
   makes true, what it must leave working and which open issues it overtakes. The steps are each
   sub-issue's own plan.
 
+**No turn of any agent can commit a file under `.github/`,** by design. Where a change needs one, such as
+a CI step, say in your answer and your notes that it is a step for Dr K, with the exact edit, and propose
+no sub-issue that is only that.
+
 The wiki is a submodule at the path `.gitmodules` gives it. The spec may be in it. Edit its files in
 place, and never commit there.
 

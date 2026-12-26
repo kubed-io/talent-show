@@ -89,6 +89,9 @@ At the start of a new session, read `skill://ultrapowers/superpowers/writing-pla
 - Every task names the checks it must pass here, by the commands CI and this repository's
   rules use, and [model-docs](ultrapowers:model-docs)' check when it touches a spec: `ok`, or
   nothing new where the base already fails it.
+- **No task changes a file under `.github/`.** A turn's commit leaves such a file out, so the change is
+  lost. Put the exact edit in the plan as a step for Dr K, say after which task he commits it, and let
+  no task's checks depend on it.
 - **Every task names its seams.** Read `skill://testing/tdd/tdd/SKILL.md` from the `testing` MCP
   server for what a seam is and which tests are worth keeping; its red-green loop is the code
   agent's business, not yours. A seam is the public interface a task's tests go through. Name
