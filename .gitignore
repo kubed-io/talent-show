@@ -2,3 +2,4 @@ stuff/
 *-workspace/
 evals/results/
 __pycache__/
+.issue/
