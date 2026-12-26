@@ -172,7 +172,7 @@
       "name": "hotline",
       "source": "./plugins/hotline",
       "defaultEnabled": false,
-      "description": "Brings Hotline's MCP server and makes each chat a Hotline member: its mail and late replies wake an idle chat (or arrive with the next prompt or tool result), labelled as another agent's, ListAgents shows Hotline's agents, and one SendMessage reaches Claude Code's agents and Hotline's.",
+      "description": "Brings Hotline's MCP server, and ends ListAgents with the agents you can reach there.",
       "category": "hooks",
       "keywords": [
         "hotline",

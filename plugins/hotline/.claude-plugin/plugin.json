@@ -2,8 +2,8 @@
   "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
   "name": "hotline",
   "displayName": "Hotline",
-  "version": "0.4.0",
-  "description": "Brings Hotline's MCP server, joins this chat to Hotline as a member, delivers its mail, and gives one SendMessage that reaches Claude Code's agents and Hotline's.",
+  "version": "0.5.0",
+  "description": "Brings Hotline's MCP server, and ends ListAgents with the agents you can reach there.",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"
@@ -26,13 +26,7 @@
     "agent": {
       "type": "string",
       "title": "Agent",
-      "description": "The Hotline-Agent a send names before this chat has joined (namespace/name). Empty: anonymous.",
-      "default": ""
-    },
-    "namespace": {
-      "type": "string",
-      "title": "Namespace",
-      "description": "The Hotline namespace this chat joins. Empty: the launch folder's name.",
+      "description": "This workspace's name on Hotline: name or namespace/name. Empty: ListAgents shows no Hotline agents.",
       "default": ""
     }
   }
