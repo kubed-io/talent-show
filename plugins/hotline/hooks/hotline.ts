@@ -1,26 +1,20 @@
-// Options, tool names and the read helpers the hooks share. No `$` here, so it can be tested alone.
+// The option, the server's names and the read helpers. No `$` here, so it can be tested alone.
 
-export type Options = {
-  // The Hotline namespace this chat joins. Empty: the launch folder's name.
-  namespace: string
-}
-
-export function readOptions(options: Readonly<Record<string, unknown>>): Options {
-  return { namespace: String(options.namespace ?? '').trim() }
+// This workspace's address on Hotline, from the `agent` option the header carries: a bare name is in
+// `default`, as Hotline reads it. Undefined when the option is empty.
+export function selfAddress(options: Readonly<Record<string, unknown>>): string | undefined {
+  const name = String(options.agent ?? '').trim()
+  if (!name) return undefined
+  return name.includes('/') ? name : `default/${name}`
 }
 
 // The plugin's own Hotline server, from its `.mcp.json`, as Claude Code names a plugin's server.
 export const SERVER = 'plugin:hotline:a2a'
 
-// A server's tool as Claude Code names it: `mcp__<server>__<tool>`, the server's name with
-// anything but letters, digits, `_` and `-` written `_`.
-export function toolName(server: string, tool: string): string {
-  return `mcp__${server.replace(/[^A-Za-z0-9_-]/g, '_')}__${tool}`
-}
-
-// One of the bundled server's tools.
+// One of that server's tools as Claude Code names it: `mcp__<server>__<tool>`, the server's name
+// with anything but letters, digits, `_` and `-` written `_`.
 export function hotlineTool(tool: string): string {
-  return toolName(SERVER, tool)
+  return `mcp__${SERVER.replace(/[^A-Za-z0-9_-]/g, '_')}__${tool}`
 }
 
 // A tool result too long for the transcript comes back as a pointer to the file holding it.
@@ -43,61 +37,4 @@ export function resourceText(text: string | undefined, uri: string): string {
   if (c?.blobSavedTo !== undefined || c?.blob !== undefined) throw new Error(`${uri} is binary`)
   if (typeof c?.text === 'string') return c.text
   throw new Error(`${uri}: the read returned no content`)
-}
-
-// The namespace this chat joins: the option, else the launch folder's name.
-export function namespaceFor(o: Options, cwd: string): string {
-  return o.namespace || (cwd.split('/').filter(Boolean).pop() ?? '')
-}
-
-// The member is proven on every call by `member_id` (#102: MCP 2026-07-28 has no session to
-// bind). No labels: they are public, and `member_id` is a credential.
-export function memberId(sessionId: string): string {
-  return `claude:${sessionId}`
-}
-
-// The chat's title is sent as `title`, never `name`: Hotline names the member `slug_of(title)`, and
-// a changed title renames it (#116).
-export function joinArgs(sessionId: string, namespace: string, title?: string): Record<string, unknown> {
-  return { namespace, member_id: memberId(sessionId), ...(title ? { title } : {}) }
-}
-
-// `member_id` is a credential: any text the model or the user's log gets passes through here. A
-// value that isn't text is read as its JSON. Every form of the id goes, the whole id first: as is,
-// URL-encoded, JSON-escaped, and the bare session id after `claude:`.
-export function scrubMember(v: unknown, sessionId: string | undefined): string {
-  const text = typeof v === 'string' ? v : v === undefined ? '' : JSON.stringify(v) ?? String(v)
-  if (!sessionId) return text
-  const id = memberId(sessionId)
-  const forms = [id, encodeURIComponent(id), JSON.stringify(id).slice(1, -1), sessionId, encodeURIComponent(sessionId)]
-  let out = text
-  for (const f of [...new Set(forms)].sort((a, b) => b.length - a.length)) out = out.split(f).join('this chat')
-  return out
-}
-
-export type Member = { sessionId: string; address: string }
-
-// What a `join` answered, if it joined: no deny, no error, and JSON carrying `member_key`,
-// `address` and `next`, the first one-use read address. The JSON may come as an object, as its
-// text, or as an MCP `content[0].text`.
-export function joinedMember(r: any, sessionId: string): { member: Member; next: string } | undefined {
-  if (!r || r.deny !== undefined || r.isError) return undefined
-  const body = parsed(r.result) ?? parsed(r.text)
-  if (typeof body?.member_key !== 'string' || typeof body?.address !== 'string' || typeof body?.next !== 'string') return undefined
-  return { member: { sessionId, address: body.address }, next: body.next }
-}
-
-function parsed(v: unknown): any {
-  if (typeof v === 'string') {
-    try {
-      return parsed(JSON.parse(v))
-    } catch {
-      return undefined
-    }
-  }
-  if (v && typeof v === 'object') {
-    const text = (v as any).content?.[0]?.text
-    return typeof text === 'string' ? parsed(text) : v
-  }
-  return undefined
 }

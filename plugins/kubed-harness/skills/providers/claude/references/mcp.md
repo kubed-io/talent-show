@@ -90,17 +90,36 @@ it doesn't use the MCP skills extension (`skills/list`, `skills/get`). So:
 - **No monitors in MCP.** A plugin monitor (`monitors/monitors.json`) is a shell
   command whose output reaches Claude as notifications. It is interactive only, and
   never starts under `-p`.
-- **MCP tasks:**
+- **MCP tasks** ([docs](https://code.claude.com/docs/en/mcp#mcp-tasks-that-run-on-the-server), read 2026-12-26):
   - **What it is.** The tasks extension, `io.modelcontextprotocol/tasks`. In
     2025-11-25 tasks were core and experimental; in 2026-07-28 they are an
     extension.
-  - **How it runs.** A server answers `tools/call` with `resultType: "task"`.
-    Claude Code then polls `tasks/get`, may send `tasks/cancel`, and doesn't use
-    `tasks/result` or `tasks/list`.
-  - **Where it works.** Beta, 2.1.304+, main conversation only (never a subagent),
-    on the 2026-07-28 runtime. Interactive sessions, or `-p --input-format
-    stream-json` with `CLAUDE_AUTO_BACKGROUND_TASKS=1`. A one-shot `claude -p
-    "…"` gets none.
+  - **How it runs.** A server answers `tools/call` with `resultType: "task"`, and decides so call by
+    call. Claude Code then polls `tasks/get`, may send `tasks/cancel`, and doesn't use `tasks/result`,
+    `tasks/list` or `notifications/tasks`.
+  - **What a call needs.** An HTTP, stdio or claude.ai connector server connected on revision
+    2026-07-28 (so not `MCP_SDK_GENERATION=v1`), and a call from the main conversation. A subagent the
+    main conversation started also gets them, if it is no fork and the server isn't from its own file:
+    2.1.331+, interactive terminal; it waits for the result.
+  - **Where it works.**
+
+    | Session | MCP tasks |
+    |---|---|
+    | Interactive terminal | 2.1.304+; with feature-flag fetching off, 2.1.317+ |
+    | VS Code, the desktop app's local sessions | 2.1.331+, with feature-flag fetching |
+    | Agent SDK, `claude -p --input-format stream-json` | With `CLAUDE_AUTO_BACKGROUND_TASKS=1`, and the input kept open until the task ends. Feature-flag fetching must be on |
+    | One-shot `claude -p "…"` | None |
+    | Cloud sessions | claude.ai connectors only: a server from `.mcp.json` or a plugin gets none |
+
+  - **Turned off by** `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0` or `CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND=1`:
+    in a terminal Claude then waits for the result; elsewhere the call may be no task at all.
+  - **Time.** In the background a task has no Claude Code limit by default. The tool call limits hold
+    until the server answers with the task, and for all of it when Claude waits.
+  - **A task that asks** (`input_required`) opens a dialog in a terminal, and in VS Code can from 2.1.346.
+    In `claude -p` and Agent SDK sessions Claude Code asks the server to cancel the task.
+  - **Leaving.** After `/clear` the result arrives in the current conversation. A resumed session
+    follows its tasks again, a new, forked or one-shot one doesn't. A task moves with a session sent to
+    the background (2.1.330+) only if its server is remote and has no `headers` or `headersHelper`.
 - **Plain long calls.** A main-conversation call past two minutes moves to
   `/tasks` (`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`). `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`
   turns that off, and issue-agent sets it. Progress notifications keep a call
