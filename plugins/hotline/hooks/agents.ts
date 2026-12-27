@@ -1,17 +1,16 @@
 // What `ListAgents` shows of Hotline: the agents index, less what the native answer already
 // lists. No `$` here, so it can be tested alone.
+import type { Me } from './hotline.ts'
 
 export const AGENTS_INDEX = 'a2a://agents/_index.json'
 
-// In place of the block when the `agent` option is empty.
-export const NO_NAME =
-  'Hotline: this workspace has not joined. Set the hotline plugin\'s "agent" option to a name to see its agents.'
+export const AGENTS_ME = 'a2a://agents/_me'
 
 export type AgentRow = { name: string; uri: string; description?: string; _meta?: Record<string, unknown> }
 
 const ROW_URI = /^a2a:\/\/agents\/([^/\s]+)\/([^/\s]+)$/
 const META = 'io.kubed.hotline/'
-// Hotline keeps a member's title to this many characters.
+// Hotline keeps an inbox's title to this many characters.
 const MAX_TITLE = 200
 // A line's description is cut to this many characters.
 const MAX_DESCRIPTION = 120
@@ -58,15 +57,13 @@ function meta(row: AgentRow, key: string): string | undefined {
   return typeof v === 'string' ? v : undefined
 }
 
-// What a row's description adds. A member's is never shown: its title is the member's own
-// text, and the rest is boilerplate. Another agent's (an operator's) loses its exact
-// `<title or name> (<status>[, wake <state>]). ` echo, built from `_meta`; otherwise it stays.
+// What a row's description adds. An inbox's is never shown: its title is its owner's own text, and
+// the rest is boilerplate. Another agent's (an operator's) loses its exact
+// `<title or name> (<status>). ` echo, built from `_meta`; otherwise it stays.
 function described(row: AgentRow, status: string | undefined): string {
-  if (meta(row, 'kind') === 'member') return ''
+  if (meta(row, 'kind') === 'inbox') return ''
   const d = row.description ?? ''
-  const wake: any = row._meta?.[`${META}wake`]
-  const state = typeof wake?.state === 'string' ? `, wake ${wake.state}` : ''
-  const echo = status ? `${meta(row, 'title') || bareName(row)} (${status}${state}). ` : undefined
+  const echo = status ? `${meta(row, 'title') || bareName(row)} (${status}). ` : undefined
   return oneLine(echo && d.startsWith(echo) ? d.slice(echo.length) : d, MAX_DESCRIPTION)
 }
 
@@ -92,14 +89,14 @@ export function nativeNames(result: unknown): Set<string> {
   return names
 }
 
-// The "Hotline agents" block, in the look of the native peer lines, or '' when no row is left. A
-// row is left out when its name, address or title is in `shown`, or when its address is `self`,
-// this workspace's own.
-export function agentsSection(rows: AgentRow[], shown: Set<string>, self: string): string {
+// The "Hotline agents" block, in the look of the native peer lines, or '' when no row is left and
+// no mail waits. A row is left out when its name, address or title is in `shown`, or when it is
+// this chat's own. `me` is undefined when Hotline couldn't say who this chat is.
+export function agentsSection(rows: AgentRow[], shown: Set<string>, me: Me | undefined): string {
   const lines = rows
     // A bare name shown natively hides a Hotline agent of the same name, even an unrelated one:
     // ListAgents already lists that name, and listing it twice would name two agents alike.
-    .filter(r => !shown.has(bareName(r)) && !shown.has(address(r)) && address(r) !== self)
+    .filter(r => !shown.has(bareName(r)) && !shown.has(address(r)) && address(r) !== me?.address)
     // Hotline keeps a title's first MAX_TITLE characters, so a longer native name is compared so.
     .filter(r => {
       const title = meta(r, 'title')
@@ -109,6 +106,8 @@ export function agentsSection(rows: AgentRow[], shown: Set<string>, self: string
       const status = meta(r, 'status')
       return `  ${[address(r), status && oneLine(status, 20), described(r, status)].filter(Boolean).join('  ·  ')}`
     })
-  if (!lines.length) return ''
-  return [`Hotline agents (${lines.length}), you are ${oneLine(self, MAX_DESCRIPTION)}; send_message to <namespace>/<name>:`, ...lines].join('\n')
+  const waiting = me?.waiting ? `, ${me.waiting} ${me.waiting === 1 ? 'message' : 'messages'} waiting at a2a://inbox/next` : ''
+  if (!lines.length && !waiting) return ''
+  const who = !me ? '' : me.address ? `, you are ${oneLine(me.address, MAX_DESCRIPTION)}${waiting}` : ', you have no name and can\'t send: set HOTLINE_AGENT'
+  return [`Hotline agents (${lines.length})${who}; send_message to <namespace>/<name>:`, ...lines].join('\n')
 }

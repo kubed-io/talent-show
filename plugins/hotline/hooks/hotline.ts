@@ -1,21 +1,22 @@
-// The option, the server's names and the read helpers. No `$` here, so it can be tested alone.
+// The server's names and the read helpers. No `$` here, so it can be tested alone.
 
-// This workspace's address on Hotline, from the `agent` option the header carries: a bare name is in
-// `default`, as Hotline reads it. Undefined when the option is empty.
-export function selfAddress(options: Readonly<Record<string, unknown>>): string | undefined {
-  const name = String(options.agent ?? '').trim()
-  if (!name) return undefined
-  return name.includes('/') ? name : `default/${name}`
+// Who this chat is on Hotline: its address, undefined when the connection has no name, and how
+// many messages wait for it.
+export type Me = { address?: string; waiting: number }
+
+// Hotline's answer at `a2a://agents/_me`. Its address drops the namespace `default`, which the
+// index's rows and `send_message` write out.
+export function meOf(text: string): Me {
+  const body = JSON.parse(text)
+  const address = typeof body?.address === 'string' ? body.address : undefined
+  return {
+    address: address && !address.includes('/') ? `default/${address}` : address,
+    waiting: Number.isInteger(body?.waiting) ? body.waiting : 0,
+  }
 }
 
 // The plugin's own Hotline server, from its `.mcp.json`, as Claude Code names a plugin's server.
 export const SERVER = 'plugin:hotline:a2a'
-
-// One of that server's tools as Claude Code names it: `mcp__<server>__<tool>`, the server's name
-// with anything but letters, digits, `_` and `-` written `_`.
-export function hotlineTool(tool: string): string {
-  return `mcp__${SERVER.replace(/[^A-Za-z0-9_-]/g, '_')}__${tool}`
-}
 
 // A tool result too long for the transcript comes back as a pointer to the file holding it.
 export function persistedPath(text: string): string | undefined {

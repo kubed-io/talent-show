@@ -172,7 +172,7 @@
       "name": "hotline",
       "source": "./plugins/hotline",
       "defaultEnabled": false,
-      "description": "Brings Hotline's MCP server, and ends ListAgents with the agents you can reach there.",
+      "description": "Brings Hotline's MCP server under your project's name, and ends ListAgents with your mail and the agents you can reach there.",
       "category": "hooks",
       "keywords": [
         "hotline",
