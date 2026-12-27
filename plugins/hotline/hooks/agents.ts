@@ -1,6 +1,6 @@
 // What `ListAgents` shows of Hotline: the agents index, less what the native answer already
 // lists. No `$` here, so it can be tested alone.
-import type { Me } from './hotline.ts'
+import { oneLine, type Me } from './hotline.ts'
 
 export const AGENTS_INDEX = 'a2a://agents/_index.json'
 
@@ -26,13 +26,6 @@ export function agentRows(text: string): AgentRow[] {
   }
   const rows: any[] = Array.isArray(body) ? body : Array.isArray(body?.resources) ? body.resources : []
   return rows.filter(r => typeof r?.name === 'string' && typeof r?.uri === 'string' && ROW_URI.test(r.uri))
-}
-
-// A text as one line of at most `max` characters: Hotline's text must never pass for the native
-// listing's lines.
-function oneLine(text: string, max: number): string {
-  const t = text.replace(/[\p{Cc}\s]+/gu, ' ').trim()
-  return t.length > max ? `${t.slice(0, max - 1)}…` : t
 }
 
 // The address a row stands for: `<namespace>/<name>`, from its uri.

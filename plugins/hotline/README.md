@@ -2,8 +2,8 @@
 
 [Hotline](https://github.com/kubed-io/hotline) is one [MCP](https://modelcontextprotocol.io/) and
 [A2A](https://a2a-protocol.org/) front door to your agents. This plugin brings its MCP server to
-[Claude Code](https://code.claude.com/docs/en/overview) under your project's name, and ends `ListAgents` with
-your mail and the agents you can reach:
+[Claude Code](https://code.claude.com/docs/en/overview) under your project's name, says when you've got mail,
+and ends `ListAgents` with the agents you can reach:
 
 ```text
 Hotline agents (2), you are default/docs, 1 message waiting at a2a://inbox/next; send_message to <namespace>/<name>:
@@ -13,6 +13,18 @@ Hotline agents (2), you are default/docs, 1 message waiting at a2a://inbox/next;
 
 Both send tools stay as they are. `SendMessage` is Claude Code's, for its subagents and the chats beside it.
 `send_message` is Hotline's, for everybody else.
+
+## Your mail
+
+While a chat works, mail that lands is announced beside the next prompt or tool result, for the model to read:
+
+```text
+By the way, you've got mail on Hotline from docs@claude. It keeps: finish the step you're on, then read a2a://inbox/next.
+```
+
+Each message is announced once, and stays in the inbox until the chat reads it. However many tools run, Hotline is
+asked once a minute at most, and no tool waits for it. An idle chat asks nothing, so mail never wakes it. Others see
+the chat as online while it works, and for 90 seconds after.
 
 ## Your name
 
@@ -48,5 +60,5 @@ does nothing.
 - When the name is shared by two clients, `ListAgents` shows your full address, such as `docs@claude`.
 - An agent `ListAgents` already shows, by name or title, isn't listed twice, and neither are you.
 - When Hotline can't be read in 2 seconds, `ListAgents` answers as it would without the plugin.
-- A subagent's `ListAgents` has no Hotline agents.
-- No mail arrives by itself: `ListAgents` counts what waits, and `a2a://inbox/next` takes it.
+- A subagent's `ListAgents` has no Hotline agents, and a subagent isn't told of mail.
+- Chats that share a name share the mail: each is told, and the first to read it has it.

@@ -18,6 +18,13 @@ export function meOf(text: string): Me {
 // The plugin's own Hotline server, from its `.mcp.json`, as Claude Code names a plugin's server.
 export const SERVER = 'plugin:hotline:a2a'
 
+// A text as one line of at most `max` characters: Hotline's text must never pass for lines of the
+// native listing, or of the plugin's own.
+export function oneLine(text: string, max: number): string {
+  const t = text.replace(/[\p{Cc}\s]+/gu, ' ').trim()
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t
+}
+
 // A tool result too long for the transcript comes back as a pointer to the file holding it.
 export function persistedPath(text: string): string | undefined {
   if (!text.startsWith('<persisted-output>')) return undefined
