@@ -3,9 +3,7 @@
     "a2a": {
       "type": "http",
       "url": "${user_config.base_url}",
-      "headers": {
-        "Hotline-Agent": "${user_config.agent}"
-      },
+      "headersHelper": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/agent-name\" \"${CLAUDE_PROJECT_DIR}\"",
       "oauth": {
         "clientId": "mcp",
         "callbackPort": 33420

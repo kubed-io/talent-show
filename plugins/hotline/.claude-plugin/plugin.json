@@ -2,8 +2,8 @@
   "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
   "name": "hotline",
   "displayName": "Hotline",
-  "version": "0.5.0",
-  "description": "Brings Hotline's MCP server, and ends ListAgents with the agents you can reach there.",
+  "version": "0.6.0",
+  "description": "Brings Hotline's MCP server under your project's name, and ends ListAgents with your mail and the agents you can reach there.",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"
@@ -22,12 +22,6 @@
       "title": "Hotline URL",
       "description": "Hotline's MCP endpoint.",
       "default": "https://mcp.example.com/hotline/mcp"
-    },
-    "agent": {
-      "type": "string",
-      "title": "Agent",
-      "description": "This workspace's name on Hotline: name or namespace/name. Empty: ListAgents shows no Hotline agents.",
-      "default": ""
     }
   }
 }

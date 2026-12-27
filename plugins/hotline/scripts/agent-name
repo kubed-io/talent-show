@@ -1,0 +1,32 @@
+#!/bin/sh
+# headersHelper for Hotline's server: `agent-name <project folder>` prints the Hotline-Agent header.
+# The name is $HOTLINE_AGENT, else the git repository's, else the folder's, written as Hotline
+# takes one: lower case letters, digits and dashes, 64 at most, with an optional namespace/.
+dir=${1:-.}
+name=${HOTLINE_AGENT:-}
+if [ -z "$name" ]; then
+  # A linked worktree's folder has a name of its own; the repository's is beside the shared .git.
+  # A submodule's is not, and its top folder is the one to go by.
+  common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+  case $common in
+    */.git) top=${common%/.git} ;;
+    *) top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) ;;
+  esac
+  [ -n "$top" ] || top=$(cd "$dir" 2>/dev/null && pwd -P)
+  name=${top##*/}
+fi
+
+slug() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-*//' | cut -c1-64 | sed 's/-*$//'
+}
+
+case $name in
+  */*)
+    space=$(slug "${name%%/*}")
+    part=$(slug "${name#*/}")
+    name=${space:+${part:+$space/$part}}
+    ;;
+  *) name=$(slug "$name") ;;
+esac
+
+if [ -n "$name" ]; then printf '{"Hotline-Agent": "%s"}\n' "$name"; else printf '{}\n'; fi
