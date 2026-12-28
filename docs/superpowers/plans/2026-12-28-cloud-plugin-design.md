@@ -2,7 +2,9 @@
 
 > **History.** Drafted 2026-12-28 from Dr K's direction: a plugin simply called `cloud` that branches
 > out for AWS, Azure and GCP, with the `security` plugin merged into it or renamed to it. Nothing is
-> built yet.
+> built yet. Added the same day, from Dr K: every page links onward and back, so no direction is a
+> dead end, and the spec is model-shaped. What must be true is in
+> [the spec](../specs/cloud/spec.md); this page keeps the reasons.
 
 ## Why
 
@@ -46,7 +48,9 @@ axis gets the place where it helps:
 | The provider, whatever the job | the provider skill |
 | One kind of service on one provider | the provider's page for that kind |
 
-One fact, one place. The other axis links to it. A page for a crossing is written when it has
+One fact, one place. The other axis links to it, and the page links back, so an agent that comes in
+from either side finds the other, no page is copied into another, and a page nobody ever follows a
+link to shows itself as one we can drop. A page for a crossing is written when it has
 something to say, never to fill the grid.
 
 **The path to a page:** the library's index (each skill's "Use when") → one `SKILL.md`, which is a

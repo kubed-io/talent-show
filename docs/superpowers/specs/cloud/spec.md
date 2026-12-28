@@ -1,0 +1,203 @@
+# The cloud plugin
+
+> **Viewpoint.** For the maintainers and the agents that add to `plugins/cloud`, who ask: where does
+> this fact go, what must every file do, and how is it known to work? Language: an SBVR vocabulary and
+> rulebook, then SysML parts and requirements. Each rule and requirement is one paragraph with its ID
+> in bold. Subject: the plugin and the library mcp-kb serves from it. Complete for both; why it is
+> shaped so is in [the design](../../plans/2026-12-28-cloud-plugin-design.md), and what is next is in
+> [the plan](../../plans/2026-12-28-cloud-plugin.md).
+
+## Vocabulary
+
+| | |
+|---|---|
+| Description | the words of the cloud plugin: what they mean, once each |
+| Speech community | everyone who writes, reviews or is served by the plugin |
+
+### Kinds of knowledge
+
+| Term | Definition | Synonyms | In the code |
+|---|---|---|---|
+| **provider** | company whose cloud an account is in: AWS, Azure or GCP | | the folder and skill `aws`, `azure`, `gcp` |
+| **job** | piece of work a person asks for whose method is the same on every provider | topic | the folder and skill `security`, `diagnose` |
+| **platform** | thing a job is done on that is not a provider, such as Kubernetes | | `references/kubernetes.md` |
+| **kind of service** | group of services that do one thing, such as queues or databases | tool | `<provider>/references/<kind>.md` |
+| **fact** | statement an agent acts on: a command, a limit, a cause, a rule | | |
+
+### Kinds of file
+
+| Term | Definition | Synonyms | In the code |
+|---|---|---|---|
+| **page** | Markdown file of the plugin that an agent reads | | any `.md` but an eval's |
+| **router** | page that opens a skill and leads to its other pages | | `SKILL.md` |
+| **home** | the one page that states a fact in full | owner, source of truth | |
+| **crossing** | page about a job on one provider or platform | | `security/aws/`, `diagnose/references/aws-ecs.md` |
+| **entry** | page an agent can reach with no link: a router, a prompt, an agent or a rule | | |
+| **vendor skill** | skill a provider publishes, served beside the plugin at a pinned commit | | mcp-kb's config |
+
+### Verb concepts
+
+| Verb concept | Definition | Synonymous form |
+|---|---|---|
+| page *links to* page | the first page has a Markdown link that resolves to the second | page *is linked from* page |
+| page *states* fact | the page gives the fact so that an agent can act on it without another read | |
+| agent *reaches* page | the agent reads the page by following links from an entry | |
+
+### Other designations
+
+| Designation | See | Used by | Status |
+|---|---|---|---|
+| cloud-audit | the job 'security' | the plugin when it was called `security` | prohibited |
+| topic | job | the maintainers | allowed |
+| tool | kind of service | the maintainers | prohibited: a CLI is a tool too |
+
+## Rules
+
+| | |
+|---|---|
+| Description | what must, must not and may be the case for a file of the plugin and for an agent that follows it |
+| Vocabulary | [above](#vocabulary) |
+| Enforcement | *checked*: a script fails; *reviewed*: a reviewer rejects the change |
+
+### Rule set: where a fact goes
+
+**RULE-1.** *One Home Rule.* Each fact must have exactly one home. Another page that needs the fact
+must link to the home.\
+Behavioural · reviewed.
+
+**RULE-2.** *Job Rule.* A fact about how a job is done on any provider must have its home in that
+job's skill.\
+Behavioural · reviewed.
+
+**RULE-3.** *Crossing Rule.* A fact about one job on one provider or platform must have its home in
+the job's crossing for it.\
+Behavioural · reviewed.
+
+**RULE-4.** *Provider Rule.* A fact about a provider that holds whatever the job must have its home in
+the provider's skill, and in its page for the kind of service when it is about one kind.\
+Behavioural · reviewed.
+
+**RULE-5.** *Nothing Empty Rule.* A page may be added only if it states a fact no other page states.\
+Behavioural · reviewed.
+
+### Rule set: links
+
+**RULE-6.** *No Dead End Rule.* Each page must link to at least two other pages.\
+Behavioural · checked *(proposed)*. Enforced by: `plugins/cloud/scripts/check_links.py --strict`.
+
+**RULE-7.** *No Orphan Rule.* Each page must be linked from at least one other page, and each router
+must link to every page of its skill that no other page of the skill links to.\
+Behavioural · checked *(proposed)*. Enforced by: `check_links.py --strict`.
+
+**RULE-8.** *Both Ways Rule.* A crossing and its provider's router must link to each other.\
+Behavioural · checked *(proposed)*. Enforced by: `check_links.py --strict`.
+
+**RULE-9.** *Reason Rule.* The row or sentence that holds a link must say when to follow it.\
+Behavioural · reviewed.
+
+**RULE-10.** *Resolves Rule.* Each relative link and anchor must resolve on disk and at the same path
+under `skill://cloud/`.\
+Behavioural · checked. Enforced by: `check_links.py`.
+
+### Rule set: accounts
+
+**RULE-11.** *Read-only Rule.* A page must not tell an agent to change an account.\
+Behavioural · reviewed.
+
+**RULE-12.** *Named Account Rule.* Each call to a provider must name the profile, subscription or
+project it is for, and an agent must confirm the account before its first read.\
+Behavioural · reviewed *(proposed)*. Enforced by: the rule `account-safety`.
+
+**RULE-13.** *Secret Rule.* An agent must not print the value of a secret. A page that gives a read
+call which returns one must say so beside it.\
+Behavioural · reviewed.
+
+**RULE-14.** *Expired Login Rule.* When a login has expired, an agent must ask the person and must not
+sign in.\
+Behavioural · reviewed *(proposed)*.
+
+### Rule set: truth
+
+**RULE-15.** *Checked Claim Rule.* A command, flag, field or event name may be on a page only if it was
+checked against the tool's own help or the provider's documentation.\
+Behavioural · reviewed.
+
+**RULE-16.** *Public Rule.* A page must not name a customer, a company's platform, a person, a real
+account or a real host.\
+Behavioural · reviewed.
+
+### Advices
+
+**ADV-1.** *Not Yet Advice.* A crossing need not exist for every job and provider. The router may say
+which is not written yet and where the method still applies.\
+Advice of optionality.
+
+**ADV-2.** *Local Baseline Advice.* An agent may prefer what a workspace's own skills say about the
+platform that manages an account.\
+Advice of permission.
+
+## System
+
+**Parts**
+
+| ID | Part | Kind | Part of | Where |
+|---|---|---|---|---|
+| SYS-1 | cloud plugin | plugin | — | `plugins/cloud` |
+| SYS-2 | security | job skill | cloud plugin | `skills/security` |
+| SYS-3 | diagnose | job skill *(proposed)* | cloud plugin | `skills/diagnose` |
+| SYS-4 | aws | provider skill *(proposed)* | cloud plugin | `skills/aws` |
+| SYS-5 | azure | provider skill *(proposed)* | cloud plugin | `skills/azure` |
+| SYS-6 | gcp | provider skill *(proposed)* | cloud plugin | `skills/gcp` |
+| SYS-7 | audit agents | agents: threat-hunter, posture-auditor, finding-verifier | cloud plugin | `agents/` |
+| SYS-8 | explorer | agent *(proposed)* | cloud plugin | `agents/explorer.md` |
+| SYS-9 | diagnoser | agent *(proposed)* | cloud plugin | `agents/diagnoser.md` |
+| SYS-10 | prompts | prompts: audit, hunt, posture, verify, report; diagnose *(proposed)* | cloud plugin | `commands/` |
+| SYS-11 | account-safety | rule *(proposed)* | cloud plugin | `rules/account-safety.md` |
+| SYS-12 | link check | script | cloud plugin | `scripts/check_links.py` |
+| SYS-13 | cloud library | mcp-kb library: the plugin first, then the vendor skills | — | the server's config |
+
+**Ports**
+
+| ID | Part | Port | Type | Feature | Direction |
+|---|---|---|---|---|---|
+| SYS-20 | cloud plugin | Claude Code plugin | install | skills, prompts, agents, rule | out |
+| SYS-21 | cloud library | MCP resources | `skill://`, `prompt://`, `agent://`, `rule://` under `cloud/` | the same | out |
+
+## Requirements
+
+**CLD-1.** *(proposed)* *Agents load.* A chat connected to the `cloud` library must be offered each agent of the
+plugin. So the plugin carries the library's name, which makes it the main plugin.
+
+**CLD-2.** *(proposed)* *Three reads.* From the library's index, an agent must reach the page a job on a provider
+needs in at most three reads: the index, a router, a page. One more is allowed for one lane of an
+audit.
+
+**CLD-3.** *(proposed)* *Any direction.* An agent that starts from a provider must reach each job written for it,
+and one that starts from a job must reach each provider it is written for. Derives from RULE-6, RULE-7
+and RULE-8.
+
+**CLD-4.** *(proposed)* *Failed deployment.* From a symptom on ECS or Kubernetes, `diagnose` must lead
+an agent to the evidence that tells its causes apart, without a call that changes anything.
+
+**CLD-5.** *(proposed)* *Right account.* An agent that uses a provider's skill must answer from the
+account it was asked about, when the default login is another one.
+
+**CLD-6.** *(proposed)* *Explorer.* `explorer` must answer a question about an account with the
+evidence for each statement and with what it did not look at.
+
+**CLD-7.** *Audit kept.* The audit's method, pages, prompts and agents must work under the new names as
+they did under the old.
+
+**CLD-8.** *(proposed)* *Worth its context.* Each skill must make an agent do better on its cases than
+an agent without it.
+
+| ID | Requirement | Satisfied by | Verified by | Derived from | Status |
+|---|---|---|---|---|---|
+| [CLD-1](#requirements) | Agents load | SYS-1, SYS-13 | the plugin served by a local mcp-kb (test) | — | *(proposed)* |
+| [CLD-2](#requirements) | Three reads | SYS-2 to SYS-6 | each case's page reached over MCP (test) | RULE-7 | *(proposed)* |
+| [CLD-3](#requirements) | Any direction | SYS-2 to SYS-6 | `check_links.py --strict` (test) | RULE-6, RULE-7, RULE-8 | *(proposed)* |
+| [CLD-4](#requirements) | Failed deployment | SYS-3, SYS-9 | `skills/diagnose/evals` (test) | RULE-11 | *(proposed)* |
+| [CLD-5](#requirements) | Right account | SYS-4, SYS-5, SYS-6, SYS-11 | the provider skills' `evals` (test) | RULE-12 | *(proposed)* |
+| [CLD-6](#requirements) | Explorer | SYS-8 | a run against stand-ins (demonstration) | RULE-11, RULE-12 | *(proposed)* |
+| [CLD-7](#requirements) | Audit kept | SYS-2, SYS-7, SYS-10 | `check_links.py`; the audit's `evals` (test) | — | built |
+| [CLD-8](#requirements) | Worth its context | SYS-3 to SYS-6 | runs with and without the skill (test) | — | *(proposed)* |

@@ -1,6 +1,8 @@
 # The cloud plugin: plan
 
 > **History.** Drafted 2026-12-28 with [the design](2026-12-28-cloud-plugin-design.md).
+> What must be true is in [the spec](../specs/cloud/spec.md): its words, rules (RULE-n), parts
+> (SYS-n) and requirements (CLD-n). This plan says in what order they become true.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers' subagent-driven-development to run
 > this plan task by task.
@@ -39,6 +41,8 @@ each job, a kind of service is a page under a provider. One fact, one place.
 - `python3 plugins/cloud/scripts/check_links.py`: every relative link and anchor under
   `plugins/cloud` resolves (Task 1 writes it).
 - `grep -rn` for the names that went: `cloud-audit`, `security:`, `plugins/security`.
+- The spec's check: `model-docs`' `scripts/check.py` over `docs/superpowers/specs/cloud`, with
+  `--cite` for the plans. A requirement that a task builds loses *(proposed)* in that task's commit.
 - `git diff --check`.
 
 ## How each new skill is tested
@@ -55,6 +59,8 @@ By Anthropic's skill-creator skill, whose case layout the audit's evals already 
   situations and words a person would use. Whether it triggers is tested once the text is settled.
 
 ### Task 1: the move
+
+**Makes true:** CLD-7, RULE-10.
 
 **Files:** `plugins/security` → `plugins/cloud` and `skills/cloud-audit` → `skills/security` by
 `git mv`; `.claude-plugin/marketplace.json`; `README.md`; `plugins/cloud/scripts/check_links.py`.
@@ -76,6 +82,8 @@ By Anthropic's skill-creator skill, whose case layout the audit's evals already 
 
 ### Task 2: the `aws` skill
 
+**Makes true:** CLD-5 for AWS, CLD-8; RULE-4, RULE-12 to RULE-14.
+
 **Files:** `plugins/cloud/skills/aws/SKILL.md`, `references/` as needed, `evals/`;
 `skills/security/aws/SKILL.md`.
 
@@ -92,6 +100,8 @@ By Anthropic's skill-creator skill, whose case layout the audit's evals already 
 
 ### Task 3: the `diagnose` skill
 
+**Makes true:** CLD-4, CLD-8; RULE-2, RULE-3.
+
 **Files:** `plugins/cloud/skills/diagnose/SKILL.md`, `references/aws-ecs.md`,
 `references/kubernetes.md`, `evals/`.
 
@@ -104,6 +114,8 @@ By Anthropic's skill-creator skill, whose case layout the audit's evals already 
 
 ### Task 4: `azure` and `gcp`
 
+**Makes true:** CLD-5 for Azure and GCP; ADV-1.
+
 **Files:** `plugins/cloud/skills/azure/SKILL.md`, `plugins/cloud/skills/gcp/SKILL.md`, an eval each.
 
 - [ ] The same sections as `aws`, each fact from the vendor's docs, and a line that says none of it has
@@ -112,6 +124,8 @@ By Anthropic's skill-creator skill, whose case layout the audit's evals already 
 - [ ] Commit: `cloud: the azure and gcp skills, from the vendors' docs`.
 
 ### Task 5: the explorer, the diagnoser, the prompt and the rule
+
+**Makes true:** CLD-6, RULE-12, RULE-14.
 
 **Files:** `plugins/cloud/agents/explorer.md`, `agents/diagnoser.md`, `commands/diagnose.md`,
 `rules/account-safety.md`; plugin and marketplace descriptions; README.
@@ -125,7 +139,19 @@ By Anthropic's skill-creator skill, whose case layout the audit's evals already 
   expired login means ask the person; never print a secret. Under 120 words.
 - [ ] Commit: `cloud: explorer and diagnoser agents, the diagnose prompt and an account-safety rule`.
 
+### Task 5b: links, across the whole plugin
+
+**Makes true:** RULE-6 to RULE-9, CLD-3.
+
+- [ ] Every page of the audit, each prompt and each agent included, gains the links it lacks: onward to
+  the provider's skill, the same job elsewhere, the page beside it that a reader wants next. Each
+  says when to follow it. A fact found on two pages keeps one home, and the other page links to it.
+- [ ] `check_links.py --strict` passes, and the spec's rules it checks lose *(proposed)*.
+- [ ] Commit: `cloud: every page links onward and back`.
+
 ### Task 6: served by mcp-kb
+
+**Makes true:** CLD-1, CLD-2.
 
 - [ ] Load the branch into a local mcp-kb as the main plugin of a library `cloud`, beside the pinned
   vendor plugins. Each skill, agent, prompt and rule is served at the address the design gives; every
