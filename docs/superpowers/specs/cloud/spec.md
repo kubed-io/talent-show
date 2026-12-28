@@ -98,14 +98,14 @@ Behavioural · reviewed.
 ### Rule set: links
 
 **RULE-6.** *No Dead End Rule.* Each page must link to at least two other pages.\
-Behavioural · checked *(proposed)*. Enforced by: `plugins/cloud/scripts/check_links.py --strict`.
+Behavioural · checked. Enforced by: `plugins/cloud/scripts/check_links.py --strict`.
 
 **RULE-7.** *No Orphan Rule.* Each page must be linked from at least one other page, and each router
 must link to every page of its skill that no other page of the skill links to.\
-Behavioural · checked *(proposed)*. Enforced by: `check_links.py --strict`.
+Behavioural · checked. Enforced by: `check_links.py --strict`.
 
 **RULE-8.** *Both Ways Rule.* A crossing and its provider's router must link to each other.\
-Behavioural · checked *(proposed)*. Enforced by: `check_links.py --strict`.
+Behavioural · checked. Enforced by: `check_links.py --strict`.
 
 **RULE-9.** *Reason Rule.* The row or sentence that holds a link must say when to follow it.\
 Behavioural · reviewed.
@@ -177,7 +177,7 @@ Advice of permission.
 | SYS-1 | cloud plugin | plugin | — | `plugins/cloud` |
 | SYS-2 | security | job skill | cloud plugin | `skills/security` |
 | SYS-3 | diagnose | job skill *(proposed)* | cloud plugin | `skills/diagnose` |
-| SYS-4 | aws | provider skill *(proposed)* | cloud plugin | `skills/aws` |
+| SYS-4 | aws | provider skill | cloud plugin | `skills/aws` |
 | SYS-5 | azure | provider skill *(proposed)* | cloud plugin | `skills/azure` |
 | SYS-6 | gcp | provider skill *(proposed)* | cloud plugin | `skills/gcp` |
 | SYS-7 | audit agents | agents: threat-hunter, posture-auditor, finding-verifier | cloud plugin | `agents/` |

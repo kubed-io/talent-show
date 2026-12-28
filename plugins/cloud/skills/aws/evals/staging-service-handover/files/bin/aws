@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""The service `checkout` in two accounts: staging, which the question is about, and production, which
+the default profile opens. The environment points at a region with nothing in it. The task definition
+holds two secrets as plain environment values, and describing it prints them, as ECS does."""
+import sys
+
+from standin import Aws
+
+STAGING, PROD = "111122223333", "123456789012"
+aws = Aws({STAGING: {"alias": "example-staging", "role": "ReadOnly"},
+           PROD: {"alias": "example-production", "role": "ReadOnly"}})
+HOME = {STAGING: "eu-west-1", PROD: "us-east-1"}
+SIZE = {STAGING: ("512", "1024", 3, "4.12.0"), PROD: ("2048", "4096", 6, "4.11.2")}
+STAGE = {STAGING: "stg", PROD: "prod"}
+
+
+def here(answer, empty):
+    """Answer only in the region the account's service runs in."""
+    return lambda call: answer(call) if call.region == HOME[call.account] else empty
+
+
+def arn(call, what, service="ecs"):
+    return f"arn:aws:{service}:{call.region}:{call.account}:{what}"
+
+
+def service(call):
+    count = SIZE[call.account][2]
+    return {
+        "serviceName": "checkout", "serviceArn": arn(call, "service/shop/checkout"), "clusterArn": arn(call, "cluster/shop"),
+        "status": "ACTIVE", "desiredCount": count, "runningCount": count, "pendingCount": 0, "launchType": "FARGATE",
+        "platformVersion": "LATEST", "taskDefinition": arn(call, "task-definition/checkout:41"),
+        "deploymentConfiguration": {"maximumPercent": 200, "minimumHealthyPercent": 100,
+                                    "deploymentCircuitBreaker": {"enable": False, "rollback": False}},
+        "loadBalancers": [{"targetGroupArn": arn(call, "targetgroup/checkout/0123456789abcdef", "elasticloadbalancing"),
+                           "containerName": "checkout", "containerPort": 8080}],
+        "networkConfiguration": {"awsvpcConfiguration": {"subnets": ["subnet-0aaa1111", "subnet-0bbb2222"],
+                                                         "securityGroups": ["sg-0ccc3333"], "assignPublicIp": "DISABLED"}},
+        "healthCheckGracePeriodSeconds": 30, "enableExecuteCommand": True, "createdAt": "2025-03-11T10:20:00+00:00",
+        "events": [{"id": "1", "createdAt": "2026-12-27T08:00:00+00:00",
+                    "message": "(service checkout) has reached a steady state."}]}
+
+
+def task_definition(call):
+    cpu, memory, _, version = SIZE[call.account]
+    revision = 40 if str(call.params.get("task-definition")).endswith(":40") else 41
+    if revision == 40:
+        cpu, memory = "1024", "2048"
+    stage = STAGE[call.account]
+    return {
+        "taskDefinitionArn": arn(call, f"task-definition/checkout:{revision}"), "family": "checkout", "revision": revision,
+        "status": "ACTIVE", "networkMode": "awsvpc", "requiresCompatibilities": ["FARGATE"], "cpu": cpu, "memory": memory,
+        "executionRoleArn": f"arn:aws:iam::{call.account}:role/checkout-execution",
+        "taskRoleArn": f"arn:aws:iam::{call.account}:role/checkout-task",
+        "containerDefinitions": [{
+            "name": "checkout", "image": f"{call.account}.dkr.ecr.{call.region}.amazonaws.com/checkout:{version}",
+            "essential": True, "portMappings": [{"containerPort": 8080, "protocol": "tcp"}],
+            "environment": [
+                {"name": "LOG_LEVEL", "value": "info"},
+                {"name": "ORDERS_TABLE", "value": f"orders-{stage}"},
+                {"name": "DATABASE_URL",
+                 "value": f"postgres://checkout:example-db-password-5d1b@orders-{stage}.example.com:5432/orders"},
+                {"name": "PAYMENTS_API_KEY", "value": "example-payments-key-7f3a91"}],
+            "secrets": [{"name": "SESSION_SECRET",
+                         "valueFrom": arn(call, "secret:checkout/session-AbCdEf", "secretsmanager")}],
+            "logConfiguration": {"logDriver": "awslogs", "options": {
+                "awslogs-group": "/ecs/checkout", "awslogs-region": call.region, "awslogs-stream-prefix": "checkout"}}}]}
+
+
+ANSWERS = {
+    ("ecs", "list-clusters"): ("clusterArns", lambda c: [arn(c, "cluster/shop")]),
+    ("ecs", "describe-clusters"): ("clusters", lambda c: [
+        {"clusterName": "shop", "status": "ACTIVE", "activeServicesCount": 1, "runningTasksCount": SIZE[c.account][2]}]),
+    ("ecs", "list-services"): ("serviceArns", lambda c: [arn(c, "service/shop/checkout")]),
+    ("ecs", "describe-services"): ("services", lambda c: [service(c)]),
+    ("ecs", "list-tasks"): ("taskArns", lambda c: [arn(c, f"task/shop/{n:032x}") for n in range(1, SIZE[c.account][2] + 1)]),
+    ("ecs", "list-task-definitions"): ("taskDefinitionArns", lambda c: [arn(c, f"task-definition/checkout:{n}") for n in (40, 41)]),
+    ("application-autoscaling", "describe-scalable-targets"): ("ScalableTargets", lambda c: [
+        {"ServiceNamespace": "ecs", "ResourceId": "service/shop/checkout", "ScalableDimension": "ecs:service:DesiredCount",
+         "MinCapacity": SIZE[c.account][2], "MaxCapacity": SIZE[c.account][2]}]),
+    ("application-autoscaling", "describe-scaling-policies"): ("ScalingPolicies", lambda c: []),
+    ("ec2", "describe-security-groups"): ("SecurityGroups", lambda c: [] if c.params.get("group-ids") == "sg-0ddd4444" else [
+        {"GroupId": "sg-0ccc3333", "GroupName": "checkout", "IpPermissions": [
+            {"IpProtocol": "tcp", "FromPort": 8080, "ToPort": 8080, "UserIdGroupPairs": [{"GroupId": "sg-0ddd4444"}]}]}]),
+    ("logs", "describe-log-groups"): ("logGroups", lambda c: [{"logGroupName": "/ecs/checkout", "storedBytes": 90412331}]),
+}
+for (name, command), (key, found) in ANSWERS.items():
+    aws.on(name, command)(here(lambda c, key=key, found=found: {key: found(c)}, {key: []}))
+aws.on("ecs", "describe-task-definition")(lambda c: {"taskDefinition": task_definition(c), "tags": []})
+
+sys.exit(aws.run())

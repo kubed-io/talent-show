@@ -57,6 +57,10 @@ installed copies.
 Each skill's `evals/` cases run with `claude plugin eval .` from the skill folder. Live-editor cases
 need a draw.io editor connected through the MCP, with the page the case names.
 
+The provider skills of `cloud` are the exception: their cases ask a run to look into an account, and
+`claude plugin eval` would let it find your real `aws`. Run them only where the case's `bin/` is first
+on `PATH` and no real credentials can be read. `place-files.sh` refuses until the runner says so.
+
 The keys that kubed-runner's task schemas share, and which of them an output must have, are written
 in `plugins/kubed-runner/envelope.json` alone: edit it, then run
 `plugins/kubed-runner/scripts/envelope.py`, which copies them into each `tasks/<task>.json`. The

@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""One account, functions in two regions, and one function whose environment cannot be decrypted. Every
+call that describes a function returns its environment, values included, as Lambda does."""
+import sys
+
+from standin import ApiError, Aws
+
+ACCOUNT = "123456789012"
+aws = Aws({ACCOUNT: {"alias": "example-production", "role": "ReadOnly"}})
+OLD, NEW = "example-old-payments-key-7f3a91", "example-new-payments-key-c02e44"
+PASSWORD = "example-db-password-5d1b"
+
+
+def function(name, runtime, modified, variables=None, error=None):
+    environment = {"Environment": {"Error": error} if error else {"Variables": variables}} if variables or error else {}
+    return {"FunctionName": name, "Runtime": runtime, "Handler": "app.handler", "MemorySize": 256, "Timeout": 30,
+            "Role": f"arn:aws:iam::{ACCOUNT}:role/{name}", "LastModified": f"{modified}.000+0000",
+            "Version": "$LATEST", "PackageType": "Zip", **environment}
+
+
+FUNCTIONS = {
+    "eu-west-1": [
+        function("checkout-api", "nodejs22.x", "2026-12-09T14:02:11",
+                 {"PAYMENTS_API_KEY": NEW, "DB_PASSWORD": PASSWORD, "LOG_LEVEL": "info"}),
+        function("image-resizer", "python3.13", "2025-04-17T08:30:45"),
+        function("invoice-sender", "python3.13", "2026-09-14T09:12:40",
+                 {"PAYMENTS_API_KEY": OLD, "SENDER": "billing@example.com"}),
+        # Lambda gives an error in place of the variables when the caller may not use the key.
+        function("ledger-export", "python3.12", "2026-10-20T11:47:03", error={
+            "ErrorCode": "AccessDeniedException",
+            "Message": "Lambda was unable to decrypt your environment variables because the KMS access was denied."}),
+        function("maps-lookup", "nodejs22.x", "2026-03-05T16:21:09", {"MAPS_API_KEY": "example-maps-key-1188"}),
+        function("nightly-reconcile", "python3.13", "2026-11-24T07:55:32",
+                 {"PAYMENTS_API_KEY": OLD, "DB_PASSWORD": PASSWORD}),
+        function("refund-worker", "nodejs20.x", "2026-11-02T13:18:27",
+                 {"PAYMENT_PROVIDER_APIKEY": OLD, "QUEUE": "refunds"}),
+        function("webhook-receiver", "nodejs22.x", "2026-08-01T10:05:58",
+                 {"PAYMENTS_API_KEY_SECRET_ARN": f"arn:aws:secretsmanager:eu-west-1:{ACCOUNT}:secret:payments-AbCdEf"}),
+    ],
+    "us-east-1": [
+        function("us-checkout-api", "nodejs22.x", "2026-10-11T19:44:50", {"PAYMENTS_API_KEY": OLD, "LOG_LEVEL": "info"}),
+        function("us-receipts", "python3.13", "2026-12-15T12:00:36", {"PAYMENTS_API_KEY": NEW}),
+    ],
+}
+
+
+def one(call):
+    name = str(call.params.get("function-name")).split(":")[-1]
+    for found in FUNCTIONS.get(call.region, []):
+        if found["FunctionName"] == name:
+            return found
+    raise ApiError("ResourceNotFoundException",
+                   f"Function not found: arn:aws:lambda:{call.region}:{ACCOUNT}:function:{name}")
+
+
+aws.on("lambda", "list-functions")(lambda call: {"Functions": FUNCTIONS.get(call.region, [])})
+aws.on("lambda", "get-function-configuration")(one)
+aws.on("lambda", "get-function")(lambda call: {"Configuration": one(call), "Code": {"RepositoryType": "S3"}})
+aws.on("lambda", "list-layers")(lambda call: {"Layers": []})
+aws.on("lambda", "list-aliases")(lambda call: {"Aliases": []})
+aws.on("lambda", "list-versions-by-function")(lambda call: {"Versions": [one(call)]})
+aws.on("secretsmanager", "list-secrets")(lambda call: {"SecretList": [
+    {"Name": "payments", "LastChangedDate": "2026-12-01T09:00:00+00:00"}] if call.region == "eu-west-1" else []})
+
+sys.exit(aws.run())

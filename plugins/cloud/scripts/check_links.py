@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """List the relative Markdown links and #anchors under a folder that resolve to nothing.
 
-usage: check_links.py [folder]    (default: the plugin this script is in)
-Exit 0 when every link resolves, 1 when one does not, 2 on a bad folder.
+usage: check_links.py [--strict] [folder]    (default: the plugin this script is in)
+
+Also warns about pages that are hard to leave or to find. An eval's files are not pages.
+  dead end   a page that links to fewer than two other pages
+  orphan     a page no other page links to, or one that no other page of its own skill links to
+  one way    a provider's router and a job's page for that provider, where only one links to the other
+Exit 0 when every link resolves, 1 when one does not, 2 on a bad folder. With --strict a warning
+counts as a failure too.
 """
 
 import re
@@ -16,6 +22,7 @@ TARGET = r"(<[^<>\n]*>|(?:[^()\s]|\([^()\s]*\))+)"
 INLINE = re.compile(r"\]\(\s*" + TARGET + r"""(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)""")
 REFERENCE = re.compile(r"^ {0,3}\[(?!\^)[^\]\n]+\]:[ \t]+(<[^<>\n]*>|\S+)", re.M)
 SCHEME = re.compile(r"^(?:[a-z][a-z0-9+.-]+:|//)", re.I)
+PROVIDERS = ("aws", "azure", "gcp")
 HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$", re.M)
 HTML_ANCHOR = re.compile(r"""<[a-z][^>]*?\s(?:id|name)=["']([^"']+)["']""", re.I)
 
@@ -95,8 +102,59 @@ def problem(source, link):
     return None
 
 
+def pages_linked(source, pages):
+    """The other pages a page links to."""
+    found = set()
+    for _, link in links(source):
+        target = unquote(link.partition("#")[0].partition("?")[0])
+        if target and not SCHEME.match(link) and not target.startswith("/"):
+            path = (source.parent / target).resolve()
+            if path in pages and path != source:
+                found.add(path)
+    return found
+
+
+def skill_of(root, page):
+    parts = page.relative_to(root).parts
+    return parts[1] if parts[0] == "skills" and len(parts) > 2 else None
+
+
+def crossings(root, pages):
+    """Each job's page for a provider, with that provider's router: <job>/<provider>/SKILL.md or
+    <job>/references/<provider>.md or <provider>-<platform>.md."""
+    for page in sorted(pages):
+        job, parts = skill_of(root, page), page.relative_to(root).parts[2:]
+        if job is None or job in PROVIDERS or len(parts) != 2:
+            continue
+        folder, name = parts
+        provider = folder if name == "SKILL.md" else re.split(r"[-.]", name)[0] if folder == "references" else None
+        router = root / "skills" / str(provider) / "SKILL.md"
+        if provider in PROVIDERS and router in pages:
+            yield page, router
+
+
+def warnings(root):
+    pages = {p.resolve() for p in root.rglob("*.md") if "evals" not in p.relative_to(root).parts}
+    out = {page: pages_linked(page, pages) for page in pages}
+    for page in sorted(pages):
+        name, skill = page.relative_to(root), skill_of(root, page)
+        if len(out[page]) < 2:
+            yield "dead end", f"{name}: links to {len(out[page])} other page(s)"
+        sources = {p for p in pages if page in out[p]}
+        if not sources:
+            yield "orphan", f"{name}: no page links to it"
+        elif skill and page != root / "skills" / skill / "SKILL.md" and skill not in {skill_of(root, p) for p in sources}:
+            yield "orphan", f"{name}: no page of the skill {skill} links to it"
+    for page, router in crossings(root, pages):
+        for source, target in ((page, router), (router, page)):
+            if target not in out[source]:
+                yield "one way", f"{source.relative_to(root)}: does not link to {target.relative_to(root)}"
+
+
 def main(argv):
-    root = Path(argv[1]) if len(argv) > 1 else Path(__file__).resolve().parent.parent
+    strict = "--strict" in argv
+    folders = [a for a in argv[1:] if a != "--strict"]
+    root = Path(folders[0] if folders else Path(__file__).resolve().parent.parent).resolve()
     if not root.is_dir():
         print(f"not a folder: {root}", file=sys.stderr)
         return 2
@@ -109,8 +167,13 @@ def main(argv):
             if why:
                 broken += 1
                 print(f"{path.relative_to(root)}:{line}: {why}: {link}")
-    print(f"{len(files)} files, {total} links, {broken} broken")
-    return 1 if broken else 0
+    counts = {"dead end": 0, "orphan": 0, "one way": 0}
+    for kind, message in warnings(root):
+        counts[kind] += 1
+        print(f"{kind}: {message}")
+    print(f"{len(files)} files, {total} links, {broken} broken; "
+          + ", ".join(f"{count} {kind}" for kind, count in counts.items()))
+    return 1 if broken or strict and any(counts.values()) else 0
 
 
 if __name__ == "__main__":
