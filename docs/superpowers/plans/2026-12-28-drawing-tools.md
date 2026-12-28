@@ -170,6 +170,7 @@ Not in this repository, and each needs Dr K's word:
 
 ## Log
 
+- 2026-12-28: after the trial's pictures, arrows say who calls in every tool unless the question is about data, and the draw.io page encourages the provider's icons, which its first text had scared the runs away from. Drawn again in draw.io and Mermaid: the same page in both.
 - 2026-12-28: release 1 is built: the router, the tool pages, look, layout and infrastructure, and the notations' links. Task 4's moves out of `drawio:style`,
   `palettes.md`, `kinds.md`, `spec-ids.md` and `review.md` wait for release 2, and until then the four hues of `look.md` stand in `drawio:style` too.
 - 2026-12-28: Dr K approved release 1. Releases 2 and 3, and the test document, are still to be decided.

@@ -25,18 +25,20 @@ Accounts, networks, clusters and services, drawn one way in every tool. Colours 
 
 **One shape for several, with the number.** "checkout, 3 instances" is one shape. Three shapes make three sets of lines and say no more. Draw them apart only if they differ.
 
-**Every shape has a name**: what it is called there, then what it is. "orders, PostgreSQL". An icon alone says neither which one it is nor what to look for in an inventory.
+**Every shape has a name**: what it is called there, then what it is. "orders, PostgreSQL".
+
+**The provider's icons, if the tool has them**: readers know them at a glance. The name goes with the icon, since an icon alone doesn't say which one it is. Boxes for account and network have an outline and no fill.
 
 ## Arrows
 
-Choose one meaning for the page, and write it in the key:
+An arrow says **who calls**, in every tool, unless the question is about data. One meaning for the page, written in the key:
 
 | Arrow | Points | Good for |
 |---|---|---|
 | Who calls | from the one that opens the connection to the one it calls | Requests, access, firewalls |
 | Where data goes | from where the data is to where it lands | Pipelines, events |
 
-- Then keep to it. "Requests and data" is two meanings, so choose: with requests on the page, take who calls. If arrows say who calls, the worker points at the queue that it reads. If they say where data goes, the queue points at the worker.
+- "Requests and data" is two meanings: take who calls. Then the worker points at the queue that it reads. If arrows say where data goes, the queue points at the worker.
 - Label what the reader can't guess: the protocol, or the verb. No arrow for the reply.
 - A dashed line for what doesn't always happen, if the key says so.
 

@@ -44,7 +44,7 @@ A new page: write the whole XML once, uncompressed. In a live editor, change sin
 
 - Inside a box means `parent` is the box, and `x` and `y` count from its corner.
 - An edge has a `source`, a `target` and its own `mxGeometry`. It goes around nothing by itself: place the shapes so that its way is free.
-- A guessed icon name draws an empty box, without an error. Use a plain shape with a name unless you have the exact style.
+- Cloud icons are built in: use them for [infrastructure](../references/infrastructure.md). On AWS a service is `shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;fillColor=#ED7100;strokeColor=#ffffff;verticalLabelPosition=bottom;verticalAlign=top;` and an account or a network is `shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_vpc;fillColor=none;`. A wrong name draws an empty square, without an error: look at the picture, and take a plain shape for that one.
 
 [Look](../references/look.md), [layout](../references/layout.md) and [infrastructure](../references/infrastructure.md) hold here as everywhere.
 
