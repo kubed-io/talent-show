@@ -105,7 +105,7 @@ whole, and the question becomes what a model still gets wrong *with* them. Then 
 
 **Makes true:** SYS-8, SYS-9, DRW-1, DRW-2, DRW-4, DRW-6, DRW-9.
 
-- [ ] The briefs without a tool's name: "open, change, look, save", and the tool skill says how. The six keep their names.
+- [ ] The briefs without a tool's name: "open, change, look, save", and the tool skill says how. Each is named for its object: `draw`, `edit-drawing`, `tidy-drawing`, `style-drawing`, `review-drawing`, `reconcile-drawing`.
 - [ ] `modeling:diagrammer` preloads `drawing-tools`. The draw.io plugin's own agent stays as it is.
 - [ ] `reconcile` in two halves for any tool: report what is out of date (DRW-9), and stop there unless the person says to go on.
 - [ ] The router finds the workspace's tool under `## Diagrams` in its `AGENTS.md` (RULE-14).
@@ -113,13 +113,24 @@ whole, and the question becomes what a model still gets wrong *with* them. Then 
 - [ ] The second test again, with the skills. Dr K sees the four drawings of each model side by side.
 - [ ] Served by a local mcp-kb in both libraries, and installed. Then the pull request.
 
+## Task 7b: one library brings it all
+
+**Makes true:** DRW-11, DRW-12. **Files:** `plugins/kb-agents/hooks/`, `plugins/ultrapowers`, `plugins/modeling/rules/`.
+
+- [ ] kb-agents loads the agents of a library's included plugins, as it walks down for rules. The same agent from two libraries is loaded once. A test first for each.
+- [ ] The same rule from two libraries is applied once. The test uses what happened: one plugin on its own and inside another. The rows of a rule don't name its plugin, as an agent's do: if kb-agents can't tell without it, that is an issue for mcp-kb.
+- [ ] A test of rules end to end, on a local mcp-kb and a real session: an always-on rule, one for a file type, and one from an included plugin. Each comes once, its links open, and it comes again after a compaction.
+- [ ] A `drawing` rule in `modeling`, for drawing files: three lines, each a link to a skill or a prompt.
+- [ ] `ultrapowers`: `reconcile-docs` and `model-docs` hand their drawing to `modeling`'s agent and briefs, by name.
+- [ ] What the main session sees at its start, counted in words before and after. It must not grow by more than the new agent's line and the prompts' lines.
+
 ## Task 8: draw.io moves in
 
 **Makes true:** SYS-4, SYS-10, DRW-5.
 
 - [ ] Before anything moves: run the draw.io cases, and record passes and tokens.
 - [ ] `editor`, `diagram-types`, `xml` and what is left of `style` become `drawing-tools/drawio/` with its pages and scripts. What the research showed to be known anyway goes.
-- [ ] `plugins/drawio` keeps a small `diagrammer`, its prompts and its rule, which load the skill from `modeling`.
+- [ ] `plugins/drawio` keeps its prompts and its rule, which load the skill from `modeling`. `ultrapowers` no longer depends on it.
 - [ ] Every link and script path in the repository, `ultrapowers`, `kb-agents` and `kubed-harness` included. A table of old and new names in the changelog.
 - [ ] Two prompts called `ultrapowers_review` clash when `ultrapowers` pulls in its dependencies, which is why the server has that switched off. See whether the smaller plugin ends it.
 - [ ] The draw.io cases again.
@@ -137,6 +148,7 @@ Not in this repository, and each needs Dr K's word:
 
 - [ ] The `drawio` library names `drawio` alone, and its note points to the new address of the skill. Its pinned commit moves.
 - [ ] The `modeling` library's description says that it draws, too.
+- [ ] The `ultrapowers` library names `modeling` no more, and has its dependencies switched on.
 
 ## Questions for Dr K
 
@@ -149,6 +161,7 @@ Not in this repository, and each needs Dr K's word:
 
 ## Log
 
+- 2026-12-28: Dr K: `ultrapowers` brings `modeling` along, prompts lead to agents that use briefs and skills, rules stay small and link, and kb-agents' rules get tested. The design's "Who has to know what" and Task 7b.
 - 2026-12-28: Dr K saw that Lucid embeds skills. Its server serves 11 guides, and its public repository has a Claude plugin with 18 skills. Dr K: point there, keep `modeling` light, and serve none of it ourselves.
 - 2026-12-28: the same workspace read one real drawing as a picture and as data. Its lessons are in the design, and gave RULE-15, RULE-16 and DRW-10.
 - 2026-12-28: a workspace that documents a customer's infrastructure in Lucid said what it needs, in this order: a thin Lucid skill, a check from a

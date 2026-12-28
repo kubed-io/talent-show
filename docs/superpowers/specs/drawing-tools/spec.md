@@ -149,6 +149,7 @@ Advice of permission.
 | SYS-8 | diagrammer | agent *(proposed)* | modeling plugin | `agents/diagrammer.md` |
 | SYS-9 | briefs | prompts: draw, edit, tidy, style, review, reconcile *(proposed)* | modeling plugin | `prompts/`, `commands/` |
 | SYS-10 | drawio plugin | plugin that depends on the modeling plugin | — | `plugins/drawio` |
+| SYS-12 | kb-agents | mod that loads served agents and rules into a session | — | `plugins/kb-agents` |
 | SYS-11 | spec check | script | the ultrapowers plugin | `model-docs/scripts/check.py` |
 
 ## Requirements
@@ -177,6 +178,11 @@ without it.
 **DRW-8.** *(proposed)* *Left alone.* After an edit, every element that the task did not name must be where it was
 and as it was.
 
+**DRW-11.** *(proposed)* *Comes along.* A session that is connected to the `ultrapowers` library alone must have the drawing agent, its
+briefs, its skills and its rule.
+
+**DRW-12.** *(proposed)* *Once each.* An agent or a rule that two libraries serve from one plugin must reach a session once.
+
 **DRW-10.** *(proposed)* *False stops found.* From a drawing list, the check must name each shape that a line crosses without connecting,
 each shape with no name, and each shape that sits in two containers.
 
@@ -193,5 +199,7 @@ date, missing or renamed, with the doc and line of each, and change nothing.
 | [DRW-6](#requirements) | Served anywhere | SYS-1, SYS-10 | both libraries on a local mcp-kb, and an install (test) | RULE-5 | *(proposed)* |
 | [DRW-7](#requirements) | Worth its context | SYS-4 to SYS-7 | runs with and without the skill (test) | RULE-13 | *(proposed)* |
 | [DRW-8](#requirements) | Left alone | SYS-8, SYS-9 | the page read before and after an edit (test) | RULE-10, RULE-11 | *(proposed)* |
+| [DRW-11](#requirements) | Comes along | SYS-1, SYS-8, SYS-9, SYS-12 | a session on that library alone (demonstration) | — | *(proposed)* |
+| [DRW-12](#requirements) | Once each | SYS-12 | kb-agents' tests, and a real session (test) | — | *(proposed)* |
 | [DRW-10](#requirements) | False stops found | SYS-11 | a list with one of each planted (test) | RULE-15 | *(proposed)* |
 | [DRW-9](#requirements) | Drift told | SYS-9 | a drawing with planted drift, in Lucid and in draw.io (test) | RULE-10 | *(proposed)* |

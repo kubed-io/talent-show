@@ -61,6 +61,33 @@ headings, in this order:
 
 A brief then says "open it, change it, look, save", and the sub-skill says how.
 
+## Who has to know what
+
+Dr K's aim: however many plugins one server holds, the session a person talks to should not have to know its skills. It knows a few prompts,
+suggests the one that fits, and the rest unfolds below it.
+
+| Layer | Knows | Costs the main session |
+|---|---|---|
+| The main session | the prompts a person would ask for, by one line each | those lines |
+| A prompt | which agents do the work, in what order, and what to hand them | nothing until it is used |
+| An agent | which brief and which skill it needs | its name and one line |
+| A brief | the steps of one job, whatever the tool | nothing: the agent reads it |
+| A skill | how it is done, one page at a time | nothing: the agent reads it |
+| A rule | that a file or a word calls for a skill: two or three lines and links | its lines, once, when it applies |
+
+So `ultrapowers` brings `modeling` with it, and its prompts can use the drawing agent beside its own and superpowers'. `reconcile-docs` already
+needs both: it takes the docs to their shape, and then has the drawing brought in step. One server, `ultrapowers`, is then enough for a workspace. The
+`modeling` library stays for whoever wants drawing alone.
+
+What stands in the way today, seen on the live server and in the code:
+
+| | State |
+|---|---|
+| Skills of an included plugin | Served, at `ultrapowers/modeling/…`, and linked by name |
+| Rules of an included plugin | Loaded: kb-agents walks down the folders. But a plugin that two libraries include gives its rule **twice**. The YAML rule came in twice in one session, as `coding` and as `kubernetes/coding` |
+| Agents of an included plugin | **Not loaded.** kb-agents reads the top of each library only, so `modeling`'s agent would be missing in `ultrapowers` |
+| Prompts of an included plugin | Named `<library>_<prompt>`, without the plugin. Two called `review` clash, which is why `ultrapowers` has its dependencies switched off |
+
 ## How the tool is chosen
 
 A workspace says it once, in its `AGENTS.md`, and the skills stay neutral:
@@ -97,8 +124,10 @@ by what is connected.
   has the second. The first step adds and changes no name; the second moves. *Cost:* for one release, draw.io is reached in two hops.
 - **No stand-ins for the old names.** After the move, `drawio:style` and its like are gone, and every link in this repository moves in the same
   change. A stub skill for each would sit in the listing of every session. *Cost:* a link from outside breaks, so the changelog has the table of old and new.
-- **The draw.io plugin stays, small.** Its library has a gateway of its own beside the live editor, and kb-agents offers only the agents at the
-  top of a library. So it keeps a `diagrammer` that loads the same skill, and its prompts under their names.
+- **The draw.io plugin stays, small.** Its library has a gateway of its own beside the live editor. It keeps its prompts under their names. Its own
+  `diagrammer` goes once kb-agents loads the agents of included plugins.
+- **New prompts have names of their own.** `modeling`'s prompts say what they are about, such as `review-drawing`, so they never clash with another plugin's `review` in
+  one library. *Cost:* the draw.io prompts keep their short names, so for draw.io there are two ways in.
 - **Where a vendor teaches its tool, we only point there** (Dr K). Lucid's server serves 11 guides and documents its own script calls, and Lucid publishes
   [18 skills](https://github.com/lucidsoftware/lucid-mcp-server) besides. So `lucid/` is one short page: read the server's `lucid://skills/readme` first, which guide for which kind, and the few things
   that are ours. We don't serve, pin or copy Lucid's skills. *Cost:* the link goes one way, since a third party won't link back to us.
