@@ -11,8 +11,8 @@ evidence rules and the report. This page gets you to the one reference you need.
 ## Access
 
 Proving which account you are in, an expired login, the profile and region on every call, and which
-managed policies make a read-only role hold for any job in an account: read [aws](../../aws/SKILL.md)
-first, and [its access page](../../aws/references/access.md) for the policies. An audit adds:
+managed policies make a read-only role hold for any job in an account: read [aws](cloud:aws)
+first, and [its access page](cloud:aws/references/access.md) for the policies. An audit adds:
 
 | Need | Detail |
 |---|---|
@@ -43,6 +43,7 @@ Start with preflight. Then open only the page for your lane or domain. The pages
 | Auditing service abuse and spend: SES, Bedrock, quotas, unused regions | [service-abuse.md](references/service-abuse.md) |
 | Auditing the organisation: SCPs, delegated admins, account settings | [organization.md](references/organization.md) |
 | Using Prowler, Steampipe or another tool that is installed | [scanners.md](references/scanners.md) |
+| Choosing or configuring GuardDuty, Inspector, Security Hub or WAF, or debugging a policy | The vendor's `aws-security` and `aws-iam`, if the library has them: [when to use each](cloud:aws/SKILL.md#vendor-skills) |
 | Logging every command without writing the JSON by hand | [scripts/lib.sh](scripts/lib.sh): `source lib.sh <run folder> <profile> <account> <agent> \|\| exit 2` at the top of each Bash call (it checks the identity and pins the profile), then `run <evidence name> <region> <command>` |
 | Looking for the source | [docs-map.md](references/docs-map.md) |
 
@@ -60,7 +61,7 @@ Hunt lanes, each with its events page and the posture page beside it:
 ## Read calls that are not safe
 
 The calls that return secrets, read data, write or cost money, with safe forms, are in
-[read-calls.md](../../aws/references/read-calls.md). Read it before your first call. In an audit:
+[read-calls](cloud:aws/references/read-calls.md). Read it before your first call. In an audit:
 
 | Kind | Rule here |
 |---|---|

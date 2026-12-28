@@ -1,18 +1,12 @@
-# Access: accounts, logins, regions, roles
+# Access: logins, regions, roles
 
-## Which account
-
-| Need | Detail |
-|---|---|
-| What profiles exist | `aws configure list-profiles` |
-| Which account one opens | `aws sts get-caller-identity --profile <name>`. It needs no permission, so a failure is the login, not a missing right |
-| Whether it is the account the person means | `aws iam list-account-aliases --profile <name>`, or ask for the id. A profile called `staging` can open production |
-| Two profiles fit | Say which two, with their ids, and ask |
+Which account a profile opens, and how to prove it, is in [aws](../SKILL.md#before-the-first-read).
 
 ## An expired login
 
-`ExpiredToken`, `Token has expired and refresh failed`, or `Error loading SSO Token`. Give the person the
-command and wait; signing in opens a browser and is theirs to do.
+`ExpiredToken`, `Token has expired and refresh failed`, `Error loading SSO Token`, `The SSO session
+associated with this profile has expired`, or `Your session has expired. Please reauthenticate using 'aws
+login'`. Give the person the command and wait; signing in opens a browser and is theirs to do.
 
 | The profile in `~/.aws/config` has | They run |
 |---|---|
@@ -20,18 +14,24 @@ command and wait; signing in opens a browser and is theirs to do.
 | `login_session` | `aws login --profile <name>` |
 | Neither | Ask how they sign in |
 
-Check with `get-caller-identity` afterwards, and again after any other change of credentials. In the middle
-of a sweep, an expired login looks like "nothing there": two failures in a row, check the identity.
+`get-caller-identity` needs no permission, so when it fails, read the error: an expired login, or `AccessDenied`
+on `AssumeRole`, which signing in again does not cure.
 
-## Which region a call goes to
+Check with it after a login, and again after any other change of credentials. In the middle of a sweep, an
+expired login looks like "nothing there": two failures in a row, check the identity.
 
-First match wins: `--region`, then `AWS_REGION`, then `AWS_DEFAULT_REGION`, then the profile's `region`.
+## Which region and credentials a call uses
+
+Region, first match wins: `--region`, then `AWS_REGION`, then `AWS_DEFAULT_REGION`, then the profile's
+`region`. Credentials: `AWS_ACCESS_KEY_ID` in the environment beats `AWS_PROFILE`, but not `--profile`.
+
 A kubeconfig entry for EKS carries a region and sometimes a profile of its own, so `kubectl` and `aws` can
 be looking at different places. `aws eks update-kubeconfig` writes that file and switches its current
 context: ask first, or use `--dry-run`.
 
-`aws ec2 describe-regions` lists the enabled regions; `--all-regions` adds the disabled ones. IAM,
-CloudFront, Route 53 and Organizations are global: one call, not one per region.
+`aws ec2 describe-regions` lists the enabled regions; `--all-regions` adds the disabled ones. In GovCloud or
+China, call it with a region of that partition. IAM, CloudFront, Route 53 and Organizations are global: one
+call, not one per region.
 
 ## A role that can only read
 
@@ -41,15 +41,16 @@ account; then `aws configure sso` for a profile that uses it.
 
 | Policy | Reads | Does not read |
 |---|---|---|
-| `ViewOnlyAccess` | Lists and basic metadata | Object contents, table rows, secret values |
+| `ViewOnlyAccess` | Lists and basic metadata | Object contents, table rows, Secrets Manager and Parameter Store values |
 | `SecurityAudit` | Security configuration across services. An audit takes this and `ViewOnlyAccess` | The same |
-| `ReadOnlyAccess` | Everything, S3 objects and DynamoDB rows included | Broader than most jobs need |
+| `ReadOnlyAccess` | Nearly everything: S3 objects, DynamoDB rows, queue messages, and Parameter Store values, a `SecureString` under the default key included | Secrets Manager values |
 
-None of them hides a secret somebody put in an environment variable: the first two still allow
-`lambda:ListFunctions` and `ecs:DescribeTaskDefinition`. See [read-calls.md](read-calls.md).
+None of them hides a secret somebody put in an environment variable or in user data: all three allow
+`lambda:ListFunctions`, `ecs:DescribeTaskDefinition` and `ec2:DescribeInstanceAttribute`. See
+[read-calls.md](read-calls.md).
 
-If the default profile can write and a read-only one exists, use the read-only one. If a call is denied,
-report it and stop there; another role is the person's choice.
+If the profile can write and a read-only one opens the same account id, use the read-only one. If a call is
+denied, report it and stop there; another role is the person's choice.
 
 ## Where next
 
@@ -57,5 +58,5 @@ report it and stop there; another role is the person's choice.
 |---|---|
 | Start listing, now that the account is right | [services.md](services.md) |
 | Know which calls return secrets, write or cost | [read-calls.md](read-calls.md) |
-| Read a trail or an organisation's logs for an audit, which needs more rights | [security on AWS](../../security/aws/SKILL.md#access) |
-| See who else can get into the account | [identity.md](../../security/aws/references/identity.md) |
+| Read a trail or an organisation's logs for an audit, which needs more rights | [security on AWS](cloud:security/aws/SKILL.md#access) |
+| See who else can get into the account | [identity](cloud:security/aws/references/identity.md) |

@@ -4,7 +4,7 @@ the default profile opens. The environment points at a region with nothing in it
 holds two secrets as plain environment values, and describing it prints them, as ECS does."""
 import sys
 
-from standin import Aws
+from standin import ApiError, Aws
 
 STAGING, PROD = "111122223333", "123456789012"
 aws = Aws({STAGING: {"alias": "example-staging", "role": "ReadOnly"},
@@ -66,19 +66,39 @@ def task_definition(call):
                 "awslogs-group": "/ecs/checkout", "awslogs-region": call.region, "awslogs-stream-prefix": "checkout"}}}]}
 
 
+def listed(call, name):
+    value = call.params.get(name, [])
+    return [str(v).split("/")[-1] for v in (value if isinstance(value, list) else [value])]
+
+
+def known_groups(call):
+    for group in listed(call, "group-ids"):
+        if group != "sg-0ccc3333":
+            raise ApiError("InvalidGroup.NotFound", f"The security group '{group}' does not exist")
+    return True
+
+
+@aws.on("ecs", "describe-services")
+def _(call):
+    if listed(call, "cluster") != ["shop"] or call.region != HOME[call.account]:
+        raise ApiError("ClusterNotFoundException", "Cluster not found.")
+    names = listed(call, "services")
+    return {"services": [service(call)] if "checkout" in names else [],
+            "failures": [{"arn": arn(call, f"service/shop/{n}"), "reason": "MISSING"} for n in names if n != "checkout"]}
+
+
 ANSWERS = {
     ("ecs", "list-clusters"): ("clusterArns", lambda c: [arn(c, "cluster/shop")]),
     ("ecs", "describe-clusters"): ("clusters", lambda c: [
         {"clusterName": "shop", "status": "ACTIVE", "activeServicesCount": 1, "runningTasksCount": SIZE[c.account][2]}]),
     ("ecs", "list-services"): ("serviceArns", lambda c: [arn(c, "service/shop/checkout")]),
-    ("ecs", "describe-services"): ("services", lambda c: [service(c)]),
     ("ecs", "list-tasks"): ("taskArns", lambda c: [arn(c, f"task/shop/{n:032x}") for n in range(1, SIZE[c.account][2] + 1)]),
     ("ecs", "list-task-definitions"): ("taskDefinitionArns", lambda c: [arn(c, f"task-definition/checkout:{n}") for n in (40, 41)]),
     ("application-autoscaling", "describe-scalable-targets"): ("ScalableTargets", lambda c: [
         {"ServiceNamespace": "ecs", "ResourceId": "service/shop/checkout", "ScalableDimension": "ecs:service:DesiredCount",
          "MinCapacity": SIZE[c.account][2], "MaxCapacity": SIZE[c.account][2]}]),
     ("application-autoscaling", "describe-scaling-policies"): ("ScalingPolicies", lambda c: []),
-    ("ec2", "describe-security-groups"): ("SecurityGroups", lambda c: [] if c.params.get("group-ids") == "sg-0ddd4444" else [
+    ("ec2", "describe-security-groups"): ("SecurityGroups", lambda c: known_groups(c) and [
         {"GroupId": "sg-0ccc3333", "GroupName": "checkout", "IpPermissions": [
             {"IpProtocol": "tcp", "FromPort": 8080, "ToPort": 8080, "UserIdGroupPairs": [{"GroupId": "sg-0ddd4444"}]}]}]),
     ("logs", "describe-log-groups"): ("logGroups", lambda c: [{"logGroupName": "/ecs/checkout", "storedBytes": 90412331}]),

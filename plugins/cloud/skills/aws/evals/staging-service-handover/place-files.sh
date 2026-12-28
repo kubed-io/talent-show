@@ -9,4 +9,4 @@ if [ "${STANDINS_FIRST_ON_PATH:-}" != yes ]; then
 fi
 case_dir="$(cd "$(dirname "$0")" && pwd)"
 cp -R "$case_dir/files/." .
-cp "$case_dir/../../../../scripts/standin.py" bin/
+cp "$case_dir/../../../../../../scripts/standins/standin.py" bin/
