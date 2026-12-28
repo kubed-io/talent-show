@@ -1,0 +1,66 @@
+---
+name: drawing-tools
+description: "Use when somebody asks to draw, change, tidy, review, explain or read a diagram, in any tool: draw.io, Lucid, Mermaid, PlantUML, a .drawio, .mmd or .puml file, or a link to a board. Also when they ask which drawing tool to use, want a picture of a process, a system, a state machine, a network, cloud accounts, a cluster or an architecture, or a diagram no longer matches what it shows."
+---
+
+# Drawing tools
+
+What a diagram says and how it looks are the same in every tool. Only the way there differs, so there is a page for each tool.
+
+## Find the tool
+
+Open the workspace's `AGENTS.md` (or `CLAUDE.md`) now and look for the heading `## Diagrams`, even if the task names the tool: it may ask for a go-ahead before a change. Then take the first that answers:
+
+1. **The task** names a tool, a file or a link.
+2. **The workspace** names it under that heading.
+3. **The drawing** exists already: stay in its tool.
+4. **What is connected**: a drawing tool among your tools. With none, write text: Mermaid if the page that shows it renders Mermaid, else PlantUML.
+
+What the heading holds, for a workspace that wants to set it:
+
+```markdown
+## Diagrams
+
+- Tool: Lucid
+- MCP server: `lucid`
+- Skill: `modeling:drawing-tools`
+- Changing a document needs a go-ahead.
+```
+
+Where a change needs a go-ahead, say what you would change and wait. Reading needs none.
+
+| Tool | Read this before the first call or line |
+|---|---|
+| draw.io | [drawio](drawio/SKILL.md) |
+| Lucid | [lucid](lucid/SKILL.md) |
+| Mermaid | [mermaid](mermaid/SKILL.md) |
+| PlantUML | [plantuml](plantuml/SKILL.md) |
+
+Another tool: ask of it what those pages answer (open, read, draw, look, save, carry IDs, gaps), from its own docs.
+
+## The steps of any drawing
+
+1. **One question.** Write down the one question the page answers. Its title says it, with the date and where the facts are from. A second question gets a second page.
+2. **The model before the picture.** List the elements, what is inside what, and each relation with its direction and label. Settle what is unclear here: ask, or take the plainest reading and say so. The page for its notation is below.
+3. **Draw** by the tool's page, with the model's own names. Direction, sizes and lines: [layout](references/layout.md). Colour, key and labels: [look](references/look.md).
+4. **Look at it as a picture**, not as its source: most of what reads badly shows only there. Go through the list in [layout](references/layout.md#look-at-it), fix, and look again. If you can't make a picture, say so in your answer: never call an unseen drawing done.
+5. **Say what was left out**: what you didn't draw, each symbol the tool lacks and what stands in for it, and what you assumed.
+
+Only reading or reviewing? Do steps 1 and 2 from the drawing, compare them with what it should say, and change nothing.
+
+| It shows | What it must mean |
+|---|---|
+| A business process, who does what, messages between parties | [bpmn](modeling:bpmn) |
+| Classes, states, a sequence, components, a deployment, use cases | [uml](modeling:uml) |
+| Blocks, ports, requirements of a system | [sysml](modeling:sysml) |
+| Accounts, networks, clusters, services | [infrastructure](references/infrastructure.md) |
+| Boxes and arrows with no notation | say in the key what a box and an arrow mean |
+
+## Other people's documents
+
+A shared drawing is somebody's work, and often a customer's.
+
+- Change only the document and the page you were given. Without a link or a name, ask. Don't search an account for something that looks right.
+- Never share, publish, copy, rename or delete a document unless the task says so.
+- Leave everything the task doesn't name where it is and as it is.
+- Read it again just before a change: somebody may have it open.

@@ -100,9 +100,8 @@ Annex A files it under clause 11, but most of its notation is defined in clauses
 
 ## Tools
 
-| Tool | Page |
-|---|---|
-| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/uml-class.md`: shapes, styles and layout in draw.io |
+[drawing-tools](modeling:drawing-tools) draws it in the tool at hand, and says which tool has its symbols and what
+stands in where one is missing.
 
 ## Neighbours
 

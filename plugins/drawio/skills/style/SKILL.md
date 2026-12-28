@@ -5,6 +5,8 @@ description: "Use when choosing how a draw.io diagram looks: colour, a palette o
 
 # Styling a draw.io diagram
 
+What holds in every tool, not only here, is in [drawing-tools](modeling:drawing-tools), its `references/look.md` and `references/layout.md`.
+
 Style is a choice, so this skill gives a way to choose, not one palette. Whatever is
 chosen, the rules below make sure it was chosen on purpose, written down, and
 readable by everyone.
