@@ -1,55 +1,64 @@
 # Data
 
-What is exposed, what is shared outward, and what would survive an attacker. Per region except
-where S3 is global.
-
-Never read object bodies, rows or secret values. Configuration only.
+What is open, what is shared outward, and what would survive an attacker. Settings only: no objects, rows or secret values. Per
+region, except that `s3api list-buckets` lists every region's buckets at once.
 
 ## S3
 
-| Check | Command | Severity guide |
+Which buckets matter? Tags (`get-bucket-tagging`), names, who writes to them, a look at some keys. Rank by that, not by the number
+of flags. Take each setting with its error: `NoSuch…` means none is set, `AccessDenied` means you do not know, and a bucket you
+cannot read is **not checked**, whatever its other settings say.
+
+| Check | Call | Severity |
 |---|---|---|
-| Account-level Block Public Access | `aws s3control get-public-access-block --account-id <id>` | high if off. `NoSuchPublicAccessBlockConfiguration` means not set |
-| Per bucket: block settings, policy, ACL | `s3api get-public-access-block`, `get-bucket-policy`, `get-bucket-policy-status`, `get-bucket-acl` | critical for a public bucket holding anything real |
-| Policies naming outside accounts or `*` | bucket policies; Access Analyzer findings | lead until the account is identified |
-| Replication and its destination | `s3api get-bucket-replication` | An unknown destination account is a lead |
-| Lifecycle rules that delete | `s3api get-bucket-lifecycle-configuration` | A recent deleting rule on a data bucket is a ransom signal |
-| Versioning, and object lock on backups | `s3api get-bucket-versioning`, `get-object-lock-configuration` | By what the bucket holds: [bucket-protection.md](../../references/bucket-protection.md). S3 has no default soft delete, so an unversioned data bucket's deletes are final |
-| Encryption, TLS-only policy, access logging | `get-bucket-encryption`, policy, `get-bucket-logging` | low to medium |
-| Which buckets matter | Names, tags and size (`cloudwatch get-metric-statistics` on `BucketSizeBytes`; a small charge per request), then ask | Rank the rest by this |
+| Open to anyone? | `s3api get-bucket-policy-status`, `get-bucket-policy`, `get-bucket-acl`, `get-public-access-block`; for the account, `s3control get-public-access-block --account-id <id>` | critical with real data in it. A website is public on purpose: say so, and keep it out of the list |
+| Open to another account, or a role that should not? | The policy's principals | A lead until someone can name the account. Delete rights weigh most |
+| Would a delete be final? | `get-bucket-versioning`, `get-object-lock-configuration` | By what it holds: [bucket-protection.md](../../references/bucket-protection.md). S3 has no recycle bin |
+| Copied out? | `get-bucket-replication` | An unknown destination is a lead |
+| About to be emptied? | `get-bucket-lifecycle-configuration` | A new rule that deletes, on a data bucket, is a sign of ransom |
+| Encryption, TLS only, access logs | `get-bucket-encryption`, the policy, `get-bucket-logging` | low |
+
+**When is it closed?** The public access block has four settings, and S3 applies the strictest mix of access point, bucket and account. Only
+`IgnorePublicAcls` and `RestrictPublicBuckets` close what is open already; `BlockPublicAcls` and `BlockPublicPolicy` refuse new grants and
+leave old ones working ([docs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)). Say "blocked" only when
+the first two are on. `get-bucket-policy-status` judges the policy alone: ACLs, on single objects too, and access points
+(`s3control list-access-points --account-id <id>`) grant on their own.
+
+**Object Lock**: only compliance mode stops everybody, root included. In governance mode, whoever has
+`s3:BypassGovernanceRetention` can still delete ([docs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html)): read `Mode`. It works on
+versions, so it needs versioning.
+
+Before you recommend the account's public access block, name the buckets that are public on purpose: it closes them too.
 
 ## Snapshots and images
 
-| Check | Command | Severity guide |
-|---|---|---|
-| EBS snapshots shared publicly or with other accounts | `aws ec2 describe-snapshots --owner-ids self --query 'Snapshots[].SnapshotId'`, then `describe-snapshot-attribute --attribute createVolumePermission` | critical if public |
-| Images shared | `aws ec2 describe-images --owners self`, then `describe-image-attribute --attribute launchPermission` | high |
-| Database snapshots shared | `aws rds describe-db-snapshots --snapshot-type shared` and `--snapshot-type public`; the cluster equivalents | critical if public |
-| Faster, across types | Access Analyzer external-access findings cover snapshots, images, buckets, keys, roles, functions and more | |
+Read what is shared now: a share can be older than the window.
 
-A share may predate the window. Current state is checked regardless of the trail.
-
-## Databases and stores
-
-| Check | Command |
+| Check | Call |
 |---|---|
-| Publicly accessible, unencrypted, no backups, no deletion protection | `aws rds describe-db-instances --query 'DBInstances[].{id:DBInstanceIdentifier,public:PubliclyAccessible,enc:StorageEncrypted,backup:BackupRetentionPeriod,protect:DeletionProtection}'` |
-| Tables without point-in-time recovery | `aws dynamodb describe-continuous-backups --table-name <t>` |
-| Backup vaults and their policies | `aws backup list-backup-vaults`, `get-backup-vault-access-policy` |
+| EBS snapshots open to everyone | `ec2 describe-snapshots --owner-ids self --restorable-by-user-ids all` |
+| ... or to an account | `ec2 describe-snapshot-attribute --attribute createVolumePermission --snapshot-id <id>` for each |
+| Images | `ec2 describe-images --owners self`, reading `Public`; `describe-image-attribute --attribute launchPermission` |
+| Database snapshots | `rds describe-db-snapshot-attributes --db-snapshot-identifier <id>`, and `describe-db-cluster-snapshot-attributes`: accounts under `restore`, or `all`. `describe-db-snapshots --snapshot-type shared` lists what others share **with you** |
 
-## Keys and secrets
+Public is critical. Access Analyzer does the snapshots faster, if it is on.
 
-| Check | Command | Note |
+## Databases, keys, secrets
+
+| Check | Call | Severity |
 |---|---|---|
-| Key policies with outside principals or `*` | `aws kms list-keys`, `get-key-policy --key-id <id> --policy-name default` | high |
-| Grants to outside principals | `aws kms list-grants --key-id <id>` | lead |
-| Keys pending deletion or disabled | `aws kms describe-key` | A recent one on a key that protects data is an impact lead |
-| Rotation | `aws kms get-key-rotation-status` | low |
-| Secrets: names, rotation, last accessed, resource policies | `aws secretsmanager list-secrets`, `get-resource-policy` | Names and metadata only. Never the value |
-| Parameters | `aws ssm describe-parameters` | Names and types only. A plain `String` parameter whose name says password or key is a gap |
+| Public, unencrypted, no backups, no deletion protection | `rds describe-db-instances --query 'DBInstances[].{id:DBInstanceIdentifier,public:PubliclyAccessible,enc:StorageEncrypted,backup:BackupRetentionPeriod,protect:DeletionProtection}'` | high to critical if public |
+| Tables that cannot go back in time | `dynamodb describe-continuous-backups --table-name <t>` | medium |
+| Who may delete backups | `backup list-backup-vaults`, `get-backup-vault-access-policy` | high |
+| Keys open to outsiders | `kms list-keys`, `get-key-policy --policy-name default`, `list-grants` | high |
+| Keys disabled or about to be deleted | `kms describe-key` | A recent one is a lead |
+| Secrets: rotation, last access, who may read | `secretsmanager list-secrets`, `get-resource-policy` | Metadata only |
+| A plain `String` parameter whose name says password | `ssm describe-parameters` | high |
 
-## Hunt side
+## Where next
 
-[hunt-data.md](hunt-data.md), and the ransom and
-snapshot rows in [hunt-scenarios.md](hunt-scenarios.md). Without S3 data events, object reads,
-copies and deletes are invisible: say so in coverage rather than report "no exfiltration".
+| You want to | Go to |
+|---|---|
+| Who changed it, and what else they did | [data events](hunt-events.md#data), [ransom and snapshots](hunt-scenarios.md) |
+| Whether object reads are recorded at all | [cloudtrail.md](cloudtrail.md#things-that-bite) |
+| The calls that return a secret | [read-calls](cloud:aws/references/read-calls.md) |

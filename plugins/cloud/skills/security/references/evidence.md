@@ -1,110 +1,80 @@
 # Evidence
 
+For an audit with a run folder. For a question answered in the chat, only [secrets](#secrets) and
+[coverage](#coverage) apply.
+
 ## The run folder
 
-One folder per audit, outside any git repository unless the human says otherwise. Every agent on
-the audit writes here and nowhere else.
+One folder per audit, outside any git repository. Every agent writes here and nowhere else.
 
 | File | Holds | Written by |
 |---|---|---|
-| `scope.md` | What was agreed in phase 0, and the auditing identity | lead |
-| `commands.jsonl` | One line per command run | everyone, append only |
+| `scope.md` | What was agreed, and the identity the audit uses | lead |
+| `commands.jsonl` | One line per command | everyone, append only |
 | `findings.jsonl` | One line per lead, gap or note | everyone, append only |
 | `coverage.jsonl` | One line per account, region and domain | everyone, append only |
-| `evidence/` | Raw outputs, named `<finding or step>-<short name>.json` | everyone |
+| `evidence/<tag>/` | Raw output, as it was returned. `<tag>` is the account's tag and your lane or domain, so two agents never overwrite each other | its owner |
 | `report.md` | The report | lead |
 
-Append with `>>`, one line per command (the provider's `lib.sh` `run` helper writes it for you;
-a single summary line for a whole session is not a log). Never rewrite another agent's lines; to change a finding, append a new line with
-the same `id` and a later time.
+The provider's helper writes `commands.jsonl` for you and redacts what it saves:
+[lib.sh for AWS](../aws/SKILL.md#scripts).
 
-**Lines for one id merge in time order; later fields override.** A verifier appends only `id`,
-`status`, `confidence` and `verify`; the finder's title, account and evidence stay from the
-earlier line. Read the ledger merged, never by taking the last line alone:
-
-```bash
-jq -s 'map(select(.id)) | sort_by(.t // "") | group_by(.id) | map(reduce .[] as $l ({}; . + $l))' findings.jsonl
-```
-
-[`scripts/merge-ledger.sh`](../scripts/merge-ledger.sh) writes the merged findings and coverage
-and prints counts.
+## The lines
 
 ```json
-{"t":"2026-01-01T12:00:00Z","agent":"threat-hunter/access","account":"111122223333","region":"us-east-1","cmd":"aws iam list-users","exit":0,"showed":"4 users, 1 created in window","finding":"ACC-003"}
+{"id":"PRD-ACC-3","t":"2026-01-01T12:00:00Z","agent":"threat-hunter/access","kind":"lead","title":"Key created for ci-deploy by another user","severity":"high","confidence":"high","status":"open","account":"111122223333","region":"us-east-1","actor":"arn:…","when":"2025-12-20T02:40:27Z","evidence":["evidence/PRD-access/createkey.json"],"why":"…","next":"Ask: did jane make this key?"}
 ```
 
-```json
-{"id":"ACC-003","t":"...","agent":"threat-hunter/access","kind":"lead","title":"Access key created for user x by a different principal","severity":"high","confidence":"medium","status":"open","account":"111122223333","region":"global","actor":"arn:...","when":"...","evidence":["evidence/ACC-003-createaccesskey.json"],"why":"...","next":"..."}
-```
-
-`kind` is `lead` (hunt), `gap` (posture) or `note` (explained, kept for the record). `status` is
-`open`, `verified`, `downgraded`, `dropped` or `explained`. Ids are `<account tag>-<lane or domain
-prefix>-<n>` (`PRD-ACC-003`), the tag from the brief, so agents on different accounts sharing one
-ledger never collide. A verifier's appended line adds a `verify` field saying what decided the
-outcome. `when` is the time of the activity for a lead; for a gap, when it was created or last
-changed if the record shows it, else `null`.
-
-`agent` is `<role>/<lane or domain>`, or `<role>/all` for an agent that owns them all:
-`threat-hunter/access`, `posture-auditor/all`, `lead/preflight`.
-
-```json
-{"account":"111122223333","region":"eu-west-1","domain":"network","state":"partial","why":"flow logs not enabled; configuration read only"}
-```
-
-`domain` is the posture domain, or for a hunter the lane name. `state` is `done`, `partial`, `blind` (the source doesn't exist), `denied` or `not-done`. Add `page` with the skill page the agent followed. Coverage has no id: lines for one account, region and domain merge the same way, so write one when you start and another when you stop.
-
-## Read-only
-
-| Do | Don't |
+| Field | Values |
 |---|---|
-| Calls that list, describe, get, look up, search or select | Anything that creates, updates, puts, deletes, attaches, starts, stops, runs or invokes |
-| Check a call you don't know against its docs before running it | Assume a verb is safe from its name |
-| Hold read-only rights in the **role** you use | Rely on this page as the only guard |
+| `id` | `<account tag>-<lane or domain>-<n>`, the tag from the brief |
+| `kind` | `lead` (from a hunt), `gap` (from posture), `note` (explained, kept for the record) |
+| `status` | `open`, then `verified`, `downgraded`, `dropped` or `explained` |
+| `confidence` | `high` when you saw it in the record itself, `medium` when you inferred it, `low` from one indirect sign. [severity.md](severity.md#confidence) |
+| `when` | When it happened; for a gap, when it was made or last changed, or `null` |
 
-Three kinds of read need care. The provider page lists the actual calls.
+```json
+{"account":"111122223333","region":"eu-west-1","domain":"network","state":"partial","why":"no flow logs; configuration only"}
+```
 
-| Kind | Rule |
-|---|---|
-| Read-shaped calls that write or cost (start a log query, generate a report, cost APIs) | Use only if scope allows; log them; record bytes scanned or the charge unit |
-| Reads that return secret values | Never call the ones whose purpose is the secret. For calls that return secrets among other fields, select the fields you need so the value never reaches your output |
-| Reads of data itself (objects, rows, messages) | Out of scope unless the human names the object |
+`domain` is the domain or the lane. `state` is `done`, `partial`, `blind` (the source does not exist), `denied` or
+`not-done`. Write the line when you start and another when you stop.
+
+Never change a line, yours or another's. To update a finding, append a line with the same `id`, a later `t` and only
+the fields that change: a verifier adds `status`, `confidence` and `verify`, which says what decided it. Later
+fields win. [merge-ledger.sh](../scripts/merge-ledger.sh), given the run folder, merges both files and counts what is still
+open; the last line of an id is not the whole finding. A line that starts with `CHECK` names what it lost: put that right before you write the report.
 
 ## Secrets
 
-You will find them: in user data, function environment variables, task definitions, templates,
-parameters. Record the resource, the field name and the kind of secret ("AWS access key in Lambda
-environment variable `X`"). Never the value, not in the ledger, the evidence folder, the report or
-your reply. If a command printed one, say so to the lead; the file is redacted before the run
-folder is shared.
+You will find them: in user data, environment variables, task definitions, templates. Record the resource, the field's
+name and the kind of secret, never the value. If a command printed one, say so to the lead, and redact the file.
 
-**STS session tokens are secrets.** Event-history output for `AssumeRole`, `GetSessionToken`,
-`GetFederationToken` and sign-in events carries them in `responseElements`. Redact on save, not
-later: the provider's `lib.sh` `run` helper does it. Expired tokens are still redacted before the
-folder is shared.
+**A session token is a secret, and event history is full of them**: the response of `AssumeRole`, `GetSessionToken`
+and `GetFederationToken` holds one. Select fields; don't print whole events. A key's **id** is not a secret; mask it to
+its last four characters in a report. An attacker's address goes in whole.
 
-Access key ids are identifiers, not secrets, but mask them to the last four characters in the
-report unless the owner wants them whole. Attacker source addresses go in whole: they are
-indicators.
+Which calls return secrets is on the provider's page: [AWS](cloud:aws/references/read-calls.md).
 
 ## Coverage
 
-Coverage is a deliverable, the same as findings. Write a line when you start a domain in a region
-and update it when you stop.
+It is a result, like the findings.
 
-| Trap | Rule |
+| Trap | Do |
 |---|---|
-| A service that isn't enabled looks the same as one with no findings | Check that it is on before reading its findings |
-| Expired credentials look like "service absent" | After two auth-shaped failures in a row, re-check your identity and stop if it fails |
-| Access denied | It is a result. Record `denied` and move on; never retry with other credentials |
-| Truncated lists | Let the CLI paginate, or follow the token. Record totals |
-| A sample | Say what was sampled and how |
-| Retention shorter than the window | The claim covers only what the source held. Record each source's earliest record |
+| A service that is off looks like one with no findings | Check that it is on before you read it |
+| An expired login looks like "nothing there" | After two failures in a row, check your identity, and stop if that fails |
+| Access denied | Record `denied` and go on. Don't look for a stronger role |
+| "Not configured" and "could not read" are both errors | Read the error's code. The first is an answer; the second is not |
+| A loop with `2>/dev/null \|\| echo none` | It writes "none" for a denial. Keep the error |
+| A cut or sampled list | Record the total, or say what was sampled |
+| The log is younger than the window | Record its first event. The claim starts there |
 
-## Time
+Times are UTC. When the run ends, write a checksum of every file in `evidence/` to `SHA256SUMS`: it shows later that nothing was changed.
 
-UTC everywhere. Record the window asked for and the window each source actually covered.
+## Where next
 
-## Integrity
-
-Keep raw outputs as returned. Keep event ids and finding ids so anyone can pull the record again.
-When the run ends, write a `SHA256SUMS` over `evidence/`.
+| You want to | Go to |
+|---|---|
+| Rate what you found | [severity.md](severity.md) |
+| Turn the files into a report | [report.md](report.md); the prompt is [report](cloud:report) |

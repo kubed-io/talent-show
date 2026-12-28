@@ -1,30 +1,27 @@
 # Service abuse and spend
 
-Attackers with a stolen key often want the account's capacity, not its data: compute for mining,
-mail for spam and phishing, models for resale. The signs are usage the owner doesn't recognise.
+A stolen key is often wanted for the account's capacity: machines for mining, mail for phishing, models for resale. The sign is
+use the owner doesn't recognise.
 
-Cost Explorer calls are billed per request. Use them only if scope allows, and batch.
-
-## Check
-
-| Check | Command | A lead when |
+| Check | Call | A lead when |
 |---|---|---|
-| Spend by service and region over the window | `aws ce get-cost-and-usage --time-period Start=…,End=… --granularity DAILY --metrics UnblendedCost --group-by Type=DIMENSION,Key=SERVICE Type=DIMENSION,Key=REGION` | A service or region appears or jumps |
-| Anomalies already detected | `aws ce get-anomalies --date-interval StartDate=…,EndDate=…` | Any not dispositioned |
-| Quota increase requests | `aws service-quotas list-requested-service-quota-change-history` per region | Requests nobody remembers, for instance or model quotas |
-| Activity in regions the owner doesn't use | Write events by region ([cloudtrail.md](cloudtrail.md)); resource counts by region ([compute.md](compute.md)) | Any |
-| SES: sandbox or production, sending rate, identities | `aws sesv2 get-account`, `list-email-identities` per region | Production access the owner didn't ask for; identities for domains that aren't theirs |
-| Bedrock: is invocation logging on, which models are being called | `aws bedrock get-model-invocation-logging-configuration`; `InvokeModel` and `Converse` events by principal and model in CloudTrail | Calls from long-lived keys; models or regions never used; logging recently deleted |
-| SMS | `aws sns get-sms-attributes`, `get-sms-sandbox-account-status` | A raised spend limit |
-| Budgets and alerts exist | `aws budgets describe-budgets --account-id <id>` | None: nobody would notice (posture, medium) |
+| Regions nobody uses | `scripts/events.sh <profile> 90 ReadOnly=false`, counted by region | Any change there |
+| Quota requests of the last 90 days | `service-quotas list-requested-service-quota-change-history`, per region | Nobody remembers asking, for instances or models above all |
+| Mail | `sesv2 get-account`, `list-email-identities`, per region | Out of the sandbox without the owner's asking; domains that aren't theirs |
+| Models | `InvokeModel` and `Converse` by key and region; `bedrock get-model-invocation-logging-configuration` | Long-lived keys; regions never used; logging removed lately |
+| Text messages | `sns get-sms-attributes` | A raised spend limit |
+| Spend by service and region | `ce get-cost-and-usage --granularity DAILY --metrics UnblendedCost --time-period Start=…,End=… --group-by Type=DIMENSION,Key=SERVICE Type=DIMENSION,Key=REGION`. Billed per request: only if the scope allows | A service or region appears or jumps |
 
-## Posture
-
-| Gap | Why it matters |
+| Gap | Severity |
 |---|---|
-| No budget or anomaly alert | Hijacked spend runs until the invoice |
-| Model invocation logging off where models are used | Abuse leaves only call counts |
-| Unused regions not denied by an organisation policy | Free room to hide |
-| Long-lived keys with rights to launch compute, send mail or call models | The usual way in for all of the above |
+| No budget and no anomaly alert: `budgets describe-budgets --account-id <id>`. Nobody notices until the invoice | medium |
+| Long-lived keys that may launch, mail or call models | high |
+| Unused regions not denied from above: [organization.md](organization.md) | medium |
+| Models used without invocation logs: abuse leaves only call counts | medium |
 
-The sequences these produce are in [hunt-scenarios.md](hunt-scenarios.md).
+## Where next
+
+| You want to | Go to |
+|---|---|
+| The events, and what makes them a lead | [abuse](hunt-events.md#abuse) |
+| How such an attack goes on | [hunt-scenarios.md](hunt-scenarios.md) |

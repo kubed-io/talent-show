@@ -1,50 +1,40 @@
 # Network
 
-What is reachable from outside, what can reach out, and what the network logs show. Per enabled
-region.
+What the internet can reach, what can reach out, and what the network logs show. Every enabled region.
 
-## Exposure
-
-| Check | Command | Severity guide |
+| Check | Call | Severity |
 |---|---|---|
-| Security groups open to the world (`0.0.0.0/0`, `::/0`) on anything but web ports | `aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.0/0 --query 'SecurityGroups[].{id:GroupId,name:GroupName,rules:IpPermissions}'` | critical for admin and database ports (22, 3389, 3306, 5432, 1433, 6379, 9200, 27017) when attached to something; medium when attached to nothing |
-| What each open group is attached to | `aws ec2 describe-network-interfaces --filters Name=group-id,Values=<sg>` | An open group on nothing is hygiene; on a database it is the finding |
-| Instances with public addresses | `aws ec2 describe-instances --query 'Reservations[].Instances[?PublicIpAddress].{id:InstanceId,ip:PublicIpAddress,sg:SecurityGroups[].GroupId,profile:IamInstanceProfile.Arn}'` | Join to open groups and to instance role strength |
-| Internet-facing load balancers and their listeners | ``aws elbv2 describe-load-balancers --query 'LoadBalancers[?Scheme==`internet-facing`]'``, `describe-listeners` | Plain HTTP or old TLS policies: medium. Unexpected ports: lead |
-| Public databases, caches, search and clusters | `aws rds describe-db-instances --query 'DBInstances[?PubliclyAccessible]'`; `aws eks describe-cluster --query cluster.resourcesVpcConfig`; `aws opensearch describe-domains`; `aws redshift describe-clusters` | high to critical |
-| Default security groups with rules; default VPCs in use | `describe-security-groups --group-names default` | low |
-| Peering, transit and VPN links | `describe-vpc-peering-connections`, `describe-transit-gateway-attachments`, `describe-vpn-connections` | An unknown peer account is a lead |
-| Routes to an internet gateway from subnets meant to be private | `describe-route-tables` | medium |
-| Public DNS records pointing at things that no longer exist | `route53 list-resource-record-sets` | medium: takeover risk |
+| Groups open to the world, on anything but web ports | `ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.0/0`, **and again** with `Name=ip-permission.ipv6-cidr,Values=::/0` | critical for admin and database ports on something that runs; low on nothing |
+| What such a group is on | `ec2 describe-network-interfaces --filters Name=group-id,Values=<sg>` | |
+| Instances with a public address | `ec2 describe-instances --query 'Reservations[].Instances[?PublicIpAddress].{id:InstanceId,ip:PublicIpAddress,sg:SecurityGroups[].GroupId,profile:IamInstanceProfile.Arn}'` | By the role behind it |
+| Public load balancers | ``elbv2 describe-load-balancers --query 'LoadBalancers[?Scheme==`internet-facing`]'``, `describe-listeners` | medium for plain HTTP or old TLS; an odd port is a lead |
+| Public databases, search, clusters | `rds describe-db-instances`, `redshift describe-clusters`, `opensearch describe-domains`, `eks describe-cluster --query cluster.resourcesVpcConfig` | high to critical |
+| Links to other networks | `ec2 describe-vpc-peering-connections`, `describe-transit-gateway-attachments` | An unknown account is a lead |
+| Names that point at nothing | `route53 list-resource-record-sets` | medium: someone else can claim the target |
 
-Rank by reachability times what sits behind it: an open port on an instance whose role can
-administer the account outranks ten open groups attached to nothing.
+Rank by what sits behind the door: one open port on an instance whose role is admin outranks ten open groups on nothing.
+`describe-vpn-connections` returns the tunnels' shared keys: [select fields](cloud:aws/references/read-calls.md).
 
-## Hunt side
-
-| Look for | Where |
-|---|---|
-| A rule opened to the world inside the window, and by whom | `AuthorizeSecurityGroupIngress` in CloudTrail |
-| Opened, used, then closed | `Authorize…` followed by `Revoke…` on the same group within hours |
-| New peering, routes or mirror sessions | [hunt-workloads.md](hunt-workloads.md), lateral movement |
-| How long an exposure has existed | Config history for the group (`configservice get-resource-config-history`), since the trail may not go back far enough |
+How long has it been open? `configservice get-resource-config-history` if Config records it, since event history ends after 90
+days. A rule opened and closed again within hours was perhaps used.
 
 ## Flow logs
 
-Only if they exist and scope allows the query cost. Fields include `srcaddr`, `dstaddr`,
-`srcport`, `dstport`, `protocol`, `bytes`, `action`, `flow-direction`.
+Only if they exist, and the scope allows the cost of a query.
 
-| Question | Shape of query |
+| Question | Query |
 |---|---|
-| Who sends the most bytes to public addresses? | Sum `bytes` by source and destination where the destination is not private, accepted, outbound |
-| Accepted inbound from the internet on admin or database ports | Filter `action` = `ACCEPT`, the port list above, a public source |
-| Traffic to addresses named in detector findings | Filter on those addresses |
-| Mining pools | Outbound to ports such as 3333, 4444, 14444; weak alone |
+| Who sends the most to public addresses? | Sum `bytes` by source and destination, accepted, outbound |
+| Who got in on an admin or database port? | `action` is `ACCEPT`, that port, a public source |
+| Who talked to an address from a detector's finding, or from the trail? | Filter on the address |
 
-Traffic to the instance metadata address is not captured. A VPC with no flow logs is a coverage
-row, not a clean result.
+They leave out the metadata address and lookups at Amazon's DNS server
+([docs](https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html)). For the second, Resolver query logs: names seen for the first time, many `NXDOMAIN` from
+one instance, long random labels. A VPC without flow logs is a line in the coverage, not a pass.
 
-## DNS query logs
+## Where next
 
-If Route 53 Resolver query logging is on: first-seen domains per instance, a high rate of
-`NXDOMAIN` from one instance, long or random-looking labels and heavy `TXT` volume.
+| You want to | Go to |
+|---|---|
+| Who opened it | [workloads](hunt-events.md#workloads) |
+| What the exposed thing can do | [compute.md](compute.md), [identity.md](identity.md) |

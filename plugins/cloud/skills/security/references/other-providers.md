@@ -1,0 +1,18 @@
+# Azure and GCP: no page yet
+
+Nobody has run this audit there. What holds: [the method](method.md), the rules, [severity](severity.md),
+[evidence](evidence.md) and [the report](report.md). What you do not have is a list of commands, event names and traps, so
+check each call against its own help before you run it, and say in the answer that this part is untried.
+
+Where the record of who did what is, and how far back it goes. All from the vendors' docs, read on 2026-12-28:
+
+| | GCP | Azure |
+|---|---|---|
+| Changes to resources and rights | [Admin Activity audit logs](https://docs.cloud.google.com/logging/docs/audit): always on, nobody can disable them, [400 days](https://docs.cloud.google.com/logging/quotas) | [Activity log](https://learn.microsoft.com/en-us/azure/azure-monitor/platform/activity-log): 90 days, then deleted unless it is exported |
+| Reads of data | Data Access audit logs: 30 days by default, and they can be disabled. Check that they are on | Not in the activity log: look for diagnostic settings on the resource |
+| Sign-ins and changes to users | [User log events](https://support.google.com/a/answer/4580120) of Google Workspace or Cloud Identity, not in the project | [Entra audit and sign-in logs](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-reports-data-retention): 7 days on the free tier, 30 on P1 and P2 |
+| A detector | [Event Threat Detection](https://docs.cloud.google.com/security-command-center/docs/concepts-event-threat-detection-overview), in Security Command Center | Defender for Cloud |
+
+A window of 90 days that a log keeps for 7 is mostly unread: say so in the coverage.
+
+What you learn there starts that provider's page. How the AWS half is laid out: [aws/SKILL.md](../aws/SKILL.md).

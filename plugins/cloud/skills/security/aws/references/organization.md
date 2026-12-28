@@ -1,33 +1,28 @@
 # Organisation and account
 
-What sits above the account. From a member account most of this is denied: record `denied` in
-coverage and ask for the management or security account rather than leave it out silently.
+What sits above the account. A member account is refused most of this: record `denied`, and ask for the management or security
+account instead of leaving it out.
 
-## Check
-
-| Check | Command | Severity guide |
+| Check | Call | Severity |
 |---|---|---|
-| Organisation shape, and which account this is | `aws organizations describe-organization`, `list-accounts`, `list-roots` | context |
-| Accounts nobody recognises, or recently joined or created | `list-accounts` (`JoinedTimestamp`, `JoinedMethod`) | lead |
-| Service control policies, and where they attach | `list-policies --filter SERVICE_CONTROL_POLICY`, `list-targets-for-policy`, `describe-policy` | context; then the gaps below |
-| No policy protects logging and detection from member-account admins | policy content | high |
-| No policy denies unused regions | policy content | medium |
-| No policy blocks leaving the organisation | policy content | medium |
-| Delegated administrators | `list-delegated-administrators`, `list-delegated-services-for-account` | An unexpected delegate is a lead |
-| Trusted service access | `list-aws-service-access-for-organization` | Security services recently disabled is an evasion lead |
-| Organisation trail, and central GuardDuty, Security Hub and Config | `cloudtrail describe-trails` in the management account; `guardduty list-organization-admin-accounts`; `securityhub list-organization-admin-accounts`; `configservice describe-configuration-aggregators` | The place the real logs live |
-| The management account runs no workloads and has few users | its own inventory | medium |
-| Cross-account roles into every account (`OrganizationAccountAccessRole` and the like): who can assume them | role trust in member accounts | high if wide |
-| Root access in member accounts centrally managed | `aws iam list-organizations-features`, from the management account (a member gets `ServiceAccessNotEnabled`: not readable, not a gap). If on, a member's missing root MFA is expected | low |
-| Account contacts current | `aws account get-contact-information`, alternate contacts | low: AWS's abuse notices go here |
+| Which account is this, and which others are there? | `organizations describe-organization`, `list-accounts` (`JoinedTimestamp`, `JoinedMethod`) | One nobody knows, or that joined lately, is a lead |
+| Policies from above, and where they apply | `list-policies --filter SERVICE_CONTROL_POLICY`, `describe-policy`, `list-targets-for-policy` | high if nothing keeps a member's admin from switching logging off; medium if unused regions, or leaving the organisation, are open |
+| Delegated administrators | `list-delegated-administrators`, `list-delegated-services-for-account` | An unexpected one is a lead |
+| Trusted services | `list-aws-service-access-for-organization` | A security service switched off lately is a sign of evasion |
+| Where the central logs and detectors are | In the management account: `cloudtrail describe-trails`, `guardduty list-organization-admin-accounts`, `securityhub list-organization-admin-accounts` | Ask for access to that account |
+| Who can take the role every account has (`OrganizationAccountAccessRole` and the like) | Its trust, in the member account: [identity.md](identity.md#who-is-trusted) | high if wide |
+| Members' root users managed centrally | `iam list-organizations-features`, from the management account | low. If on, a member's root without MFA may simply have no credentials |
+| Contacts | `account get-contact-information`, `get-alternate-contact --alternate-contact-type SECURITY` | low: AWS writes there about abuse |
 
-## Hunt side
+Its events (`LeaveOrganization`, `DetachPolicy`, `DisableAWSServiceAccess`) are in the management account's history:
+[evasion](hunt-events.md#evasion).
 
-`LeaveOrganization`, `DisableAWSServiceAccess`, policy detach and delete, and delegate
-deregistration: the organisation rows in [hunt-evasion.md](hunt-evasion.md). They record in the
-management account's trail.
+One member account in scope? Say in the report what cannot be seen from it: the policies above it, the central logs, and what
+the other accounts trust.
 
-## One account of many
+## Where next
 
-When scope is one member account, the report says so and lists what could not be seen from it:
-policies that constrain it, other accounts that trust or are trusted by it, and central logs.
+| You want to | Go to |
+|---|---|
+| A role that may read the log account | [access](cloud:aws/references/access.md) |
+| Record what was denied | [coverage](../../references/evidence.md#coverage) |

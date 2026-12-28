@@ -5,7 +5,9 @@
 #
 #   merge-ledger.sh <run-folder>
 #
-# Writes findings-merged.json and coverage-merged.json in the run folder and prints counts.
+# Writes findings-merged.json and coverage-merged.json in the run folder and prints counts. What the
+# merge drops or the counts leave out is named on a line that starts with CHECK, and the exit code is 1.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -eu
 RUN=${1:?run folder}
 cd "$RUN"
@@ -28,3 +30,16 @@ echo "still open and needing verification (leads, or gaps of medium or above):"
 jq -r '[.[] | select((.status // "open") == "open")
              | select(.kind == "lead" or ((.severity // "") | test("^(critical|high|medium)$")))] | length' findings-merged.json
 echo "missing title or account after merge: $(jq '[.[] | select(.title == null or .account == null)] | length' findings-merged.json)"
+
+check() { if [ -n "$2" ] && [ "$2" != 0 ]; then echo "CHECK: $1: $2"; LOST=1; fi; }
+LOST=0
+check "findings with no id, which the merge drops" "$(jq -s 'map(select(.id == null)) | length' findings.jsonl)"
+check "one id with two titles, perhaps two findings of which the later hides the first" \
+  "$(jq -rs 'map(select(.id != null and .title != null)) | group_by(.id) | map(select(map(.title) | unique | length > 1) | .[0].id) | join(" ")' findings.jsonl)"
+check "status not open, verified, downgraded, dropped or explained, so not in the counts by severity" \
+  "$(jq -r 'map(select(.status // "open" | IN("open","verified","downgraded","dropped","explained") | not) | .id) | join(" ")' findings-merged.json)"
+check "severity missing, or not critical, high, medium or low, so not in the counts" \
+  "$(jq -r 'map(select(.kind != "note" and (.severity // "" | IN("critical","high","medium","low") | not)) | .id) | join(" ")' findings-merged.json)"
+n=$(jq -s 'map(select(.account == null or .domain == null)) | length' coverage.jsonl)
+[ "$n" -eq 0 ] || check "coverage without an account or a domain, which the merge drops" "$n coverage line(s)"
+exit $LOST

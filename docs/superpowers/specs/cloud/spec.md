@@ -225,7 +225,7 @@ evidence for each statement and with what it did not look at.
 **CLD-7.** *Audit renamed.* The audit's prompts and agents must find its skill and pages under the new
 names.
 
-**CLD-10.** *(proposed)* *Audit proved.* `security` must meet the rules above and make an agent do better
+**CLD-10.** *Audit proved.* `security` must meet the rules above and make an agent do better
 on its cases than one without it, as CLD-8 asks of the new skills.
 
 **CLD-9.** *(proposed)* *Cost.* `cost` must lead an agent from a question about spend to an answer that
@@ -244,6 +244,6 @@ an agent without it.
 | [CLD-5](#requirements) | Right account | SYS-4, SYS-5, SYS-6, SYS-11 | the provider skills' `evals` (test) | RULE-12 | *(proposed)* |
 | [CLD-6](#requirements) | Explorer | SYS-8 | a run against stand-ins (demonstration) | RULE-11, RULE-12 | *(proposed)* |
 | [CLD-7](#requirements) | Audit renamed | SYS-2, SYS-7, SYS-10 | `check_links.py` (test) | — | built |
-| [CLD-10](#requirements) | Audit proved | SYS-2, SYS-7, SYS-10 | `skills/security/evals` with and without the skill (test) | CLD-8 | *(proposed)* |
+| [CLD-10](#requirements) | Audit proved | SYS-2, SYS-7, SYS-10 | `skills/security/evals` with and without the skill (test) | CLD-8 | built |
 | [CLD-9](#requirements) | Cost | SYS-14 | `skills/cost/evals` (test) | RULE-19 | *(proposed)* |
 | [CLD-8](#requirements) | Worth its context | SYS-3 to SYS-6 | runs with and without the skill (test) | — | *(proposed)* |
