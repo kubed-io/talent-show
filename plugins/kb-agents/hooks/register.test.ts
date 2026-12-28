@@ -24,7 +24,8 @@ const EXPLORER_ROW = {
 }
 
 // Each server as the session's connections see it: what it lists, and what reads by URI.
-type Served = { list: string[]; read: Record<string, string> }
+// `refuses`: what its listing answers instead, as an error.
+type Served = { list: string[]; read: Record<string, string>; refuses?: string }
 const SERVED: Record<string, Served> = {
   drawio: {
     list: ['skill://kb/drawio/drawio/SKILL.md'],
@@ -124,6 +125,7 @@ function engine(
       return { deny: `$.tool.call: no tool named "${e.tool}" in this session` }
     }
     if (e.tool === 'ListMcpResourcesTool') {
+      if (s?.refuses) return { isError: true, result: undefined, text: s.refuses }
       const ready = (server: string) => clock.now() >= (listsAt[server] ?? 0)
       const names = e.server ? (s ? [e.server] : []) : Object.keys(served)
       const rows = names.filter(ready).flatMap(n => served[n].list.map(uri => ({ uri, server: n })))
@@ -522,6 +524,7 @@ test('the same rule from a second server is skipped: the first server wins', OPT
   expect(text).toContain('4 rules:')
   expect(text).toContain(`grafana_dashboard-json [${DASHBOARD_GLOBS.join(', ')}]`)
   expect(text).not.toContain('**/other.json')
+  expect(text).toContain('dashboard-json.md (grafana-too) has the name of grafana_dashboard-json (grafana)')
 })
 
 test("a reload whose rule index read fails keeps that server's rules", OPTIONS, async ($, on) => {
@@ -1049,4 +1052,196 @@ test("a server that listed only after the start is listed again for the skill", 
 
   const style: any = await $.tool.call({ tool: 'Skill', skill: 'drawio:style' } as any)
   expect(style.context.join('\n')).toContain('# Styling')
+})
+
+// A library as mcp-kb serves it: its included plugins' agents and rules a folder down, each
+// named by the library.
+const kbAgent = (library: string, plugin: string, name: string) => ({
+  name: `${library}_${name}`,
+  uri: `agent://${library}/${library === plugin ? '' : `${plugin}/`}${name}.md`,
+  description: `The ${name}.`,
+  mimeType: 'text/markdown',
+  _meta: {
+    'io.kubed/agent': { frontmatter: { name }, skills: {} },
+    'io.kubed.mcp-kb/agent': { plugin, library, path: `agents/${name}.md` },
+  },
+})
+const reads = (rows: any[], text = (row: any) => `You are ${row.uri}.`) =>
+  Object.fromEntries(rows.map(row => [row.uri, text(row)]))
+const DEVOPS_AGENTS = [kbAgent('devops', 'security', 'threat-hunter'), kbAgent('devops', 'security', 'auditor')]
+const TESTER = kbAgent('devops', 'testing', 'tester')
+const DEVOPS: Served = {
+  list: ['skill://devops/security/cloud-audit/SKILL.md'],
+  read: {
+    'agent://devops/_index.json': JSON.stringify([
+      folderRow('devops/security', 'agent://devops/security'),
+      folderRow('devops/testing', 'agent://devops/testing'),
+    ]),
+    'agent://devops/security/_index.json': JSON.stringify(DEVOPS_AGENTS),
+    'agent://devops/testing/_index.json': JSON.stringify([TESTER]),
+    ...reads([...DEVOPS_AGENTS, TESTER]),
+  },
+}
+const SECURITY_AGENTS = [kbAgent('security', 'security', 'threat-hunter'), kbAgent('security', 'security', 'auditor')]
+const SECURITY: Served = {
+  list: ['skill://security/cloud-audit/SKILL.md'],
+  read: { 'agent://security/_index.json': JSON.stringify(SECURITY_AGENTS), ...reads(SECURITY_AGENTS) },
+}
+const offers = async ($: any, name: string) =>
+  ((await $.agent.offer({ agent: `kb-agents:${name}`, description: '' } as any)) as any).isOffered
+
+async function agentsLoaded($: any, on: any, served: Record<string, Served>, over = {}) {
+  const handles = engine(on, { served, ...over })
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await handles.clock.advance(4_000)
+  await started
+  await handles.clock.settle()
+  const kbAgents = async () => {
+    const ran = $.command.run({ command: 'kb-agents', args: '' })
+    await handles.clock.advance(4_000)
+    return (await ran).text as string
+  }
+  return { ...handles, kbAgents }
+}
+
+test("a library's included plugins bring their agents, named by the plugin", OPTIONS, async ($, on) => {
+  const { specs, kbAgents } = await agentsLoaded($, on, { kb: DEVOPS })
+  expect(specs.map(s => s.name).sort()).toEqual(['security_auditor', 'security_threat-hunter', 'testing_tester'])
+  expect(specs.find(s => s.name === 'testing_tester').prompt).toStartWith('You are agent://devops/testing/tester.md.')
+  expect(await kbAgents()).toBe(
+    '3 agents: kb-agents:security_auditor (kb), kb-agents:security_threat-hunter (kb), kb-agents:testing_tester (kb)\n0 rules',
+  )
+})
+
+test('a plugin the session has twice brings its agents once, and /kb-agents names the copies', OPTIONS, async ($, on) => {
+  const { specs, kbAgents } = await agentsLoaded($, on, { devops: DEVOPS, security: SECURITY })
+  expect(specs.map(s => s.name).sort()).toEqual(['security_auditor', 'security_threat-hunter', 'testing_tester'])
+  // The plugin's own library wins, though devops came first.
+  expect(specs.find(s => s.name === 'security_threat-hunter').prompt).toStartWith('You are agent://security/threat-hunter.md.')
+  const text = await kbAgents()
+  expect(text).toStartWith('3 agents: ')
+  expect(text).toContain(
+    'agents left out as duplicates: agent://devops/security/threat-hunter.md (devops) is kb-agents:security_threat-hunter (security); ' +
+      'agent://devops/security/auditor.md (devops) is kb-agents:security_auditor (security)',
+  )
+})
+
+test('two libraries of one server that hold one plugin bring it once', OPTIONS, async ($, on) => {
+  const both = { list: [...DEVOPS.list, ...SECURITY.list], read: { ...DEVOPS.read, ...SECURITY.read } }
+  const { specs } = await agentsLoaded($, on, { kb: both })
+  expect(specs.map(s => s.name).sort()).toEqual(['security_auditor', 'security_threat-hunter', 'testing_tester'])
+})
+
+test("the agents option takes an included agent by its server's name or by its type's", { options: { agents: ['devops_auditor', 'testing_tester'] } }, async ($, on) => {
+  const { specs } = await agentsLoaded($, on, { kb: DEVOPS })
+  expect(specs.map(s => s.name).sort()).toEqual(['security_auditor', 'testing_tester'])
+})
+
+test('folders and files are read side by side: a level costs one read', OPTIONS, async ($, on) => {
+  const slow = Object.fromEntries(Object.keys(DEVOPS.read).map(uri => [uri, 300]))
+  const { clock, specs } = engine(on, { served: { kb: DEVOPS }, readsTake: slow })
+  $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await clock.advance(950)
+  await clock.settle()
+  expect(specs).toHaveLength(3)
+})
+
+test('a folder that fails is a problem and costs no other agent; on a reload its agents stay', OPTIONS, async ($, on) => {
+  const served = copied({ kb: DEVOPS })
+  const { kbAgents } = await agentsLoaded($, on, served)
+  const folder = served.kb.read['agent://devops/testing/_index.json']
+  delete served.kb.read['agent://devops/testing/_index.json']
+  const text = await kbAgents()
+  expect(text).toContain('3 agents: ')
+  expect(text).toContain('agent://devops/testing (kb): ')
+  expect(await offers($, 'testing_tester')).toBe(true)
+
+  // A file that fails is kept the same way.
+  served.kb.read['agent://devops/testing/_index.json'] = folder
+  delete served.kb.read[TESTER.uri]
+  expect(await kbAgents()).toContain('devops_tester (kb): ')
+  expect(await offers($, 'testing_tester')).toBe(true)
+
+  // The library's index no longer lists the folder: the plugin is gone.
+  served.kb.read['agent://devops/_index.json'] = JSON.stringify([folderRow('devops/security', 'agent://devops/security')])
+  expect(await kbAgents()).toStartWith('2 agents: ')
+  expect(await offers($, 'testing_tester')).toBe(false)
+  expect(await offers($, 'security_auditor')).toBe(true)
+})
+
+test('a folder that fails at the start leaves the other agents', OPTIONS, async ($, on) => {
+  const served = copied({ kb: DEVOPS })
+  served.kb.read['agent://devops/testing/_index.json'] = 'Internal Server Error'
+  const { specs, logs } = await agentsLoaded($, on, served)
+  expect(specs.map(s => s.name).sort()).toEqual(['security_auditor', 'security_threat-hunter'])
+  expect(logs.join('\n')).toContain('agent://devops/testing (kb): ')
+})
+
+test('when the server of an agent stops serving it, the copy left out takes its place', OPTIONS, async ($, on) => {
+  const served = copied({ devops: DEVOPS, security: SECURITY })
+  const { specs, kbAgents } = await agentsLoaded($, on, served)
+  served.security.read['agent://security/_index.json'] = '[]'
+  await kbAgents()
+  expect(await offers($, 'security_auditor')).toBe(true)
+  expect(specs.filter(s => s.name === 'security_auditor').at(-1).prompt).toStartWith('You are agent://devops/security/auditor.md.')
+})
+
+const notFound = (server: string) => `Server "${server}" not found. Available servers: kb, jina`
+
+test("a server of the client's own that can't be listed is passed over; other failures show", OPTIONS, async ($, on) => {
+  const { kbAgents } = await agentsLoaded($, on, {
+    kb: DEVOPS,
+    'claude-artifacts': { list: ['x://y'], read: {}, refuses: notFound('claude-artifacts') },
+    broken: { list: ['x://z'], read: {}, refuses: 'Error POSTing to endpoint' },
+  })
+  const text = await kbAgents()
+  expect(text).not.toContain('claude-artifacts')
+  expect(text).toContain('broken: listing refused: Error POSTing to endpoint')
+})
+
+test('a server the servers option names and the session lacks is still reported', { options: { servers: ['typo'] } }, async ($, on) => {
+  const { kbAgents } = await agentsLoaded($, on, { typo: { list: [], read: {}, refuses: notFound('typo') } })
+  expect(await kbAgents()).toContain('typo: listing refused: Server "typo" not found')
+})
+
+// The plugin coding, a library of its own and a dependency in kubernetes.
+const yamlRule = (library: string): Served => {
+  const folder = library === 'coding' ? 'coding' : `${library}/coding`
+  const row = ruleRow(`${library}_yaml-style`, `rule://${folder}/yaml-style.md`, 'glob', ['**/*.yaml'])
+  return {
+    list: [`skill://${folder}/yaml/SKILL.md`],
+    read: {
+      ...(library === 'coding' ? {} : { [`rule://${library}/_index.json`]: JSON.stringify([folderRow(folder, `rule://${folder}`)]) }),
+      [`rule://${folder}/_index.json`]: JSON.stringify([row]),
+      [row.uri]: `# YAML style\n\nSee [yaml](skill://${folder}/yaml/SKILL.md).`,
+    },
+  }
+}
+
+test("one plugin's rule from two libraries comes once with a file, and again after a compaction", OPTIONS, async ($, on) => {
+  const { call, compact, clock } = await withRules($, on, { kubernetes: yamlRule('kubernetes'), coding: yamlRule('coding') })
+  const block = 'Contents of rule://coding/yaml-style.md:\n\n# YAML style\n\nSee [yaml](skill://coding/yaml/SKILL.md).'
+  expect((await call({ tool: 'Read', file_path: '/w/a.yaml' })).context).toEqual([block])
+  expect((await call({ tool: 'Read', file_path: '/w/b.yaml' })).context).toBe(undefined)
+  compact()
+  expect((await call({ tool: 'Read', file_path: '/w/a.yaml' })).context).toEqual([block])
+
+  const ran = $.command.run({ command: 'kb-agents', args: '' })
+  await clock.advance(4_000)
+  const text = (await ran).text
+  expect(text).toContain('1 rules: 0 always on, 1 by path (coding_yaml-style [**/*.yaml])')
+  expect(text).toContain(
+    'rules left out as duplicates: rule://kubernetes/coding/yaml-style.md (kubernetes) is coding_yaml-style (coding)',
+  )
+})
+
+test("a rule already sent isn't sent again when its plugin's own library loads later", OPTIONS, async ($, on) => {
+  const late: Served = { list: [], read: {} }
+  const { call, clock } = await withRules($, on, { kubernetes: yamlRule('kubernetes'), coding: late })
+  expect((await call({ tool: 'Read', file_path: '/w/a.yaml' })).context).toHaveLength(1)
+  Object.assign(late, yamlRule('coding'))
+  const ran = $.command.run({ command: 'kb-agents', args: '' })
+  await clock.advance(4_000)
+  await ran
+  expect((await call({ tool: 'Read', file_path: '/w/b.yaml' })).context).toBe(undefined)
 })

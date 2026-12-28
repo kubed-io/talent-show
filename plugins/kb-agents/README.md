@@ -7,10 +7,22 @@ tools. `/kb-agents` loads them again.
 It reads them only through the session's own MCP connections, with `ListMcpResourcesTool` and
 `ReadMcpResourceTool`: each server's sign-in is Claude Code's, and there is no URL to set. A
 server's agents are at `agent://<namespace>/_index.json` (`<target>+agent://…` behind
-agentgateway), and its listed `skill://` resources name the namespaces.
+agentgateway), and its listed `skill://` resources name the namespaces. The other plugins a
+library holds are a folder down, `agent://<library>/<plugin>/`, and their agents load too.
+
+An agent is named by its plugin, `kb-agents:<plugin>_<name>`, in whatever library it is served: the
+`security:threat-hunter` a prompt names is `kb-agents:security_threat-hunter`. The agents at a
+library's or a server's own address keep the name the server gives them (`explorer`).
+
+A plugin that the session has twice, from two libraries or two servers, brings each agent and each
+rule once: from its own library first, then from the first server that connected. Two different
+agents with one name are both offered, the second as `<plugin>_<name>` or with a number after it. An
+agent's row names its plugin and file. A rule's doesn't, so two rules are the same when their globs,
+the end of their address and their text match, whatever the addresses in their links. `/kb-agents`
+lists what was left out, and what it is a copy of.
 
 An agent's own server's tools are named as this session names them (`mcp__<server>__<tool>`),
-and the skills it preloads are read into its prompt. A subagent run in the background doesn't
+and the skills it preloads, its own plugin's first, are read into its prompt. A subagent run in the background doesn't
 get `ReadMcpResourceTool` or `ListMcpResourcesTool`, so where an agent names them, in its
 `tools` or its text, it gets the mod's copies instead: `read_resource` and `list_resources`,
 offered to subagents only. Local agents are left as they are: one that should read resources
@@ -52,7 +64,7 @@ add one: under `-p`, and for deferred tools.
 |---|---|
 | `servers` | Only these MCP servers, by the name /mcp lists. Named servers are also waited for, so the start is quicker and certain |
 | `namespaces` | Only these namespaces: kb's libraries, or a server's own name |
-| `agents` | Only these agents |
+| `agents` | Only these agents, by the server's name for them or by `<plugin>_<name>` |
 | `resource_uris` | Let a Bash command name an MCP resource by its URI (default on) |
 | `rules` | Apply the rules the servers serve (default on) |
 | `timeout_ms` | How long the start waits for the servers to list their resources (default 5000) |

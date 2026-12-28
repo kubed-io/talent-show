@@ -2,7 +2,8 @@
 // No `$` here, so it can be tested on its own: register.ts does the reads.
 //
 // A kubed server (kb, selenium-flow, any quick-mcp server) serves its plugins' agents at
-// `agent://<namespace>/<file>.md`, with `_index.json` beside them. They are unlisted by
+// `agent://<namespace>/<file>.md`, with `_index.json` beside them, and a library's other plugins'
+// a folder down, `agent://<namespace>/<plugin>/<file>.md`. They are unlisted by
 // default, so the namespaces come from what the server does list: its `skill://` URIs, which
 // share the namespace (quick-mcp PLUG-16, PLUG-18). Behind agentgateway a skill reads as
 // `skill://<target>/<namespace>/…` and an agent as `<target>+agent://<namespace>/…`.
@@ -33,7 +34,7 @@ export type Options = {
   servers: string[]
   // Only these namespaces (kb's libraries, a server's own name). Empty: every one.
   namespaces: string[]
-  // Only these agents, by the name the server gives them. Empty: every one.
+  // Only these agents, by the server's name for them or their type's. Empty: every one.
   agents: string[]
   // A Bash command may name an MCP resource by its URI where a file path goes.
   resourceUris: boolean
@@ -174,6 +175,84 @@ export function agentName(name: string): string {
   return name.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64)
 }
 
+// Where an agent's file is: the plugin it belongs to, its path there, and whether that plugin is
+// its library's main one, served at the library's own address.
+type Origin = { plugin: string; market: string; path: string; main: boolean }
+
+// kb's `_meta` names the plugin (`<plugin>@<marketplace>` for one a marketplace lists) and its
+// path. Without it the address says the same: a namespace's own files are the plugin's of that
+// name, and an included plugin's are in a folder of its name.
+function originOf(row: Row): Origin {
+  const [ns = '', ...rest] = (ADDRESS.exec(row.uri)?.[3] ?? '').split('/')
+  const meta = row._meta?.[KB_META]
+  if (typeof meta?.plugin !== 'string') {
+    const main = rest.length < 2
+    return { plugin: main ? ns : (rest[0] ?? ''), market: '', path: rest.slice(main ? 0 : 1).join('/'), main }
+  }
+  const [plugin = '', market = ''] = meta.plugin.split('@')
+  const main = rest.length < 2 || rest[0] !== plugin
+  const path = typeof meta.path === 'string' ? meta.path.replace(/^agents\//, '') : rest.slice(main ? 0 : 1).join('/')
+  return { plugin, market, path, main }
+}
+
+// One plugin's one file, whatever library or server it came from, and whatever version.
+function sameAgent(a: Row, b: Row): boolean {
+  const [x, y] = [originOf(a), originOf(b)]
+  return x.plugin === y.plugin && x.path === y.path && (x.market === y.market || !x.market || !y.market)
+}
+
+// The names an agent's type may have, best first. A main plugin's agent keeps its server's name
+// for it, `<library>_<name>`. An included plugin's is `<plugin>_<name>`, since its server names it
+// by the library too: so `<plugin>:<name>` in a prompt is `<plugin>_<name>` wherever it is served.
+export function typeNames(row: Row): string[] {
+  const { plugin, path, main } = originOf(row)
+  const named = (row._meta?.[SHARED_META]?.frontmatter ?? row._meta?.[KB_META]?.frontmatter)?.name
+  const folders = path.split('/')
+  const file = (folders.pop() ?? '').replace(/\.md$/, '')
+  const byPlugin = agentName([plugin, ...folders, typeof named === 'string' && named ? named : file].join('_'))
+  return main ? [agentName(row.name), byPlugin] : [byPlugin]
+}
+
+export type Offered<T> = { types: Map<string, T>; duplicates: (T & { type: string })[] }
+
+// The agents to offer, by type name, out of all that every server serves, in the order the
+// servers connected. The same plugin's file is offered once, its main place before an included
+// one. A type `held` already keeps its agent; a different agent of that name gets another.
+export function offeredAgents<T extends { row: Row }>(all: readonly T[], held: ReadonlyMap<string, T>): Offered<T> {
+  const ranked = [...all].sort((a, b) => Number(originOf(b.row).main) - Number(originOf(a.row).main))
+  const winners: T[] = []
+  const copies: [T, T][] = []
+  for (const agent of ranked) {
+    const first = winners.find(w => sameAgent(w.row, agent.row))
+    if (first) copies.push([agent, first])
+    else winners.push(agent)
+  }
+  const typeOf = new Map<T, string>()
+  const taken = new Set<string>()
+  const give = (agent: T, type: string) => {
+    typeOf.set(agent, type)
+    taken.add(type)
+  }
+  for (const [type, was] of held) {
+    const now = winners.find(w => !typeOf.has(w) && sameAgent(w.row, was.row))
+    if (now) give(now, type)
+  }
+  for (const agent of winners) {
+    if (typeOf.has(agent)) continue
+    const names = typeNames(agent.row)
+    let type = names.find(name => !taken.has(name))
+    for (let n = 2; !type; n++) {
+      const numbered = `${names[0]?.slice(0, 63 - String(n).length)}-${n}`
+      if (!taken.has(numbered)) type = numbered
+    }
+    give(agent, type)
+  }
+  return {
+    types: new Map(winners.map(w => [typeOf.get(w)!, w])),
+    duplicates: copies.map(([copy, of]) => ({ ...copy, type: typeOf.get(of)! })),
+  }
+}
+
 // A server's tools as Claude Code names them: `mcp__<server>__<tool>`, the server's name with
 // anything but letters, digits, `_` and `-` written `_`.
 export function mcpPrefix(server: string): string {
@@ -194,6 +273,20 @@ export function servedSkills(row: Row): Record<string, string> {
   const skills = row._meta?.[SHARED_META]?.skills
   if (!skills || typeof skills !== 'object' || Array.isArray(skills)) return {}
   return Object.fromEntries(Object.entries(skills).filter(([, uri]) => typeof uri === 'string')) as Record<string, string>
+}
+
+// The row with each skill it preloads found in the agent's own plugin first, among what its
+// server lists, then where the server says.
+export function withOwnSkills(row: Row, listed: Listed[]): Row {
+  const shared = row._meta?.[SHARED_META]
+  const { plugin } = originOf(row)
+  const skills = servedSkills(row)
+  for (const skill of names(shared?.frontmatter?.skills) ?? []) {
+    if (listed.some(l => l.uri === skills[skill] && l.plugin === plugin)) continue
+    const own = listed.find(l => l.plugin === plugin && l.uri.endsWith(`/${skill}/SKILL.md`))
+    if (own) skills[skill] = own.uri
+  }
+  return { ...row, _meta: { ...row._meta, [SHARED_META]: { ...shared, skills } } }
 }
 
 // What the mod read for one agent, beside its file: the session's tool names and the text of
