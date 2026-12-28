@@ -140,12 +140,12 @@ Advice of permission.
 | ID | Part | Kind | Part of | Where |
 |---|---|---|---|---|
 | SYS-1 | modeling plugin | plugin | — | `plugins/modeling` |
-| SYS-2 | drawing-tools | skill *(proposed)* | modeling plugin | `skills/drawing-tools` |
-| SYS-3 | shared pages | pages *(proposed)* | drawing-tools | `references/` |
-| SYS-4 | drawio | tool skill *(proposed)* | drawing-tools | `drawio/` |
-| SYS-5 | lucid | tool skill *(proposed)* | drawing-tools | `lucid/` |
-| SYS-6 | mermaid | tool skill *(proposed)* | drawing-tools | `mermaid/` |
-| SYS-7 | plantuml | tool skill *(proposed)* | drawing-tools | `plantuml/` |
+| SYS-2 | drawing-tools | skill | modeling plugin | `skills/drawing-tools` |
+| SYS-3 | shared pages | pages | drawing-tools | `references/` |
+| SYS-4 | drawio | tool skill | drawing-tools | `drawio/` |
+| SYS-5 | lucid | tool skill | drawing-tools | `lucid/` |
+| SYS-6 | mermaid | tool skill | drawing-tools | `mermaid/` |
+| SYS-7 | plantuml | tool skill | drawing-tools | `plantuml/` |
 | SYS-8 | diagrammer | agent *(proposed)* | modeling plugin | `agents/diagrammer.md` |
 | SYS-9 | briefs | prompts: draw, edit, tidy, style, review, reconcile *(proposed)* | modeling plugin | `prompts/`, `commands/` |
 | SYS-10 | drawio plugin | plugin that depends on the modeling plugin | — | `plugins/drawio` |

@@ -170,6 +170,8 @@ Not in this repository, and each needs Dr K's word:
 
 ## Log
 
+- 2026-12-28: release 1 is built: the router, the tool pages, look, layout and infrastructure, and the notations' links. Task 4's moves out of `drawio:style`,
+  `palettes.md`, `kinds.md`, `spec-ids.md` and `review.md` wait for release 2, and until then the four hues of `look.md` stand in `drawio:style` too.
 - 2026-12-28: Dr K approved release 1. Releases 2 and 3, and the test document, are still to be decided.
 - 2026-12-28: a light first release, on the suggestion of the workspace that draws in Lucid: the router, the tool pages and the infrastructure advice. What needs a test document waits for the second.
 - 2026-12-28: Dr K: `ultrapowers` brings `modeling` along, prompts lead to agents that use briefs and skills, rules stay small and link, and kb-agents' rules get tested. The design's "Who has to know what" and Task 7b.

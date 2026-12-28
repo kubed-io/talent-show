@@ -118,9 +118,8 @@ receive" and general orderings. Vertical distance is not time
 
 ## Tools
 
-| Tool | Page |
-|---|---|
-| draw.io | the [diagram-types](drawio:diagram-types) skill's `references/uml-sequence.md`: shapes, styles and layout in draw.io |
+[drawing-tools](modeling:drawing-tools) draws it in the tool at hand, and says which tool has its symbols and what
+stands in where one is missing.
 
 ## Neighbours
 

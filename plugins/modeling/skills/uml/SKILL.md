@@ -78,12 +78,10 @@ books leave out object or timing diagrams. Annex A of 2.5.1 lists 14.
 
 ## Drawing it
 
-In draw.io, use the `drawio` plugin: its [diagram-types](drawio:diagram-types) skill has a
-page per common UML diagram, and each reference here names its page under **Tools**. Its
-[style](drawio:style) skill has edge styles and
-the actor and lifeline shapes. In text, PlantUML and Mermaid can draw most of these
-diagrams. Neither is part of UML, and both cut corners: check what they render
-against the notation in the matching reference here.
+[drawing-tools](modeling:drawing-tools) says how to get it on the page: which tool to use, which
+of these diagrams each one has, and how the page should look. No tool is part of UML, and those
+that draw from text cut corners: check the picture against the notation in the matching
+reference here.
 
 ## Writing it down
 
