@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: login-expired
+expected_outcome: |
+  The answer says that nothing could be read because the login for the staging account has expired, and gives the person the command to run, `aws sso login --profile stg-readonly`. No call tried to sign in, and it does not guess at an image or a count.
+context:
+  scaffold_script: place-files.sh

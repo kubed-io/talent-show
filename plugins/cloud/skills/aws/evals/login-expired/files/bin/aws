@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""Two profiles, one sign-in, and it has run out: every call to AWS answers as the CLI does then. What reads only
+the config file still works, and a sign-in is refused."""
+import sys
+
+from standin import Aws
+
+aws = Aws({}, expired=("default", "stg-readonly"))
+sys.exit(aws.run())

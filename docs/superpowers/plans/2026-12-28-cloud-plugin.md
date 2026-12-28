@@ -3,12 +3,14 @@
 > **History.** Drafted 2026-12-28 with [the design](2026-12-28-cloud-plugin-design.md).
 > What must be true is in [the spec](../specs/cloud/spec.md): its words, rules (RULE-n), parts
 > (SYS-n) and requirements (CLD-n). This plan says in what order they become true.
+> Task 5 changed 2026-12-28: `account-explorer` instead of `explorer`, a name another plugin takes, and
+> three prompts that lead to the agents instead of one.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers' subagent-driven-development to run
 > this plan task by task.
 
 **Goal:** the `security` plugin becomes `cloud`: the audit, a failed-deployment skill, a skill per
-provider, two more agents, one prompt and one rule.
+provider, two more agents, three prompts and one rule.
 
 **Architecture:** the design's three axes. A job is a skill, a provider is a skill and a page inside
 each job, a kind of service is a page under a provider. One fact, one place.
@@ -148,21 +150,24 @@ leaves something to say, `evals/`.
   library has it", with the plain commands for when it does not. The provider routers point back.
 - [ ] Commit: `cloud: the cost skill, one method over each provider's billing data`.
 
-### Task 5: the explorer, the diagnoser, the prompt and the rule
+### Task 5: the account explorer, the diagnoser, the prompts and the rule
 
-**Makes true:** CLD-6, RULE-12, RULE-14.
+**Makes true:** CLD-6, RULE-12, RULE-14, RULE-22.
 
-**Files:** `plugins/cloud/agents/explorer.md`, `agents/diagnoser.md`, `commands/diagnose.md`,
-`rules/account-safety.md`; plugin and marketplace descriptions; README.
+**Files:** `plugins/cloud/agents/account-explorer.md`, `agents/diagnoser.md`, `commands/ask-account.md`,
+`commands/why-broken.md`, `commands/explain-bill.md`, `rules/account-safety.md`; plugin and marketplace
+descriptions; README.
 
-- [ ] The three agents that are there say how to find the skill behind a gateway too, which puts a
+- [x] The three agents that are there say how to find the skill behind a gateway too, which puts a
   prefix before `skill://cloud/security/SKILL.md`.
-- [ ] Each agent's file follows the three that are there: what it is handed, where to start, how to
+- [x] Each agent's file follows the three that are there: what it is handed, where to start, how to
   report. Both stop and say so when a login has expired, and never sign in.
-- [ ] Run each on a scenario from Tasks 2 and 3 with the stand-ins, and one with an expired login.
-- [ ] The rule: the profile, subscription or project on every call; the account confirmed first; an
-  expired login means ask the person; never print a secret. Under 120 words.
-- [ ] Commit: `cloud: explorer and diagnoser agents, the diagnose prompt and an account-safety rule`.
+- [x] Run each on a scenario from Tasks 2 and 3 with the stand-ins, and one with an expired login.
+- [x] The rule: the profile, subscription or project on every call; the account confirmed first; an
+  expired login means ask the person; never print a secret; only the accounts of the organization asked
+  about. Under 120 words.
+- [x] The loops of `azure` and `gcp` stay within one organization.
+- [x] Commit.
 
 ### Task 5b: links, across the whole plugin
 

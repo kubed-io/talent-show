@@ -154,15 +154,20 @@ Languages and code, one skill per language, and the home for coding work no othe
 
 This plugin was called `security`.
 
-Audit a cloud account **as if an attacker is in it now**. The hunt comes first: who created or
-changed what in the window, from where, and can the logs even be trusted. Posture comes second,
-ranked by what an attacker gains. AWS today; the layout leaves room for GCP and Azure.
+Ask about an AWS, Azure or Google Cloud account and get an answer that says what it rests on. Or audit
+an AWS account **as if an attacker is in it now**: the hunt first, posture second, ranked by what an
+attacker gains.
 
+- **Three prompts for every day.** `/cloud:ask-account` for a question, `/cloud:why-broken` for a
+  deployment that fails, `/cloud:explain-bill` for a bill that jumped. Each settles the account with
+  you and hands the calls to a subagent, `account-explorer` or `diagnoser`.
+- **Stays where you sent it.** It names the account on every call, leaves out other companies'
+  accounts your login reaches, and stops when a login has expired.
 - **Read-only, and says so.** List, describe, get and query. It names the read calls that return
   secrets, write or cost money, and never contains or fixes anything.
-- **One prompt starts it.** `/cloud:audit` has the main chat scope the audit with you, check
+- **One prompt starts an audit.** `/cloud:audit` has the main chat scope the audit with you, check
   the logs first, then hand out the work.
-- **Three subagents.** `threat-hunter` takes one or more lanes (access, evasion, detections,
+- **Three subagents for it.** `threat-hunter` takes one or more lanes (access, evasion, detections,
   workloads, data, abuse), `posture-auditor` takes one or more domains, and `finding-verifier`
   tries to prove each finding wrong before it reaches the report.
 - **Sized to a budget.** Small, medium or full: from three agents per account to one per lane, agreed
@@ -175,7 +180,7 @@ ranked by what an attacker gains. AWS today; the layout leaves room for GCP and 
 - **Uses what is installed.** Prowler, Steampipe or cloudsplaining when present; the plain CLI
   always.
 
-[`plugins/cloud`](plugins/cloud/skills/security/SKILL.md)
+[`plugins/cloud`](plugins/cloud/README.md)
 
 ---
 

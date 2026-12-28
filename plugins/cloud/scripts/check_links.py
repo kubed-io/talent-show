@@ -7,14 +7,14 @@ An error, always:
   no such file, no such heading   the link resolves to nothing
   leaves the skill                a relative link to a file outside the skill it is in
   address                         a skill://, prompt://, agent:// or rule:// address, right in one library only
-A link to another skill, a prompt or an agent of the plugin goes by name: <plugin>:<skill>,
-<plugin>:<skill>/<path>, <plugin>:<prompt or agent>. Names of other plugins are not checked.
+A link to another skill, a prompt, an agent or a rule of the plugin goes by name: <plugin>:<skill>,
+<plugin>:<skill>/<path>, <plugin>:<prompt, agent or rule>. Names of other plugins are not checked.
 
 A warning, and an error with --strict:
   dead end   a page that links to fewer than two other pages
   orphan     a page no other page links to, or one that no other page of its own skill links to
   one way    a provider's router and a job's page for that provider, where only one links to the other
-An eval's files are not pages: only their links are resolved.
+An eval's files are not pages, nor is the plugin's README, which is for people: only their links are resolved.
 Exit 0 when all is well, 1 when it is not, 2 on a bad folder.
 """
 
@@ -104,7 +104,7 @@ def skill_of(root, page):
 
 
 def is_page(root, path):
-    return "evals" not in path.relative_to(root).parts
+    return "evals" not in path.relative_to(root).parts and path != root / "README.md"
 
 
 def resolve(root, source, link):
@@ -117,7 +117,7 @@ def resolve(root, source, link):
         if path:
             return [root / "skills" / skill / path], anchor
         # A prompt and a skill may share a name, and then the name is a link to both.
-        places = [root / "skills" / skill / "SKILL.md", root / f"commands/{skill}.md", root / f"agents/{skill}.md"]
+        places = [root / "skills" / skill / "SKILL.md", *(root / kind / f"{skill}.md" for kind in ("commands", "agents", "rules"))]
         return [p for p in places if p.exists()] or places[:1], anchor
     if SCHEME.match(link):
         return None

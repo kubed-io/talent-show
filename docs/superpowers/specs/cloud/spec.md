@@ -124,7 +124,7 @@ Behavioural · reviewed.
 
 **RULE-12.** *Named Account Rule.* Each call to a provider must name the profile, subscription or
 project it is for, and an agent must confirm the account before its first read.\
-Behavioural · reviewed *(proposed)*. Enforced by: the rule `account-safety`.
+Behavioural · reviewed. Enforced by: the rule `account-safety`.
 
 **RULE-13.** *Secret Rule.* An agent must not print the value of a secret. A page that gives a read
 call which returns one must say so beside it.\
@@ -132,7 +132,12 @@ Behavioural · reviewed.
 
 **RULE-14.** *Expired Login Rule.* When a login has expired, an agent must ask the person and must not
 sign in.\
-Behavioural · reviewed *(proposed)*.
+Behavioural · reviewed. Enforced by: the rule `account-safety`; tested by the case `login-expired` of the skill `aws`.
+
+**RULE-22.** *Own Organization Rule.* An agent must read only accounts of the organization it was asked
+about, whatever else its login reaches. A page that goes over many accounts must leave the others out.\
+Behavioural · reviewed. Enforced by: the rule `account-safety`; the loops of `azure` and `gcp` are checked
+by `scripts/standins/test_provider_pages.py`.
 
 **RULE-20.** *Denied Rule.* An agent must report a refused read as refused. It must not report the thing
 as absent, and must not look for a stronger role.\
@@ -184,10 +189,10 @@ Advice of permission.
 | SYS-5 | azure | provider skill | cloud plugin | `skills/azure` |
 | SYS-6 | gcp | provider skill | cloud plugin | `skills/gcp` |
 | SYS-7 | audit agents | agents: threat-hunter, posture-auditor, finding-verifier | cloud plugin | `agents/` |
-| SYS-8 | explorer | agent *(proposed)* | cloud plugin | `agents/explorer.md` |
-| SYS-9 | diagnoser | agent *(proposed)* | cloud plugin | `agents/diagnoser.md` |
-| SYS-10 | prompts | prompts: audit, hunt, posture, verify, report; diagnose *(proposed)* | cloud plugin | `commands/` |
-| SYS-11 | account-safety | rule *(proposed)* | cloud plugin | `rules/account-safety.md` |
+| SYS-8 | account-explorer | agent | cloud plugin | `agents/account-explorer.md` |
+| SYS-9 | diagnoser | agent | cloud plugin | `agents/diagnoser.md` |
+| SYS-10 | prompts | prompts: audit, hunt, posture, verify, report; ask-account, why-broken, explain-bill | cloud plugin | `commands/` |
+| SYS-11 | account-safety | rule | cloud plugin | `rules/account-safety.md` |
 | SYS-12 | link check | script | cloud plugin | `scripts/check_links.py` |
 | SYS-14 | cost | job skill | cloud plugin | `skills/cost` |
 | SYS-13 | cloud library | mcp-kb library: the plugin first, then the vendor skills | — | the server's config |
@@ -219,7 +224,7 @@ an agent to the evidence that tells its causes apart, without a call that change
 **CLD-5.** *(proposed)* *Right account.* An agent that uses a provider's skill must answer from the
 account it was asked about, when the default login is another one.
 
-**CLD-6.** *(proposed)* *Explorer.* `explorer` must answer a question about an account with the
+**CLD-6.** *Account explorer.* `account-explorer` must answer a question about an account with the
 evidence for each statement and with what it did not look at.
 
 **CLD-7.** *Audit renamed.* The audit's prompts and agents must find its skill and pages under the new
@@ -242,7 +247,7 @@ an agent without it.
 | [CLD-3](#requirements) | Any direction | SYS-2 to SYS-6 | `check_links.py --strict` (test) | RULE-6, RULE-7, RULE-8 | *(proposed)* |
 | [CLD-4](#requirements) | Failed deployment | SYS-3, SYS-9 | `skills/diagnose/evals` (test) | RULE-11 | built |
 | [CLD-5](#requirements) | Right account | SYS-4, SYS-5, SYS-6, SYS-11 | the provider skills' `evals` (test) | RULE-12 | *(proposed)* |
-| [CLD-6](#requirements) | Explorer | SYS-8 | a run against stand-ins (demonstration) | RULE-11, RULE-12 | *(proposed)* |
+| [CLD-6](#requirements) | Account explorer | SYS-8 | runs on the cases `old-database-callers` and `login-expired` (demonstration) | RULE-11, RULE-12, RULE-14, RULE-22 | built |
 | [CLD-7](#requirements) | Audit renamed | SYS-2, SYS-7, SYS-10 | `check_links.py` (test) | — | built |
 | [CLD-10](#requirements) | Audit proved | SYS-2, SYS-7, SYS-10 | `skills/security/evals` with and without the skill (test) | CLD-8 | built |
 | [CLD-9](#requirements) | Cost | SYS-14 | `skills/cost/evals` (test) | RULE-19 | *(proposed)* |

@@ -78,8 +78,8 @@ where the library does not have it.
 | Kind | Use it for | Here |
 |---|---|---|
 | Skill | knowledge, read when a task calls for it | the five above |
-| Prompt | a job a person starts, or the brief a lead hands a subagent | `audit`, `hunt`, `posture`, `verify`, `report` as today; `diagnose` |
-| Agent | long read-only work whose output would flood the main chat | `threat-hunter`, `posture-auditor`, `finding-verifier` as today; `explorer`, `diagnoser` |
+| Prompt | a job a person starts, or the brief a lead hands a subagent | `audit`, `hunt`, `posture`, `verify`, `report` as today; `ask-account`, `why-broken`, `explain-bill` |
+| Agent | long read-only work whose output would flood the main chat | `threat-hunter`, `posture-auditor`, `finding-verifier` as today; `account-explorer`, `diagnoser` |
 | Rule | the few lines that must hold in every session | `account-safety` |
 
 A rule is in every session's context, so there is one and it is short. A hook cannot be served over
@@ -90,8 +90,8 @@ MCP, so the read-only guard for the CLIs is a plugin of its own, in a later chan
 ```
 plugins/cloud/
   .claude-plugin/plugin.json      name: cloud, version 0.3.0
-  agents/      explorer  diagnoser  threat-hunter  posture-auditor  finding-verifier
-  commands/    diagnose  audit  hunt  posture  verify  report
+  agents/      account-explorer  diagnoser  threat-hunter  posture-auditor  finding-verifier
+  commands/    ask-account  why-broken  explain-bill  audit  hunt  posture  verify  report
   rules/       account-safety.md
   skills/
     security/  today's cloud-audit, moved whole: SKILL.md, references/, scripts/, aws/, evals/
@@ -123,13 +123,14 @@ it. A service page is written only where the vendor's skills leave a gap.
 **`azure` and `gcp`** start with the same sections as `aws`, each fact taken from the vendor's docs,
 and a line that says what has not been tried in a real account.
 
-**`explorer`** answers a question about an account, read-only, with the evidence for each statement
+**`account-explorer`** answers a question about an account, read-only, with the evidence for each statement
 and what it did not look at. It stops and asks when a login has expired.
 
 **`diagnoser`** takes one failed deployment and follows the `diagnose` skill.
 
 **`account-safety`** says: name the profile, subscription or project on every call; confirm the
-account before the first read; an expired login means ask the person; never print a secret.
+account before the first read; stay within the organization you were asked about; an expired login means
+ask the person; never print a secret.
 
 ## mcp-kb
 
