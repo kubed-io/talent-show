@@ -38,7 +38,7 @@
 | **carrier** | place in a drawing that holds a spec ID | | the heading `Carry IDs` |
 | **research page** | record of what models know about one tool without help, what they get wrong, and what is true | | `plans/…-research-<tool>.md` |
 | **workspace's tool** | tool that the instructions of the workspace name for its drawings | | the heading `Diagrams` in its `AGENTS.md` |
-| **drawing list** | file with each element of a drawing: its shape's id, label, spec ID, container and connections | | `.json`, the same from every tool |
+| **drawing list** | file with each element of a drawing: its shape's id, label, spec ID, container, connections and place | | `.json`, the same from every tool |
 | **spec ID** | identifier of the statement that an element draws, such as `PROC-3` | | `spec` |
 
 ### Verb concepts
@@ -94,6 +94,13 @@ Behavioural · reviewed.
 
 **RULE-8.** *Same Look Rule.* The drawings of one model must give colour the same meaning, group the
 same elements and flow in the same direction.\
+Behavioural · reviewed.
+
+**RULE-15.** *Picture Is Model Rule.* What a drawing seems to say must be what its shapes and lines hold: a line must not cross
+a shape that it does not connect, and a shape must be inside another only if the element is inside it.\
+Behavioural · checked, from the drawing list.
+
+**RULE-16.** *One Question Rule.* A page must answer one question, and must say which, with its date and where its facts are from.\
 Behavioural · reviewed.
 
 **RULE-9.** *Carried ID Rule.* Where the task gives a spec ID for an element, the drawing must hold it in the
@@ -170,6 +177,9 @@ without it.
 **DRW-8.** *(proposed)* *Left alone.* After an edit, every element that the task did not name must be where it was
 and as it was.
 
+**DRW-10.** *(proposed)* *False stops found.* From a drawing list, the check must name each shape that a line crosses without connecting,
+each shape with no name, and each shape that sits in two containers.
+
 **DRW-9.** *(proposed)* *Drift told.* From a drawing in any tool and the docs it shows, an agent must list what is out of
 date, missing or renamed, with the doc and line of each, and change nothing.
 
@@ -183,4 +193,5 @@ date, missing or renamed, with the doc and line of each, and change nothing.
 | [DRW-6](#requirements) | Served anywhere | SYS-1, SYS-10 | both libraries on a local mcp-kb, and an install (test) | RULE-5 | *(proposed)* |
 | [DRW-7](#requirements) | Worth its context | SYS-4 to SYS-7 | runs with and without the skill (test) | RULE-13 | *(proposed)* |
 | [DRW-8](#requirements) | Left alone | SYS-8, SYS-9 | the page read before and after an edit (test) | RULE-10, RULE-11 | *(proposed)* |
+| [DRW-10](#requirements) | False stops found | SYS-11 | a list with one of each planted (test) | RULE-15 | *(proposed)* |
 | [DRW-9](#requirements) | Drift told | SYS-9 | a drawing with planted drift, in Lucid and in draw.io (test) | RULE-10 | *(proposed)* |

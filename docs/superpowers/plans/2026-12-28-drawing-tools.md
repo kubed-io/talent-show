@@ -80,16 +80,16 @@ One subagent per tool, one after the other. Each runs the first test above, then
 **Makes true:** RULE-1, RULE-2, RULE-5, SYS-2, SYS-3.
 
 - [ ] Move what holds for every tool out of `drawio:style` into `look.md`, `palettes.md` and `layout.md`. `drawio:style` keeps the style strings and links up. No sentence lives twice.
-- [ ] `kinds.md` from Task 2's table, `spec-ids.md`, `review.md`, and `infrastructure.md`: accounts, networks and services, with the vendors' shapes and nested groups; how much belongs on one page, and what to leave out.
+- [ ] `kinds.md` from Task 2's table, `spec-ids.md`, `review.md`, and `infrastructure.md`: accounts, networks and services, with the vendors' shapes and nested groups; how much belongs on one page, and what to leave out. It starts from the design's "What one real drawing taught".
 - [ ] The router: pick the tool, the steps of any drawing, one row per tool. For draw.io it leads to `drawio:editor` for now, "if the drawio plugin is there".
 - [ ] The notations' pages link to `drawing-tools` in place of draw.io.
 
 ## Task 5: Lucid
 
-**Makes true:** SYS-5, and DRW-7 and DRW-8 for it.
+**Makes true:** SYS-5, DRW-10, and DRW-7 and DRW-8 for Lucid.
 
 - [ ] The skill under the seven headings, from the research page. Lucid's own guides by name.
-- [ ] How to save the page as a drawing list. The spec's check takes that list as `--diagram`, beside a `.drawio` file (DRW-3 for Lucid).
+- [ ] How to save the page as a drawing list. The spec's check takes that list as `--diagram`, beside a `.drawio` file (DRW-3 for Lucid), and names false stops, shapes without a name and shapes in two containers (DRW-10).
 - [ ] A case that edits an existing page: add one thing, and everything else must be as it was.
 - [ ] Runs with and without it.
 
@@ -148,6 +148,7 @@ Not in this repository, and each needs Dr K's word:
 
 ## Log
 
+- 2026-12-28: the same workspace read one real drawing as a picture and as data. Its lessons are in the design, and gave RULE-15, RULE-16 and DRW-10.
 - 2026-12-28: a workspace that documents a customer's infrastructure in Lucid said what it needs, in this order: a thin Lucid skill, a check from a
   neutral list, a cloud architecture kind, a drift report, SysML in Lucid. It has no use for BPMN or state machines now. Dr K's idea that a
   workspace's `AGENTS.md` names its tool came the same way.

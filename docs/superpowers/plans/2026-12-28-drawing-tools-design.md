@@ -99,13 +99,13 @@ by what is connected.
   change. A stub skill for each would sit in the listing of every session. *Cost:* a link from outside breaks, so the changelog has the table of old and new.
 - **The draw.io plugin stays, small.** Its library has a gateway of its own beside the live editor, and kb-agents offers only the agents at the
   top of a library. So it keeps a `diagrammer` that loads the same skill, and its prompts under their names.
-- **Link to a vendor's guide, never copy it.** Lucid's server ships its own guides for layout, flowcharts, swimlanes and cloud shapes, and a check for
+- **Link to a vendor's guide, never copy it.** Dr K wants the Lucid part light: how to use the real server and learn from it. Lucid's server ships its own guides for layout, flowcharts, swimlanes and cloud shapes, and a check for
   BPMN. Our page says when to read which, and what to add for the look to match.
 - **Research first, and only the difference is written.** For each tool we find out what models know without help, hold it
   against the vendor's docs and a real render, and write down only what they get wrong or can't know. Mermaid and PlantUML may need one page
   of gaps; Lucid's script calls are new enough that models may know little. *Cost:* a round of runs per tool before any text.
-- **Every tool gives the same list.** A tool's skill says how to save a drawing as a small JSON file: each shape's id, label, spec ID, container and
-  connections. The spec check and the drift report read that one form, so neither has to know Lucid or draw.io. *Cost:* one more file to make before a check.
+- **Every tool gives the same list.** A tool's skill says how to save a drawing as a small JSON file: each shape's id, label, spec ID, container,
+  connections and place. The spec check and the drift report read that one form, so neither has to know Lucid or draw.io. *Cost:* one more file to make before a check.
 - **Telling what is out of date is a job of its own.** Many drawings are read more than they are changed. So `reconcile` has a first half that
   only reports, and can stop there.
 - **Customers' documents are somebody else's.** The agent changes the page it was given, and never shares, publishes, copies or renames a document on its own.
@@ -120,6 +120,22 @@ by what is connected.
 | Does a library that names `drawio` alone serve `modeling` too? | Yes, with the same addresses | Tried on mcp-kb 0.5.0 |
 | Do sub-skills and their links work when served? | Yes | The same trial, with a rough copy |
 | Do Mermaid and PlantUML comments survive as carriers? | Open | The plan's first task |
+
+## What one real drawing taught
+
+One page of a cloud account, drawn by people, read twice: as a picture, and as the data that the tool returns.
+
+| It showed | So |
+|---|---|
+| Nested boxes and one main path from left to right read at once | Keep both as the ground of the infrastructure page |
+| Two lines ran across a cache and a proxy that they don't connect to. The picture shows stops that the data doesn't have | The drawing list has places as well as connections, and the check names such lines (RULE-15) |
+| Icons with no name, or with the name in a text box beside them | Each shape is named in the shape: nothing can be matched to an inventory otherwise |
+| Arrows with no label, some for the request and some for the reply | One meaning for an arrow, and the key says which |
+| Services of the whole account drawn inside a network's box | Inside means inside. What belongs to the account goes in the account's box |
+| Zones and subnets drawn over each other, so a shape has two parents | One container per shape. The other grouping is a label |
+| A box that stands for several, and doesn't say so | Write how many |
+| A third of the page for services that every account has | One line of text |
+| Three questions on one page: how a request travels, what runs, what is switched on | One question a page (RULE-16) |
 
 ## Left out
 
