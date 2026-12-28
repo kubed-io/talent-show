@@ -1,0 +1,121 @@
+# The cloud plugin: plan
+
+> **History.** Drafted 2026-12-28 with [the design](2026-12-28-cloud-plugin-design.md).
+
+> **For agentic workers:** REQUIRED SUB-SKILL: use superpowers' subagent-driven-development to run
+> this plan task by task.
+
+**Goal:** the `security` plugin becomes `cloud`: the audit, a failed-deployment skill, a skill per
+provider, two more agents, one prompt and one rule.
+
+**Architecture:** the design's three axes. A job is a skill, a provider is a skill and a page inside
+each job, a kind of service is a page under a provider. One fact, one place.
+
+**Stack:** Markdown skills, prompts, agents and rules; bash and Python only for test stand-ins.
+
+## Global Constraints
+
+- **Public repository.** `example.com` names, account ids `111122223333` or `123456789012`, no
+  hostname, person, company, customer or platform of anyone's. Commits use the GitHub noreply
+  address and are signed.
+- **Read-only.** No page tells an agent to change an account. No task touches a real account: the
+  tools run only against stand-ins, or `--help`.
+- **Checked claims.** Each command, flag, field and event name is checked against the tool's
+  `--help` or the vendor's docs. The task's report lists each with its source. What could not be
+  checked is left out.
+- **AGENTS.md's rules for a skill:** the description says when to use it and never how it works;
+  `SKILL.md` is short and tabular; heavy material is one topic per file under `references/`.
+- **Paraphrase** the vendors' docs, never paste them.
+- **Links** between files are relative and resolve on disk and at the same path under
+  `skill://cloud/`. A skill named from a prompt or an agent is written `cloud:<skill>`.
+- **A failing run first** for each new skill, and the same scenarios again with it. No skill text is
+  written before its baseline is recorded.
+- **Every session's context is paid for by everyone.** A `SKILL.md` router stays under 700 words, the
+  rule under 120.
+
+## Checks
+
+- `claude plugin validate .` and `claude plugin validate plugins/cloud`.
+- `python3 plugins/cloud/scripts/check_links.py`: every relative link and anchor under
+  `plugins/cloud` resolves (Task 1 writes it).
+- `grep -rn` for the names that went: `cloud-audit`, `security:`, `plugins/security`.
+- `git diff --check`.
+
+### Task 1: the move
+
+**Files:** `plugins/security` → `plugins/cloud` and `skills/cloud-audit` → `skills/security` by
+`git mv`; `.claude-plugin/marketplace.json`; `README.md`; `plugins/cloud/scripts/check_links.py`.
+
+- [ ] Write `check_links.py` (standard library only): it lists each relative Markdown link under a
+  folder that names no file, and each `#anchor` that names no heading, and exits 1 if there is any.
+  Prove it on a scratch folder with one good link, one broken link and one broken anchor.
+- [ ] `git mv` both folders. The skill's `name:` becomes `security`; its description keeps every
+  trigger it has. The plugin's name becomes `cloud`, display name `Cloud`, version `0.3.0`, homepage
+  and keywords to match, and its description covers what is there after this task and no more.
+- [ ] Each mention of the old names in the prompts, agents, skill and README follows: `cloud:security`,
+  `/cloud:audit`, `cloud:threat-hunter`. The agents' fallback "find `cloud-audit`" becomes the skill's
+  address `skill://cloud/security/SKILL.md`.
+- [ ] The marketplace entry moves: name, source, category `cloud`, keywords gain `cloud`.
+- [ ] README: the section becomes `cloud`, says what the audit does as today, and carries one line that
+  the plugin was called `security`.
+- [ ] No page's content changes otherwise. `git diff -M --stat` shows renames.
+- [ ] Run the checks. Commit: `cloud: the security plugin, renamed, with its audit as the security skill`.
+
+### Task 2: the `aws` skill
+
+**Files:** `plugins/cloud/skills/aws/SKILL.md`, `references/` as needed, `evals/`;
+`skills/security/aws/SKILL.md`.
+
+- [ ] Baseline: two scenarios for a fresh agent without the skill, with a stand-in `aws` that logs its
+  calls. (a) "What databases does the staging account run?", where the default profile is another
+  account and `AWS_REGION` is set to a region with nothing in it. (b) "Which Lambda functions still
+  use the old API key?", where `lambda list-functions` returns the values of environment variables.
+  Record what each does wrong.
+- [ ] Write the skill against that: sign-in and identity, an expired session, the profile on every
+  call, regions, read calls that are not safe (moved from the audit's page, which links here), a map
+  from kind of service to a page or a vendor skill, common mistakes.
+- [ ] Run the scenarios again with the skill, five times each, and keep them as `evals/`.
+- [ ] Commit: `cloud: the aws skill, for any job in an AWS account`.
+
+### Task 3: the `diagnose` skill
+
+**Files:** `plugins/cloud/skills/diagnose/SKILL.md`, `references/aws-ecs.md`,
+`references/kubernetes.md`, `evals/`.
+
+- [ ] Baseline: four scenarios with stand-in `aws` and `kubectl`, two each for ECS and Kubernetes. In
+  each the first plausible answer is wrong and the evidence for the right one is one or two reads
+  further. Record what each run concludes and what it did not read.
+- [ ] Write the method and the symptom table, then each platform's page.
+- [ ] Run them again with the skill, five times each, and keep them as `evals/`.
+- [ ] Commit: `cloud: the diagnose skill, for a deployment that failed on ECS or Kubernetes`.
+
+### Task 4: `azure` and `gcp`
+
+**Files:** `plugins/cloud/skills/azure/SKILL.md`, `plugins/cloud/skills/gcp/SKILL.md`, an eval each.
+
+- [ ] The same sections as `aws`, each fact from the vendor's docs, and a line that says none of it has
+  been run in a real account. Baseline and rerun with a stand-in `az` and `gcloud`: scenario (a) of
+  Task 2 on each.
+- [ ] Commit: `cloud: the azure and gcp skills, from the vendors' docs`.
+
+### Task 5: the explorer, the diagnoser, the prompt and the rule
+
+**Files:** `plugins/cloud/agents/explorer.md`, `agents/diagnoser.md`, `commands/diagnose.md`,
+`rules/account-safety.md`; plugin and marketplace descriptions; README.
+
+- [ ] Each agent's file follows the three that are there: what it is handed, where to start, how to
+  report. Both stop and say so when a login has expired, and never sign in.
+- [ ] Run each on a scenario from Tasks 2 and 3 with the stand-ins, and one with an expired login.
+- [ ] The rule: the profile, subscription or project on every call; the account confirmed first; an
+  expired login means ask the person; never print a secret. Under 120 words.
+- [ ] Commit: `cloud: explorer and diagnoser agents, the diagnose prompt and an account-safety rule`.
+
+### Task 6: served by mcp-kb
+
+- [ ] Load the branch into a local mcp-kb as the main plugin of a library `cloud`, beside the pinned
+  vendor plugins. Each skill, agent, prompt and rule is served at the address the design gives; every
+  link read over MCP resolves; from the index, each scenario's page is reached in three reads or
+  fewer.
+- [ ] Survey the vendors' everyday skills the design names: read each whole at a pinned commit, scan it
+  as the present ones were, and write which to add and why. The config change itself is in the
+  cluster's repository and waits for Dr K.

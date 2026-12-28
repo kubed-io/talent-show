@@ -1,0 +1,142 @@
+# The cloud plugin: design
+
+> **History.** Drafted 2026-12-28 from Dr K's direction: a plugin simply called `cloud` that branches
+> out for AWS, Azure and GCP, with the `security` plugin merged into it or renamed to it. Nothing is
+> built yet.
+
+## Why
+
+Agents that work in cloud accounts keep being told the same things in every workspace: how to sign
+in without reading the wrong account, how to find out why a deployment failed, what a read-only
+question may and may not run. talent-show holds one part of that, the security audit, in a plugin
+called `security`. mcp-kb serves it in its `cloud` library, one folder too deep: its agents sit at
+`agent://cloud/security/`, and kb-agents loads only what is at `agent://<library>/`. So a chat
+connected to the `cloud` library has the audit skill and none of its agents.
+
+A plugin named like its library is that library's main plugin. Its skills are at
+`skill://cloud/<skill>` and its agents at `agent://cloud/`.
+
+**Goal:** one library that gives an agent doing cloud work its skills, prompts, agents and rules,
+where the page it needs is at most three reads from the index.
+
+**Not goals:** a copy of the vendors' documentation or of their published skills; anything about one
+platform, company or customer; anything that changes an account.
+
+**What would make this a failure:** an agent reads five routers before a fact; two pages give the
+same fact and drift apart; a page states a CLI flag nobody checked.
+
+## Three axes, one tree
+
+A cloud question has a provider (AWS, Azure, GCP), a job (audit, diagnose, review a change) and a
+kind of service (database, queue, cache, secret). A folder tree follows one axis at a time, so each
+axis gets the place where it helps:
+
+| Axis | Becomes | Why there |
+|---|---|---|
+| The job | a skill: `security`, `diagnose` | A skill's description is matched against what the person asks, and they ask for a job. The method is the same on every provider |
+| The provider | a skill: `aws`, `azure`, `gcp`; and one page or folder per provider inside each job | An agent that is only told "look in this account" starts here. Signing in, unsafe read calls and the vendor's own skills belong to no single job |
+| The kind of service | a page under a provider: `aws/references/<kind>.md` | A queue on AWS and one on GCP share a word and little else |
+
+**Where a fact goes:**
+
+| The fact is about | It lives in |
+|---|---|
+| How to do the job, on any provider | the job's `SKILL.md` or `references/` |
+| Doing that job on one provider | the job's page for the provider |
+| The provider, whatever the job | the provider skill |
+| One kind of service on one provider | the provider's page for that kind |
+
+One fact, one place. The other axis links to it. A page for a crossing is written when it has
+something to say, never to fill the grid.
+
+**The path to a page:** the library's index (each skill's "Use when") → one `SKILL.md`, which is a
+router of tables → one page. A third read below that is only for deep work, such as one hunt lane of
+an audit.
+
+## Which kind of resource
+
+| Kind | Use it for | Here |
+|---|---|---|
+| Skill | knowledge, read when a task calls for it | the five above |
+| Prompt | a job a person starts, or the brief a lead hands a subagent | `audit`, `hunt`, `posture`, `verify`, `report` as today; `diagnose` |
+| Agent | long read-only work whose output would flood the main chat | `threat-hunter`, `posture-auditor`, `finding-verifier` as today; `explorer`, `diagnoser` |
+| Rule | the few lines that must hold in every session | `account-safety` |
+
+A rule is in every session's context, so there is one and it is short. A hook cannot be served over
+MCP, so the read-only guard for the CLIs is a plugin of its own, in a later change.
+
+## The tree
+
+```
+plugins/cloud/
+  .claude-plugin/plugin.json      name: cloud, version 0.3.0
+  agents/      explorer  diagnoser  threat-hunter  posture-auditor  finding-verifier
+  commands/    diagnose  audit  hunt  posture  verify  report
+  rules/       account-safety.md
+  skills/
+    security/  today's cloud-audit, moved whole: SKILL.md, references/, scripts/, aws/, evals/
+    diagnose/  SKILL.md, references/aws-ecs.md, references/kubernetes.md, evals/
+    aws/       SKILL.md, references/, evals/
+    azure/     SKILL.md
+    gcp/       SKILL.md
+```
+
+## The parts
+
+**`security`** is the `cloud-audit` skill under a shorter name. Its method, pages, scripts and evals
+do not change. What `aws/SKILL.md` says about access and about read calls that are not safe holds for
+every job, so it moves to the `aws` skill, and the audit's page links to it.
+
+**`diagnose`** finds why a deployment failed, from the symptom to the evidence, and changes nothing.
+Its `SKILL.md` holds the method and a table from symptom to page. Each platform page goes from a
+symptom to the read calls that tell its causes apart, and to what each answer means. The first two
+platforms are ECS and Kubernetes. A Kubernetes failure looks the same on every provider, so its page
+is one page, with the parts that belong to EKS, AKS or GKE marked.
+
+**`aws`** is written in full: signing in and proving which account you are in, an expired session, the
+read calls that are not safe, a map from kind of service to the page or the vendor skill that covers
+it. A service page is written only where the vendor's skills leave a gap.
+
+**`azure` and `gcp`** start with the same sections as `aws`, each fact taken from the vendor's docs,
+and a line that says what has not been tried in a real account.
+
+**`explorer`** answers a question about an account, read-only, with the evidence for each statement
+and what it did not look at. It stops and asks when a login has expired.
+
+**`diagnoser`** takes one failed deployment and follows the `diagnose` skill.
+
+**`account-safety`** says: name the profile, subscription or project on every call; confirm the
+account before the first read; an expired login means ask the person; never print a secret.
+
+## mcp-kb
+
+After the plugin is on `main`, the cluster's mcp-kb config changes:
+
+- `cloud` becomes the plugin and is listed first in the `cloud` library, with the categories `cloud`
+  and `security`.
+- The `security` library goes. Its content is the same list seen from another side, and the scan of
+  this workspace's repositories found nothing that names it.
+- The vendors' everyday skills (AWS containers, deployment, networking and observability; Azure
+  Kubernetes and diagnostics; Google Cloud) join after each is read and scanned at a pinned commit,
+  as the present ones were.
+
+## Names that change
+
+| Was | Is |
+|---|---|
+| plugin `security` | `cloud` |
+| `security:cloud-audit` | `cloud:security` |
+| `/security:audit` and the other prompts | `/cloud:audit` |
+| `kb-agents:security_threat-hunter` | `kb-agents:cloud_threat-hunter` |
+| `skill://security/cloud-audit/…`, `skill://cloud/security/cloud-audit/…` | `skill://cloud/security/…` |
+
+## How it is proved
+
+- Each new skill starts from a run without it. The scenarios use stand-in `aws` and `kubectl`
+  commands that replay recorded-shape output, so no account is touched, and each has a cause that the
+  first plausible answer misses.
+- The same scenarios run again with the skill, and are kept as `evals/` cases.
+- Every CLI command, flag and event name on a page is checked against the tool's own help or the
+  vendor's docs, and the page says which.
+- The library is loaded into a local mcp-kb: every link on every page resolves, and each scenario's
+  page is reached in three reads or fewer.
