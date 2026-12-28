@@ -41,6 +41,19 @@ each job, a kind of service is a page under a provider. One fact, one place.
 - `grep -rn` for the names that went: `cloud-audit`, `security:`, `plugins/security`.
 - `git diff --check`.
 
+## How each new skill is tested
+
+By Anthropic's skill-creator skill, whose case layout the audit's evals already use.
+
+- A case is a folder under the skill's `evals/`: the prompt a person would type, stand-in CLIs under
+  `files/bin/`, and one grader file per statement that can be checked.
+- Each case runs three times with the skill and three times without it, in an empty folder with no
+  other plugin and no way to reach a real account.
+- At least one grader per case fails without the skill. One that passes both ways is noted.
+- Dr K sees the runs side by side before the pull request is ready.
+- A description says when to use the skill and never how it works (AGENTS.md), and names the
+  situations and words a person would use. Whether it triggers is tested once the text is settled.
+
 ### Task 1: the move
 
 **Files:** `plugins/security` → `plugins/cloud` and `skills/cloud-audit` → `skills/security` by
@@ -74,7 +87,7 @@ each job, a kind of service is a page under a provider. One fact, one place.
 - [ ] Write the skill against that: sign-in and identity, an expired session, the profile on every
   call, regions, read calls that are not safe (moved from the audit's page, which links here), a map
   from kind of service to a page or a vendor skill, common mistakes.
-- [ ] Run the scenarios again with the skill, five times each, and keep them as `evals/`.
+- [ ] Run the scenarios again with the skill and keep them as `evals/`.
 - [ ] Commit: `cloud: the aws skill, for any job in an AWS account`.
 
 ### Task 3: the `diagnose` skill
@@ -86,7 +99,7 @@ each job, a kind of service is a page under a provider. One fact, one place.
   each the first plausible answer is wrong and the evidence for the right one is one or two reads
   further. Record what each run concludes and what it did not read.
 - [ ] Write the method and the symptom table, then each platform's page.
-- [ ] Run them again with the skill, five times each, and keep them as `evals/`.
+- [ ] Run them again with the skill and keep them as `evals/`.
 - [ ] Commit: `cloud: the diagnose skill, for a deployment that failed on ECS or Kubernetes`.
 
 ### Task 4: `azure` and `gcp`
@@ -103,6 +116,8 @@ each job, a kind of service is a page under a provider. One fact, one place.
 **Files:** `plugins/cloud/agents/explorer.md`, `agents/diagnoser.md`, `commands/diagnose.md`,
 `rules/account-safety.md`; plugin and marketplace descriptions; README.
 
+- [ ] The three agents that are there say how to find the skill behind a gateway too, which puts a
+  prefix before `skill://cloud/security/SKILL.md`.
 - [ ] Each agent's file follows the three that are there: what it is handed, where to start, how to
   report. Both stop and say so when a login has expired, and never sign in.
 - [ ] Run each on a scenario from Tasks 2 and 3 with the stand-ins, and one with an expired login.
