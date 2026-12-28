@@ -10,12 +10,16 @@ evidence rules and the report. This page gets you to the one reference you need.
 
 ## Access
 
+Proving which account you are in, an expired login, the profile and region on every call, and which
+managed policies make a read-only role hold for any job in an account: read [aws](cloud:aws)
+first, and [its access page](cloud:aws/references/access.md) for the policies. An audit adds:
+
 | Need | Detail |
 |---|---|
-| Role | The managed policies `SecurityAudit` and `ViewOnlyAccess` cover configuration. Neither reads object bodies or secret values, which is what you want. `ReadOnlyAccess` is broader than an audit needs |
+| Role | `SecurityAudit` and `ViewOnlyAccess` together. `ReadOnlyAccess` is broader than an audit needs |
 | To read a trail | `s3:ListBucket` and `s3:GetObject` on the trail bucket, `kms:Decrypt` on its key if it has one, and Athena rights if you query it there |
-| Identity check | `aws sts get-caller-identity`: compare `Account` to the expected id before anything else. Stop if it differs |
-| Profile on every call | Shell state doesn't survive between an agent's tool calls: an `export AWS_PROFILE` from one call is gone in the next, and the read silently hits the default profile's account. Put `--profile <name>` on every `aws` command, or source `scripts/lib.sh` at the top of each call |
+| Wrong account | Stop. Don't audit the account you happen to be in |
+| Profile on every call | `--profile`, or source `scripts/lib.sh` at the top of each call |
 | An organisation | Trails, GuardDuty, Security Hub and Config are often run from **another account** (log archive, security tooling). Ask for it; don't conclude there are no logs |
 
 ## Pages
@@ -39,6 +43,7 @@ Start with preflight. Then open only the page for your lane or domain. The pages
 | Auditing service abuse and spend: SES, Bedrock, quotas, unused regions | [service-abuse.md](references/service-abuse.md) |
 | Auditing the organisation: SCPs, delegated admins, account settings | [organization.md](references/organization.md) |
 | Using Prowler, Steampipe or another tool that is installed | [scanners.md](references/scanners.md) |
+| Choosing or configuring GuardDuty, Inspector, Security Hub or WAF, or debugging a policy | The vendor's `aws-security` and `aws-iam`, if the library has them: [when to use each](cloud:aws/SKILL.md#vendor-skills) |
 | Logging every command without writing the JSON by hand | [scripts/lib.sh](scripts/lib.sh): `source lib.sh <run folder> <profile> <account> <agent> \|\| exit 2` at the top of each Bash call (it checks the identity and pins the profile), then `run <evidence name> <region> <command>` |
 | Looking for the source | [docs-map.md](references/docs-map.md) |
 
@@ -55,15 +60,13 @@ Hunt lanes, each with its events page and the posture page beside it:
 
 ## Read calls that are not safe
 
-| Kind | Calls | Rule |
-|---|---|---|
-| Return a secret, and that is their purpose | `secretsmanager get-secret-value`, `secretsmanager batch-get-secret-value`, `ssm get-parameter`, `get-parameters` and `get-parameters-by-path` with `--with-decryption`, `ec2 get-password-data`, `apigateway get-api-keys --include-values`, `ecr get-login-password`, `kms decrypt` | Never. Listing secrets and parameters by name is fine |
-| Return secrets among other fields | `ec2 describe-instance-attribute --attribute userData`, `lambda list-functions`, `lambda get-function`, `lambda get-function-configuration`, `ec2 describe-launch-template-versions`, `autoscaling describe-launch-configurations`, `glue get-jobs`, `glue get-connections`, `ecs describe-task-definition`, `cloudformation describe-stacks` and `get-template`, `codebuild batch-get-projects` | Use `--query` to take only the fields you need. To test for secrets, take the variable **names**, never the values |
-| Read data | `s3 cp`, `s3api get-object`, `dynamodb scan`, `sqs receive-message` | Out of scope unless the human names the object. Reading trail log files is the exception |
-| Write or cost, despite the name | `iam generate-credential-report`, `iam generate-service-last-accessed-details`, `athena start-query-execution` (writes results to S3, bills per data scanned), `logs start-query` (bills per data scanned), `cloudtrail start-query` (bills), `ce get-*` (billed per request), `accessanalyzer start-resource-scan`, `sts assume-role` | Only if scope allows. Log each one, with bytes scanned for queries |
+The calls that return secrets, read data, write or cost money, with safe forms, are in
+[read-calls](cloud:aws/references/read-calls.md). Read it before your first call. In an audit:
 
-These are also the calls an attacker makes to steal credentials, so making them would raise the
-same alarms.
+| Kind | Rule here |
+|---|---|
+| Read data | Reading trail log files is allowed. Other objects, rows and messages are out of scope unless the human names them |
+| Write or cost | Only if scope allows. Log each one, with bytes scanned for queries |
 
 ## Common mistakes
 

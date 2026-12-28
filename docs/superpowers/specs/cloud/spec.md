@@ -98,21 +98,24 @@ Behavioural · reviewed.
 ### Rule set: links
 
 **RULE-6.** *No Dead End Rule.* Each page must link to at least two other pages.\
-Behavioural · checked *(proposed)*. Enforced by: `plugins/cloud/scripts/check_links.py --strict`.
+Behavioural · checked. Enforced by: `plugins/cloud/scripts/check_links.py --strict`.
 
 **RULE-7.** *No Orphan Rule.* Each page must be linked from at least one other page, and each router
 must link to every page of its skill that no other page of the skill links to.\
-Behavioural · checked *(proposed)*. Enforced by: `check_links.py --strict`.
+Behavioural · checked. Enforced by: `check_links.py --strict`.
 
 **RULE-8.** *Both Ways Rule.* A crossing and its provider's router must link to each other.\
-Behavioural · checked *(proposed)*. Enforced by: `check_links.py --strict`.
+Behavioural · checked. Enforced by: `check_links.py --strict`.
 
 **RULE-9.** *Reason Rule.* The row or sentence that holds a link must say when to follow it.\
 Behavioural · reviewed.
 
-**RULE-10.** *Resolves Rule.* Each relative link and anchor must resolve on disk and at the same path
-under `skill://cloud/`.\
-Behavioural · checked. Enforced by: `check_links.py`.
+**RULE-10.** *Link Form Rule.* A link to a file of the same skill must be relative. A link to anything else
+of the plugin must use its name: `cloud:aws`, `cloud:security/aws/references/identity.md`,
+`cloud:audit`. A page must not hold an address of a library, such as one that starts with `skill://`,
+since it is right in one library only. Each link must resolve.\
+Behavioural · checked. Enforced by: `check_links.py`. Refines the repository's own rule,
+`.claude/rules/plugin-links.md`.
 
 ### Rule set: accounts
 
@@ -177,7 +180,7 @@ Advice of permission.
 | SYS-1 | cloud plugin | plugin | — | `plugins/cloud` |
 | SYS-2 | security | job skill | cloud plugin | `skills/security` |
 | SYS-3 | diagnose | job skill | cloud plugin | `skills/diagnose` |
-| SYS-4 | aws | provider skill *(proposed)* | cloud plugin | `skills/aws` |
+| SYS-4 | aws | provider skill | cloud plugin | `skills/aws` |
 | SYS-5 | azure | provider skill *(proposed)* | cloud plugin | `skills/azure` |
 | SYS-6 | gcp | provider skill *(proposed)* | cloud plugin | `skills/gcp` |
 | SYS-7 | audit agents | agents: threat-hunter, posture-auditor, finding-verifier | cloud plugin | `agents/` |
@@ -219,8 +222,11 @@ account it was asked about, when the default login is another one.
 **CLD-6.** *(proposed)* *Explorer.* `explorer` must answer a question about an account with the
 evidence for each statement and with what it did not look at.
 
-**CLD-7.** *Audit kept.* The audit's method, pages, prompts and agents must work under the new names as
-they did under the old.
+**CLD-7.** *Audit renamed.* The audit's prompts and agents must find its skill and pages under the new
+names.
+
+**CLD-10.** *(proposed)* *Audit proved.* `security` must meet the rules above and make an agent do better
+on its cases than one without it, as CLD-8 asks of the new skills.
 
 **CLD-9.** *(proposed)* *Cost.* `cost` must lead an agent from a question about spend to an answer that
 names its period, its account and its source, on each provider. Refines CLD-3 for a job whose provider
@@ -237,6 +243,7 @@ an agent without it.
 | [CLD-4](#requirements) | Failed deployment | SYS-3, SYS-9 | `skills/diagnose/evals` (test) | RULE-11 | built |
 | [CLD-5](#requirements) | Right account | SYS-4, SYS-5, SYS-6, SYS-11 | the provider skills' `evals` (test) | RULE-12 | *(proposed)* |
 | [CLD-6](#requirements) | Explorer | SYS-8 | a run against stand-ins (demonstration) | RULE-11, RULE-12 | *(proposed)* |
-| [CLD-7](#requirements) | Audit kept | SYS-2, SYS-7, SYS-10 | `check_links.py`; the audit's `evals` (test) | — | built |
+| [CLD-7](#requirements) | Audit renamed | SYS-2, SYS-7, SYS-10 | `check_links.py` (test) | — | built |
+| [CLD-10](#requirements) | Audit proved | SYS-2, SYS-7, SYS-10 | `skills/security/evals` with and without the skill (test) | CLD-8 | *(proposed)* |
 | [CLD-9](#requirements) | Cost | SYS-14 | `skills/cost/evals` (test) | RULE-19 | *(proposed)* |
 | [CLD-8](#requirements) | Worth its context | SYS-3 to SYS-6 | runs with and without the skill (test) | — | *(proposed)* |

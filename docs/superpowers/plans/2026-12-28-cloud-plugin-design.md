@@ -104,8 +104,10 @@ plugins/cloud/
 
 ## The parts
 
-**`security`** is the `cloud-audit` skill under a shorter name. Its method, pages, scripts and evals
-do not change. What `aws/SKILL.md` says about access and about read calls that are not safe holds for
+**`security`** is the `cloud-audit` skill under a shorter name. It is a first draft: it was used for one
+audit and nothing else has read it since. So the move keeps its text, and then it is treated as the new
+skills are: run with and without it, cut where a page changed nothing, corrected where a claim does not
+hold. What `aws/SKILL.md` says about access and about read calls that are not safe holds for
 every job, so it moves to the `aws` skill, and the audit's page links to it.
 
 **`diagnose`** finds why a deployment failed, from the symptom to the evidence, and changes nothing.

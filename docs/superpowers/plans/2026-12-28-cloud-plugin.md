@@ -28,8 +28,8 @@ each job, a kind of service is a page under a provider. One fact, one place.
 - **AGENTS.md's rules for a skill:** the description says when to use it and never how it works;
   `SKILL.md` is short and tabular; heavy material is one topic per file under `references/`.
 - **Paraphrase** the vendors' docs, never paste them.
-- **Links** between files are relative and resolve on disk and at the same path under
-  `skill://cloud/`. A skill named from a prompt or an agent is written `cloud:<skill>`.
+- **Links** follow RULE-10: relative inside a skill, by name everywhere else, never an address. mcp-kb
+  writes the names of skills and their files as addresses in every file it serves.
 - **A failing run first** for each new skill, and the same scenarios again with it. No skill text is
   written before its baseline is recorded.
 - **Every session's context is paid for by everyone.** A `SKILL.md` router stays under 700 words, the
@@ -173,6 +173,18 @@ leaves something to say, `evals/`.
   says when to follow it. A fact found on two pages keeps one home, and the other page links to it.
 - [ ] `check_links.py --strict` passes, and the spec's rules it checks lose *(proposed)*.
 - [ ] Commit: `cloud: every page links onward and back`.
+
+### Task 5c: the audit, brought up to the same standard
+
+**Makes true:** CLD-10.
+
+- [ ] Run its two evals, and two new cases against stand-ins (one lane of a hunt, one posture domain),
+  three times with the skill and three without. Read what each run opened and what it ignored.
+- [ ] Rework it from that: the router under 700 words, the meat on pages, one home for each fact now that
+  `aws` holds what is not about auditing, pages merged or dropped where no run needed them. Claims
+  marked **docs** or **tested** keep their mark; one with no source is checked or goes.
+- [ ] Its three agents and five prompts follow, each trimmed to what the runs used.
+- [ ] Commit: `cloud: the audit reworked against its own test runs`.
 
 ### Task 6: served by mcp-kb
 
