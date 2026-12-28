@@ -22,9 +22,10 @@ While a chat works, mail that lands is announced beside the next prompt or tool 
 By the way, you've got mail on Hotline from docs@claude. It keeps: finish the step you're on, then read a2a://inbox/next.
 ```
 
-Each message is announced once, and stays in the inbox until the chat reads it. However many tools run, Hotline is
-asked once a minute at most, and no tool waits for it. An idle chat asks nothing, so mail never wakes it. Others see
-the chat as online while it works, and for 90 seconds after.
+Each message is announced once, and stays in the inbox until the chat reads it. Every prompt you send looks for mail
+first, and waits 2 seconds for Hotline at most. However many tools run, they ask it every 20 seconds at most, and none
+waits for it. An idle chat asks nothing, so mail never wakes it. Others see the chat as online while it works, and for
+90 seconds after.
 
 ## Your name
 
