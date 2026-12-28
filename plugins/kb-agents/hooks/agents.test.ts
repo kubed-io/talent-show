@@ -9,6 +9,7 @@ import {
   listedRows,
   many,
   namespaceOf,
+  offeredAgents,
   persistedPath,
   promptRef,
   readOptions,
@@ -18,6 +19,8 @@ import {
   servesNamespace,
   sessionTool,
   toSpec,
+  typeNames,
+  withOwnSkills,
   wrapped,
 } from './agents.ts'
 
@@ -210,4 +213,103 @@ test('the rules option is on unless set off', () => {
   expect(readOptions({}).rules).toBe(true)
   expect(readOptions({ rules: false }).rules).toBe(false)
   expect(readOptions({ rules: 'false' }).rules).toBe(false)
+})
+
+// An agent's row as mcp-kb serves it: its plugin and path in kb's own key, its name the library's.
+const kbRow = (uri: string, name: string, plugin: string, file: string, own: Record<string, unknown> = {}) => ({
+  name,
+  uri,
+  _meta: {
+    'io.kubed/agent': { frontmatter: { name: file.replace(/^.*\//, ''), ...own }, skills: {} },
+    'io.kubed.mcp-kb/agent': { plugin, library: uri.split('/')[2], path: `agents/${file}.md` },
+  },
+})
+const HUNTER_MAIN = kbRow('agent://security/threat-hunter.md', 'security_threat-hunter', 'security', 'threat-hunter')
+const HUNTER_IN_DEVOPS = kbRow('agent://devops/security/threat-hunter.md', 'devops_threat-hunter', 'security', 'threat-hunter')
+const at = (server: string, row: any) => ({ server, row })
+const offeredTypes = (all: any[], held = new Map()) => {
+  const { types, duplicates } = offeredAgents(all, held)
+  return {
+    types: [...types].map(([type, a]) => `${type} ${a.server} ${a.row.uri}`),
+    duplicates: duplicates.map(d => `${d.server} ${d.row.uri} is ${d.type}`),
+  }
+}
+
+test('a main agent keeps the name its server gives it; an included one is named by its plugin', () => {
+  expect(typeNames(ROW)[0]).toBe('drawio_diagrammer')
+  expect(typeNames(HUNTER_MAIN)[0]).toBe('security_threat-hunter')
+  expect(typeNames({ name: 'explorer', uri: 'agent://selenium-flow/explorer.md' })[0]).toBe('explorer')
+  expect(typeNames(HUNTER_IN_DEVOPS)[0]).toBe('security_threat-hunter')
+  // Renamed by its server for a clash, taken from a marketplace, or with no metadata at all.
+  expect(typeNames(kbRow('agent://devops/security/devops_x@security.md', 'devops_x@security', 'security@market', 'x'))[0]).toBe('security_x')
+  expect(typeNames({ name: 'devops_x', uri: 'kb+agent://devops/security/x.md' })[0]).toBe('security_x')
+  // A folder of its plugin's own is in the name, as the plugin's own library has it.
+  expect(typeNames(kbRow('agent://devops/security/deep/x.md', 'devops_deep_x', 'security', 'deep/x'))[0]).toBe('security_deep_x')
+  // A main plugin that isn't called what its library is keeps the library's name.
+  expect(typeNames(kbRow('agent://n8n/helper.md', 'n8n_helper', 'n8n-house', 'helper'))[0]).toBe('n8n_helper')
+  expect(typeNames(kbRow('agent://n8n/deep/helper.md', 'n8n_helper', 'n8n-house', 'deep/helper'))[0]).toBe('n8n_helper')
+})
+
+test("one plugin's agent in two libraries is offered once, at its main place, then by the first server", () => {
+  expect(offeredTypes([at('devops', HUNTER_IN_DEVOPS), at('security', HUNTER_MAIN), at('other', HUNTER_MAIN)])).toEqual({
+    types: ['security_threat-hunter security agent://security/threat-hunter.md'],
+    duplicates: [
+      'other agent://security/threat-hunter.md is security_threat-hunter',
+      'devops agent://devops/security/threat-hunter.md is security_threat-hunter',
+    ],
+  })
+  // The server's own agent and kb's copy of its plugin are one file too, metadata or none.
+  const own = { name: 'explorer', uri: 'agent://selenium-flow/explorer.md' }
+  const kbs = kbRow('kb+agent://web/selenium-flow/explorer.md', 'web_explorer', 'selenium-flow', 'explorer')
+  expect(offeredTypes([at('web', kbs), at('sf', own)]).types).toEqual(['explorer sf agent://selenium-flow/explorer.md'])
+})
+
+test('two different agents with one name are both offered, each within 64 characters', () => {
+  const a = { name: 'explorer', uri: 'agent://one/explorer.md' }
+  const b = { name: 'explorer', uri: 'agent://two/explorer.md' }
+  expect(offeredTypes([at('s1', a), at('s2', b)])).toEqual({
+    types: ['explorer s1 agent://one/explorer.md', 'two_explorer s2 agent://two/explorer.md'],
+    duplicates: [],
+  })
+  const long = 'x'.repeat(70)
+  const cut = offeredTypes([
+    at('s', kbRow(`agent://l/p/${long}a.md`, 'l_a', 'p', `${long}a`)),
+    at('s', kbRow(`agent://l/p/${long}b.md`, 'l_b', 'p', `${long}b`)),
+  ]).types.map(t => t.split(' ')[0])
+  expect(cut).toEqual([`p_${'x'.repeat(62)}`, `p_${'x'.repeat(60)}-2`])
+  // Two marketplaces may each have a plugin of that name.
+  expect(
+    offeredTypes([
+      at('s1', kbRow('agent://a/security/x.md', 'a_x', 'security@one', 'x')),
+      at('s2', kbRow('agent://b/security/x.md', 'b_x', 'security@two', 'x')),
+    ]).types.map(t => t.split(' ')[0]),
+  ).toEqual(['security_x', 'security_x-2'])
+})
+
+test('an agent keeps the name it was given when a namesake comes later', () => {
+  const a = at('s1', { name: 'explorer', uri: 'agent://one/explorer.md' })
+  const b = at('s2', { name: 'explorer', uri: 'agent://two/explorer.md' })
+  expect(offeredTypes([b, a], new Map([['explorer', a]])).types.sort()).toEqual([
+    'explorer s1 agent://one/explorer.md',
+    'two_explorer s2 agent://two/explorer.md',
+  ])
+})
+
+test("an agent's preloaded skills are its own plugin's first", () => {
+  const listed = [
+    { uri: 'skill://design/style/SKILL.md', plugin: 'design' },
+    { uri: 'skill://design/drawio/style/SKILL.md', plugin: 'drawio' },
+    { uri: 'skill://design/editor/SKILL.md', plugin: 'design' },
+  ]
+  const row: any = kbRow('agent://design/drawio/diagrammer.md', 'design_diagrammer', 'drawio', 'diagrammer', {
+    skills: ['style', 'editor', 'local'],
+  })
+  row._meta['io.kubed/agent'].skills = { style: 'skill://design/style/SKILL.md', editor: 'skill://design/editor/SKILL.md' }
+  expect(withOwnSkills(row, listed)._meta?.['io.kubed/agent'].skills).toEqual({
+    style: 'skill://design/drawio/style/SKILL.md',
+    editor: 'skill://design/editor/SKILL.md',
+  })
+  // A server that maps no skills still lists its own plugin's.
+  row._meta['io.kubed/agent'].skills = {}
+  expect(withOwnSkills(row, listed)._meta?.['io.kubed/agent'].skills).toEqual({ style: 'skill://design/drawio/style/SKILL.md' })
 })

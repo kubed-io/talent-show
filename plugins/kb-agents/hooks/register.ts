@@ -1,6 +1,5 @@
 import type { Register } from 'claude-code'
 import {
-  agentName,
   expandedPrompt,
   indexRows,
   indexUris,
@@ -9,6 +8,7 @@ import {
   type Listed,
   type Options,
   LIST_RESOURCES,
+  offeredAgents,
   persistedPath,
   promptRef,
   type PromptRef,
@@ -18,6 +18,8 @@ import {
   servedSkills,
   servesNamespace,
   toSpec,
+  typeNames,
+  withOwnSkills,
 } from './agents.ts'
 import {
   BASH_HINT,
@@ -40,11 +42,12 @@ import {
   folderUris,
   inMessages,
   matching,
+  offeredRules,
   type Rule,
   ruleKey,
   ruleOf,
-  ruleRows,
   rulesReport,
+  sameRule,
   settledAfter,
   touchedPaths,
 } from './rules.ts'
@@ -63,10 +66,10 @@ import { qualified, servedSkill, skillAnswer, unknownSkill } from './skills.ts'
 const connected = new Set<string>()
 // Each server's listed URIs at its last load: where a skill file may be read.
 const listings = new Map<string, Listed[]>()
-// The agent types registered, and the server each came from. First server wins a name.
-const roster = new Map<string, string>()
-// The index each registered type was listed in, as `<server> <index URI>`.
-const sources = new Map<string, string>()
+// Each server's agents, as its last load that read their indexes found them.
+const agentsByServer = new Map<string, Found[]>()
+// The agent registered under each type name.
+const roster = new Map<string, Found>()
 // Servers whose listing was still empty when the start stopped waiting.
 const unlisted = new Set<string>()
 let started = false
@@ -77,6 +80,9 @@ let registering: Promise<unknown> = Promise.resolve()
 // rules it skipped then.
 const rulesByServer = new Map<string, Rule[]>()
 const skippedRules = new Map<string, string[]>()
+// The rules that have gone to the model, as `<server> <URI>`: such a rule keeps its place when the
+// same one loads later from another, whose addresses would make it look new.
+const placedRules = new Set<string>()
 // Settles, never failing, when every load's rule walk begun so far has ended.
 let rulesLoaded: Promise<void> = Promise.resolve()
 // A sent block's mark: the uuid of its context's newest message when it went out, or UNREAD when
@@ -100,8 +106,8 @@ const POLL_MS = 250
 const QUIET_MS = 2000
 // How long the start waits on Claude Code's answers to its registers.
 const REGISTER_WAIT_MS = 3000
-// How many folders down from a namespace's rule index the walk goes.
-const RULE_DEPTH = 4
+// How many folders down from a namespace's agent or rule index the walk goes.
+const FOLDER_DEPTH = 4
 
 // A tool's answer as text, read from its file when it was too long to come back whole. Core
 // sets `text`; a hook that answers gives only its `result`.
@@ -129,6 +135,12 @@ async function listServer($: any, server: string): Promise<Listed[]> {
 // under `-p` the start can come first. Not an answer from any server, so it is waited out.
 function toolMissing(err: unknown): boolean {
   return /no tool named/.test((err as Error)?.message ?? '')
+}
+
+// A server Claude Code provides itself (`claude-artifacts`) connects and has tools, but isn't
+// among the servers whose resources can be listed.
+function clientsOwn(server: string, err: unknown): boolean {
+  return ((err as Error)?.message ?? '').includes(`Server "${server}" not found`)
 }
 
 // Waits, up to `ms`, for the resource tools to arrive with the first server that serves resources.
@@ -168,8 +180,10 @@ async function passOn($: any, r: any) {
 }
 
 type Found = { row: Row; markdown: string; server: string; index: string; skills: Record<string, string | undefined> }
-// `indexed`: the indexes read this time, as `<server> <index URI>`. Only these can say an agent is gone.
-type Loaded = { found: Found[]; problems: string[]; listed: string[]; indexed: string[]; rules: Map<string, ServerRules> }
+// `indexed`: the namespaces' own indexes read this time. Only these can say an agent is gone.
+// `failed`: the folders' indexes and the files below them that didn't read.
+type ServerAgents = { found: Found[]; indexed: string[]; failed: string[] }
+type Loaded = { agents: Map<string, ServerAgents>; problems: string[]; rules: Map<string, ServerRules> }
 type ServerRules = { rules: Rule[]; skipped: string[] }
 
 // The served skills an agent preloads, each read from the server that serves the agent.
@@ -183,83 +197,95 @@ async function readSkills($: any, server: string, row: Row): Promise<Record<stri
   return out
 }
 
+// What `read` makes of each file row below an index, in the index's order, its folders' after its
+// own; undefined when the index didn't read. Everything on one level is read side by side. A
+// folder an index listed must be there, so one that doesn't read is handed to `missed`.
+async function walk<T>(
+  $: any,
+  server: string,
+  index: string,
+  read: (row: Row) => Promise<T | undefined>,
+  missed: (index: string, err: Error) => void,
+  depth = 0,
+): Promise<T[] | undefined> {
+  let text: string
+  let rows: Row[]
+  try {
+    text = await readResource($, server, index)
+    rows = indexRows(text) // an error body read as text is no index
+  } catch (err) {
+    if (depth > 0) missed(index, err as Error)
+    return undefined
+  }
+  const folders = depth < FOLDER_DEPTH ? folderUris(text) : []
+  const [here, below] = await Promise.all([
+    Promise.all(rows.map(read)),
+    Promise.all(folders.map(folder => walk($, server, folder, read, missed, depth + 1))),
+  ])
+  return [...here, ...below.flat()].filter(x => x !== undefined) as T[]
+}
+
+const folderProblem = (index: string, server: string, err: Error) =>
+  `${index.replace(/\/_index\.json$/, '')} (${server}): ${err.message}`
+
 // One server's rules: each rule index its listing points at, down its folders, then each rule
 // file. Undefined when no rule index read, or a folder below one didn't, so a server
 // reconnecting keeps the rules it had.
 async function loadRules($: any, o: Options, server: string, uris: string[], problems: string[]) {
-  let read = false
   let complete = true
-  const walk = async (index: string, depth: number): Promise<(Rule | { skipped: string })[]> => {
-    let text: string
-    try {
-      text = await readResource($, server, index)
-      indexRows(text) // an error body read as text is no index
-    } catch (err) {
-      // Only a namespace's top index may be missing: a folder an index listed must be there.
-      if (depth > 0) {
-        complete = false
-        problems.push(`${index.replace(/\/_index\.json$/, '')} (${server}): ${(err as Error).message}`)
-      }
-      return []
-    }
-    if (depth === 0) read = true
-    const [here, below] = await Promise.all([
-      Promise.all(
-        ruleRows(text).map(async row => {
-          try {
-            return [ruleOf(row, server, await readResource($, server, row.uri))]
-          } catch (err) {
-            problems.push(`${ruleKey(row)} (${server}): ${(err as Error).message}`)
-            return []
-          }
-        }),
-      ),
-      depth < RULE_DEPTH ? Promise.all(folderUris(text).map(f => walk(f, depth + 1))) : [],
-    ])
-    return [...here.flat(), ...below.flat()]
+  const missed = (index: string, err: Error) => {
+    complete = false
+    problems.push(folderProblem(index, server, err))
   }
-  const walked = await Promise.all(indexUris(uris, 'rule').filter(i => inScope(o, i)).map(i => walk(i, 0)))
-  if (!read || !complete) return undefined
-  const out: ServerRules = { rules: [], skipped: [] }
-  const seen = new Set<string>()
-  for (const r of walked.flat()) {
-    if ('skipped' in r) out.skipped.push(r.skipped)
-    else if (!seen.has(r.key)) {
-      seen.add(r.key)
-      out.rules.push(r)
+  const read = async (row: Row) => {
+    try {
+      return ruleOf(row, server, await readResource($, server, row.uri))
+    } catch (err) {
+      problems.push(`${ruleKey(row)} (${server}): ${(err as Error).message}`)
+      return undefined
     }
+  }
+  const indexes = indexUris(uris, 'rule').filter(i => inScope(o, i))
+  const walked = await Promise.all(indexes.map(index => walk($, server, index, read, missed)))
+  if (!complete || walked.every(w => w === undefined)) return undefined
+  const out: ServerRules = { rules: [], skipped: [] }
+  for (const r of walked.flat()) {
+    if (!r) continue
+    if ('skipped' in r) out.skipped.push(r.skipped)
+    else out.rules.push(r)
   }
   return out
 }
 
-// One listed server's agents and rules: each index its listing points at, then each file.
-async function loadServer($: any, o: Options, server: string, uris: string[]) {
-  const found: Found[] = []
-  const problems: string[] = []
-  const indexed: string[] = []
-  const indexes = indexUris(uris).filter(i => inScope(o, i))
-  const rules = o.rules ? loadRules($, o, server, uris, problems) : undefined
-  await Promise.all(
+// One server's agents, found as its rules are.
+async function loadAgents($: any, o: Options, server: string, rows: Listed[], problems: string[]): Promise<ServerAgents> {
+  const out: ServerAgents = { found: [], indexed: [], failed: [] }
+  const missed = (index: string, err: Error) => {
+    out.failed.push(index)
+    problems.push(folderProblem(index, server, err))
+  }
+  const indexes = indexUris(rows.map(r => r.uri)).filter(i => inScope(o, i))
+  const walked = await Promise.all(
     indexes.map(async index => {
-      let rows: Row[]
-      try {
-        rows = indexRows(await readResource($, server, index))
-      } catch {
-        return // not every namespace serves agents, and a read can fail while a server reconnects
-      }
-      indexed.push(`${server} ${index}`)
-      for (const row of rows) {
-        if (o.agents.length && !o.agents.includes(row.name)) continue
+      const read = async (listed: Row): Promise<Found | undefined> => {
+        if (o.agents.length && ![listed.name, typeNames(listed)[0]].some(name => o.agents.includes(name ?? ''))) return undefined
         try {
-          const markdown = await readResource($, server, row.uri)
-          found.push({ row, markdown, server, index, skills: await readSkills($, server, row) })
+          const row = withOwnSkills(listed, rows)
+          const [markdown, skills] = await Promise.all([readResource($, server, row.uri), readSkills($, server, row)])
+          return { row, markdown, server, index, skills }
         } catch (err) {
-          problems.push(`${row.name} (${server}): ${(err as Error).message}`)
+          out.failed.push(listed.uri)
+          problems.push(`${listed.name} (${server}): ${(err as Error).message}`)
+          return undefined
         }
       }
+      const found = await walk($, server, index, read, missed)
+      if (found) out.indexed.push(index) // not every namespace serves agents
+      return found ?? []
     }),
   )
-  return { found, problems, indexed, rules: await rules }
+  out.found = walked.flat()
+  return out
 }
 
 // Lists each server until it answers with resources, then loads it; each server on its own, so
@@ -269,7 +295,7 @@ async function loadServer($: any, o: Options, server: string, uris: string[]) {
 // has come in for QUIET_MS. Returns what it found and the servers still unlisted.
 async function loadServers($: any, o: Options, servers: string[], waitMs: number) {
   const wanted = [...new Set(servers)].filter(s => !o.servers.length || o.servers.includes(s))
-  const loaded: Loaded = { found: [], problems: [], listed: [], indexed: [], rules: new Map() }
+  const loaded: Loaded = { agents: new Map(), problems: [], rules: new Map() }
   const left: string[] = []
   const begun = await $.clock.now()
   const clock = { deadline: begun + waitMs, lastNew: begun }
@@ -284,14 +310,18 @@ async function loadServers($: any, o: Options, servers: string[], waitMs: number
   return { ...loaded, unlisted: left }
 }
 
-// Every server's rules by key, a key going to the server that connected first.
-function currentRules(): Rule[] {
-  const byKey = new Map<string, Rule>()
-  for (const server of new Set([...connected, ...rulesByServer.keys()])) {
-    for (const rule of rulesByServer.get(server) ?? []) if (!byKey.has(rule.key)) byKey.set(rule.key, rule)
-  }
-  return [...byKey.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+// What each server gave, in the order they connected.
+function inOrder<T>(byServer: ReadonlyMap<string, T[]>): T[] {
+  return [...new Set([...connected, ...byServer.keys()])].flatMap(server => byServer.get(server) ?? [])
 }
+
+const placeKey = (rule: Rule) => `${rule.server} ${rule.uri}`
+
+function allRules() {
+  return offeredRules(inOrder(rulesByServer), rule => placedRules.has(placeKey(rule)))
+}
+
+const currentRules = (): Rule[] => allRules().rules
 
 async function pollServer(
   $: any,
@@ -307,6 +337,7 @@ async function pollServer(
       rows = await listServer($, server)
     } catch (err) {
       if (!toolMissing(err)) {
+        if (clientsOwn(server, err) && !o.servers.includes(server)) return
         loaded.problems.push(`${server}: ${(err as Error).message}`)
         return
       }
@@ -315,12 +346,12 @@ async function pollServer(
     const uris = rows.map(r => r.uri)
     if (uris.length) {
       listings.set(server, rows)
-      loaded.listed.push(server)
       if (indexUris(uris).length) clock.lastNew = await $.clock.now()
-      const { found, problems, indexed, rules } = await loadServer($, o, server, uris)
-      loaded.found.push(...found)
-      loaded.problems.push(...problems)
-      loaded.indexed.push(...indexed)
+      const [agents, rules] = await Promise.all([
+        loadAgents($, o, server, rows, loaded.problems),
+        o.rules ? loadRules($, o, server, uris, loaded.problems) : undefined,
+      ])
+      loaded.agents.set(server, agents)
       if (rules) loaded.rules.set(server, rules)
       return
     }
@@ -333,43 +364,56 @@ async function pollServer(
   }
 }
 
-// One register per agent, a name another server already gave skipped. A server listed again
-// drops the agents it no longer serves, which agent.offer then withholds. Claude Code answers a
-// register only once the session binds, so nothing here is timed.
+// The agents of this load beside the ones it proves nothing about: a namespace whose index didn't
+// read or wasn't listed (a server reconnecting), a folder or a file that failed.
+function keepAgents(server: string, { found, indexed, failed }: ServerAgents) {
+  const unread = (uri: string) => failed.some(f => uri === f || uri.startsWith(f.replace(/_index\.json$/, '')))
+  const kept = (agentsByServer.get(server) ?? []).filter(a => !indexed.includes(a.index) || unread(a.row.uri))
+  agentsByServer.set(server, [...kept, ...found])
+}
+
+const leftOut = (kind: string, copies: string[]) =>
+  copies.length ? [`${kind} left out as duplicates: ${copies.join('; ')}`] : []
+
+// One register per agent offered that this load read, or that takes another's place. One no
+// server serves any more leaves the roster, which agent.offer then withholds. Claude Code answers
+// a register only once the session binds, so nothing here is timed.
 async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> {
-  const now: string[] = []
   const problems = [...loaded.problems]
-  // Withheld only when its own index was read again without it. A read that failed, or a listing
-  // that came back without the namespace (a server reconnecting), proves nothing: it stays.
-  const indexed = new Set(loaded.indexed)
-  const served = new Set(loaded.found.map(f => `kb-agents:${agentName(f.row.name)}`))
-  for (const [type, source] of sources) {
-    if (indexed.has(source) && !served.has(type)) {
-      roster.delete(type)
-      sources.delete(type)
-    }
-  }
+  for (const [server, agents] of loaded.agents) keepAgents(server, agents)
+  const { types, duplicates } = offeredAgents(inOrder(agentsByServer), roster)
+  for (const type of roster.keys()) if (!types.has(type)) roster.delete(type)
   let toolNames = new Set<string>()
   try {
     toolNames = new Set((await $.tool.list()).map((t: any) => t.name))
   } catch {
     // no tool list: bare tool names stay as written
   }
-  for (const { row, markdown, server, index, skills } of loaded.found) {
-    const type = `kb-agents:${agentName(row.name)}`
-    const owner = roster.get(type)
-    if (owner && owner !== server) continue
+  for (const [type, agent] of types) {
+    if (roster.get(type) === agent) continue
+    const { row, markdown, server, skills } = agent
     try {
-      const { agent } = await $.agent.register(toSpec(row, markdown, server, o, { toolNames, skills }))
-      roster.set(agent, server)
-      sources.set(agent, `${server} ${index}`)
-      now.push(`${agent} (${server})`)
+      await $.agent.register({ ...toSpec(row, markdown, server, o, { toolNames, skills }), name: type })
+      roster.set(type, agent)
     } catch (err) {
       problems.push(`${row.name} (${server}): ${(err as Error).message}`)
     }
   }
-  const rules = o.rules ? rulesReport(currentRules(), [...skippedRules.values()].flat()) : 'rules: off'
-  return [`${now.length} agents: ${now.join(', ') || 'none'}`, rules, ...problems].join('\n')
+  const from = (type: string) => `kb-agents:${type} (${roster.get(type)?.server})`
+  const now = [...types.keys()].filter(type => roster.has(type)).sort().map(from)
+  const rules = allRules()
+  return [
+    `${now.length} agents: ${now.join(', ') || 'none'}`,
+    ...leftOut('agents', duplicates.map(d => `${d.row.uri} (${d.server}) is ${from(d.type)}`)),
+    o.rules ? rulesReport(rules.rules, [...skippedRules.values()].flat()) : 'rules: off',
+    ...leftOut(
+      'rules',
+      rules.duplicates.map(({ rule, of }) =>
+        `${rule.uri} (${rule.server}) ${sameRule(rule, of) ? 'is' : 'has the name of'} ${of.key} (${of.server})`,
+      ),
+    ),
+    ...problems,
+  ].join('\n')
 }
 
 // Ends with `p`, or REGISTER_WAIT_MS after it began if that is sooner: a walk that hangs holds
@@ -479,7 +523,9 @@ async function capped($: any, p: Promise<unknown>) {
 // comes while a server is still loading gets its rules, but waits no longer than the start does.
 async function alwaysOn($: any): Promise<string[]> {
   await capped($, rulesLoaded)
-  return alwaysBlocks(currentRules())
+  const rules = currentRules()
+  for (const rule of rules) if (rule.kind === 'always') placedRules.add(placeKey(rule))
+  return alwaysBlocks(rules)
 }
 
 // Every block a context could hold: what a resumed conversation or a fork may have already.
@@ -496,6 +542,7 @@ async function addPathRules($: any, o: Options, e: any, next: any, r: any) {
     if (!rules.some(rule => rule.kind === 'paths')) return r
     const [root, cwd] = await Promise.all([$.session.root(), $.session.cwd()])
     const hits = matching(rules, root, touchedPaths(e.tool, e, cwd))
+    for (const rule of hits) placedRules.add(placeKey(rule))
     const blocks = hits.length ? await fresh($, hits.map(block), e.agentId, ruleBlocks(rules)) : []
     return blocks.length ? { ...r, context: [...(r.context ?? []), ...blocks] } : r
   } catch (err) {
@@ -542,12 +589,14 @@ function schemes(): Set<string> {
   return servedSchemes([...[...listings.values()].flat().map(r => r.uri), ...learned.keys()])
 }
 
+const agentServers = () => [...roster.values()].map(agent => agent.server)
+
 // The server learned for it, else those whose listing serves its top folder, else every server
 // that served agents, else every connected one.
 async function fetchResource($: any, uri: string): Promise<{ text: string; via: string }> {
   const top = topKey(uri)
   const listed = [...listings].filter(([, rows]) => rows.some(r => under(top, r.uri))).map(([s]) => s)
-  const order = [lookup(learned, uri), ...listed, ...new Set(roster.values()), ...connected]
+  const order = [lookup(learned, uri), ...listed, ...agentServers(), ...connected]
   const problems: string[] = []
   for (const server of new Set(order.filter((s): s is string => !!s))) {
     try {
@@ -566,7 +615,7 @@ async function fetchResource($: any, uri: string): Promise<{ text: string; via: 
 async function readPrompt($: any, ref: PromptRef): Promise<string> {
   const listed = [...listings].filter(([, rows]) => rows.some(r => servesNamespace(r.uri, ref))).map(([s]) => s)
   const problems: string[] = []
-  for (const server of new Set([...listed, ...roster.values(), ...connected])) {
+  for (const server of new Set([...listed, ...agentServers(), ...connected])) {
     try {
       return await readResource($, server, ref.uri)
     } catch (err) {
@@ -829,6 +878,6 @@ export const register: Register = (on, options) => {
 
   // A type can't be unregistered: one no server serves any more is withheld from the model.
   on('agent.offer', async ($, e, next) =>
-    e.agent.startsWith('kb-agents:') && !roster.has(e.agent) ? { isOffered: false } : next(e),
+    e.agent.startsWith('kb-agents:') && !roster.has(e.agent.slice('kb-agents:'.length)) ? { isOffered: false } : next(e),
   )
 }

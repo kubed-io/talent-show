@@ -36,14 +36,6 @@ export function folderUris(text: string): string[] {
     .map((r) => `${r.uri}/_index.json`)
 }
 
-// A folder's index lists its own `_index.md` too, and the folders below it: neither is a rule.
-export function ruleRows(text: string): Row[] {
-  return rows(text).filter(
-    (r): r is Row =>
-      typeof r?.name === 'string' && typeof r?.uri === 'string' && /\/[^/_][^/]*\.md$/.test(r.uri),
-  )
-}
-
 // Settles, never failing, once both have: an earlier load's walk may end after a later one's.
 export function settledAfter(earlier: Promise<unknown>, later: Promise<unknown>): Promise<void> {
   const settled = (p: Promise<unknown>) => p.then(() => {}, () => {})
@@ -106,6 +98,61 @@ export function alwaysBlocks(rules: readonly Rule[]): string[] {
       total += size
       return block(r)
     })
+}
+
+// What a server writes for a plugin's file, and the name, `<plugin>:<skill>`, it leaves as it was
+// where the library doesn't have that plugin.
+const LINK = /(?:[a-z][a-z0-9.-]*\+)?(?:skill|agent|prompt|rule):\/\/[^\s()<>[\]"'`]+|\b[a-z][a-z0-9-]*:[a-z0-9][\w./-]*/g
+
+// An address from its namespace down. A gateway writes its target before the scheme, and in a
+// skill's address as the first folder. A name reads as its plugin's own library would serve it.
+function segments(uri: string, target: string): string[] {
+  if (!uri.includes('://')) {
+    const [plugin = '', path = ''] = uri.split(':')
+    return [plugin, ...(path.includes('/') ? path : `${path}/SKILL.md`).split('/')]
+  }
+  const parts = uri.replace(/^[^:]*:\/\//, '').split('/')
+  return target && /^skill:/.test(uri) && parts[0] === target ? parts.slice(1) : parts
+}
+
+// Whether two addresses are one plugin's one file: a plugin's own library serves it at
+// `<plugin>/<path>`, any other at `<library>/<plugin>/<path>`.
+function samePlace(a: string[], b: string[]): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a]
+  const tail = (parts: string[], n: number) => parts.slice(-n).join('/')
+  if (short.length < long.length) return long.length === short.length + 1 && tail(long, short.length) === short.join('/')
+  return a.join('/') === b.join('/') || (a.length > 2 && tail(a, a.length - 1) === tail(b, b.length - 1))
+}
+
+// Whether two servers' rules are one plugin's one file. A rule's row doesn't name its plugin, so
+// this goes by what is certain: when it applies, the end of its address, and its text, where only
+// the addresses in the links may differ, and each must end alike too.
+export function sameRule(a: Rule, b: Rule): boolean {
+  if (a.kind !== b.kind || a.globs.join('\n') !== b.globs.join('\n')) return false
+  const target = (r: Rule) => /^([^:+]+)\+/.exec(r.uri)?.[1] ?? ''
+  const [ta, tb] = [target(a), target(b)]
+  if (!samePlace(segments(a.uri, ta), segments(b.uri, tb))) return false
+  if (a.text.replace(LINK, '<>') !== b.text.replace(LINK, '<>')) return false
+  const linksB = b.text.match(LINK) ?? []
+  return (a.text.match(LINK) ?? []).every((link, i) => samePlace(segments(link, ta), segments(linksB[i] ?? '', tb)))
+}
+
+// The rules to apply, in name order, out of all that every server serves, in the order the
+// servers connected: one for each name and for each plugin's file. The place the model already
+// has it from wins (`placed`), then its plugin's own library, then the first server.
+export function offeredRules(
+  all: readonly Rule[],
+  placed: (rule: Rule) => boolean = () => false,
+): { rules: Rule[]; duplicates: { rule: Rule; of: Rule }[] } {
+  const rank = (r: Rule) => (placed(r) ? 0 : segments(r.uri, '').length === 2 ? 1 : 2)
+  const rules: Rule[] = []
+  const duplicates: { rule: Rule; of: Rule }[] = []
+  for (const rule of [...all].sort((a, b) => rank(a) - rank(b))) {
+    const of = rules.find((r) => r.key === rule.key || sameRule(r, rule))
+    if (of) duplicates.push({ rule, of })
+    else rules.push(rule)
+  }
+  return { rules: rules.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)), duplicates }
 }
 
 export function rulesReport(rules: readonly Rule[], skipped: readonly string[]): string {
