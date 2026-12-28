@@ -57,6 +57,22 @@ something to say, never to fill the grid.
 router of tables → one page. A third read below that is only for deep work, such as one hunt lane of
 an audit.
 
+## A skill, a sub-skill or a page
+
+A plugin offers an agent only its top-level folders as skills. Everything below is found by following a
+link, so depth hides a page from the agents that do not need it, and the links in two routers let it be
+reached from both sides. Billing on AWS is one page with two ways in: `cost` → AWS, and `aws` → cost.
+
+| Make it | When | It costs |
+|---|---|---|
+| A skill | a person would ask for it by itself: "audit this account", "why did the bill jump" | its description, in every agent's context, always |
+| A sub-skill: a folder with a router of its own | one job on one provider needs several pages, as the audit on AWS does | one more read |
+| A page under `references/` | only some readers of the skill need it | nothing until it is opened |
+| A line in the router | every reader needs it, or missing it does harm | every reader's context |
+
+A vendor's skill is a leaf: our router says when to use it, what it gets wrong for us and what to do
+where the library does not have it.
+
 ## Which kind of resource
 
 | Kind | Use it for | Here |
@@ -80,6 +96,7 @@ plugins/cloud/
   skills/
     security/  today's cloud-audit, moved whole: SKILL.md, references/, scripts/, aws/, evals/
     diagnose/  SKILL.md, references/aws-ecs.md, references/kubernetes.md, evals/
+    cost/      SKILL.md, evals/, a page per provider where the vendor's skill leaves a gap
     aws/       SKILL.md, references/, evals/
     azure/     SKILL.md
     gcp/       SKILL.md

@@ -19,7 +19,7 @@
 | Term | Definition | Synonyms | In the code |
 |---|---|---|---|
 | **provider** | company whose cloud an account is in: AWS, Azure or GCP | | the folder and skill `aws`, `azure`, `gcp` |
-| **job** | piece of work a person asks for whose method is the same on every provider | topic | the folder and skill `security`, `diagnose` |
+| **job** | piece of work a person asks for whose method is the same on every provider | topic | the folder and skill `security`, `diagnose`, `cost` |
 | **platform** | thing a job is done on that is not a provider, such as Kubernetes | | `references/kubernetes.md` |
 | **kind of service** | group of services that do one thing, such as queues or databases | tool | `<provider>/references/<kind>.md` |
 | **fact** | statement an agent acts on: a command, a limit, a cause, a rule | | |
@@ -30,6 +30,7 @@
 |---|---|---|---|
 | **page** | Markdown file of the plugin that an agent reads | | any `.md` but an eval's |
 | **router** | page that opens a skill and leads to its other pages | | `SKILL.md` |
+| **sub-skill** | crossing with a router and pages of its own, reached from its job's router and never offered by itself | | `security/aws/SKILL.md` |
 | **home** | the one page that states a fact in full | owner, source of truth | |
 | **crossing** | page about a job on one provider or platform | | `security/aws/`, `diagnose/references/aws-ecs.md` |
 | **entry** | page an agent can reach with no link: a router, a prompt, an agent or a rule | | |
@@ -78,6 +79,20 @@ the provider's skill, and in its page for the kind of service when it is about o
 Behavioural · reviewed.
 
 **RULE-5.** *Nothing Empty Rule.* A page may be added only if it states a fact no other page states.\
+Behavioural · reviewed.
+
+**RULE-17.** *Skill or Page Rule.* A folder may be a skill of its own only if a person would ask for
+what it does without naming another skill first. Anything else must be a page of the skill that leads
+to it, since every skill's description is read by every agent, wanted or not.\
+Behavioural · reviewed.
+
+**RULE-18.** *Meat Below Rule.* A router must hold what every reader of the skill needs: the method,
+the choice of the next page and the few facts that prevent harm. What only some readers need must be
+on a page the router leads to.\
+Behavioural · reviewed.
+
+**RULE-19.** *Both Routers Rule.* A vendor skill that serves a job on one provider must be named, with
+when to use it, by the job's router or crossing and by the provider's router.\
 Behavioural · reviewed.
 
 ### Rule set: links
@@ -136,6 +151,11 @@ Advice of optionality.
 platform that manages an account.\
 Advice of permission.
 
+**ADV-3.** *Grow Advice.* A crossing may start as one page and become a sub-skill when it needs several.
+A crossing that would only point at a vendor skill need not be written: the row in the router names the
+vendor skill itself.\
+Advice of permission.
+
 ## System
 
 **Parts**
@@ -154,6 +174,7 @@ Advice of permission.
 | SYS-10 | prompts | prompts: audit, hunt, posture, verify, report; diagnose *(proposed)* | cloud plugin | `commands/` |
 | SYS-11 | account-safety | rule *(proposed)* | cloud plugin | `rules/account-safety.md` |
 | SYS-12 | link check | script | cloud plugin | `scripts/check_links.py` |
+| SYS-14 | cost | job skill *(proposed)* | cloud plugin | `skills/cost` |
 | SYS-13 | cloud library | mcp-kb library: the plugin first, then the vendor skills | — | the server's config |
 
 **Ports**
@@ -188,6 +209,10 @@ evidence for each statement and with what it did not look at.
 **CLD-7.** *Audit kept.* The audit's method, pages, prompts and agents must work under the new names as
 they did under the old.
 
+**CLD-9.** *(proposed)* *Cost.* `cost` must lead an agent from a question about spend to an answer that
+names its period, its account and its source, on each provider. Refines CLD-3 for a job whose provider
+pages are mostly the vendors' own skills.
+
 **CLD-8.** *(proposed)* *Worth its context.* Each skill must make an agent do better on its cases than
 an agent without it.
 
@@ -200,4 +225,5 @@ an agent without it.
 | [CLD-5](#requirements) | Right account | SYS-4, SYS-5, SYS-6, SYS-11 | the provider skills' `evals` (test) | RULE-12 | *(proposed)* |
 | [CLD-6](#requirements) | Explorer | SYS-8 | a run against stand-ins (demonstration) | RULE-11, RULE-12 | *(proposed)* |
 | [CLD-7](#requirements) | Audit kept | SYS-2, SYS-7, SYS-10 | `check_links.py`; the audit's `evals` (test) | — | built |
+| [CLD-9](#requirements) | Cost | SYS-14 | `skills/cost/evals` (test) | RULE-19 | *(proposed)* |
 | [CLD-8](#requirements) | Worth its context | SYS-3 to SYS-6 | runs with and without the skill (test) | — | *(proposed)* |

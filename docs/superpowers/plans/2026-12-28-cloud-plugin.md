@@ -123,6 +123,22 @@ By Anthropic's skill-creator skill, whose case layout the audit's evals already 
   Task 2 on each.
 - [ ] Commit: `cloud: the azure and gcp skills, from the vendors' docs`.
 
+### Task 4b: the `cost` skill
+
+**Makes true:** CLD-9, CLD-8 for it; RULE-17 to RULE-19.
+
+**Files:** `plugins/cloud/skills/cost/SKILL.md`, a page per provider only where the vendor's skill
+leaves something to say, `evals/`.
+
+- [ ] Baseline: "why did our bill jump last month?" with a stand-in `aws` whose cost data holds a
+  one-off charge, a credit that hides growth, and a month that is not over. Each Cost Explorer
+  request is billed, so the stand-in counts them.
+- [ ] The router holds the method: the period and what is excluded, compare like with like, group by
+  service and then by account, find the change before the reason, say what each request costs. Its
+  provider table leads to `aws-billing-and-cost-management` and Azure's `cost-analysis`, each "if the
+  library has it", with the plain commands for when it does not. The provider routers point back.
+- [ ] Commit: `cloud: the cost skill, one method over each provider's billing data`.
+
 ### Task 5: the explorer, the diagnoser, the prompt and the rule
 
 **Makes true:** CLD-6, RULE-12, RULE-14.
