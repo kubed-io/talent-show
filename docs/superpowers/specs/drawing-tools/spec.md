@@ -71,11 +71,11 @@ Carry IDs and Gaps, in that order.\
 Behavioural · checked.
 
 **RULE-4.** *Vendor First Rule.* Where the tool's vendor serves a guide that says it, a tool skill must link to the
-guide and must not repeat it. The same holds for a skill that the vendor publishes, named as "if the library has it".\
+guide and must not repeat it. The plugin must not serve a copy of it either.\
 Behavioural · reviewed.
 
 **RULE-5.** *Both Ways Rule.* A notation's page must link to `drawing-tools` and must not link to one tool. Each tool skill
-must link to the shared pages and to the notations that it draws.\
+must link to the shared pages and to the notations that it draws. A vendor's guide is linked one way: it can't link back.\
 Behavioural · checked.
 
 **RULE-13.** *Not Known Rule.* A tool skill must state only what the tool's research shows that a model

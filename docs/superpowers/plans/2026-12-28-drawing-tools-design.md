@@ -99,11 +99,9 @@ by what is connected.
   change. A stub skill for each would sit in the listing of every session. *Cost:* a link from outside breaks, so the changelog has the table of old and new.
 - **The draw.io plugin stays, small.** Its library has a gateway of its own beside the live editor, and kb-agents offers only the agents at the
   top of a library. So it keeps a `diagrammer` that loads the same skill, and its prompts under their names.
-- **The vendor's own skills come first.** Lucid publishes a plugin with 18 skills, under the MIT licence
-  ([lucid-mcp-server](https://github.com/lucidsoftware/lucid-mcp-server), read at `696335c`): cloud architecture, BPMN, code, flowcharts, ERDs, keeping a drawing in step
-  with its source, and more. We serve or install it beside ours at a pinned commit, "if the library has it", as `cloud` does with the vendors' cloud skills. So
-  `lucid/` is one page, a bridge: which of their skills for which kind, where the spec ID goes, what to add for the look to match, SysML, and care with other people's documents.
-  *Cost:* their text changes without us, so the pin moves only after somebody has read the difference.
+- **Where a vendor teaches its tool, we only point there** (Dr K). Lucid's server serves 11 guides and documents its own script calls, and Lucid publishes
+  [18 skills](https://github.com/lucidsoftware/lucid-mcp-server) besides. So `lucid/` is one short page: read the server's `lucid://skills/readme` first, which guide for which kind, and the few things
+  that are ours. We don't serve, pin or copy Lucid's skills. *Cost:* the link goes one way, since a third party won't link back to us.
 - **Link to a vendor's guide, never copy it.** Dr K wants the Lucid part light: how to use the real server and learn from it. Lucid's server ships its own guides for layout, flowcharts, swimlanes and cloud shapes, and a check for
   BPMN. Our page says when to read which, and what to add for the look to match.
 - **Research first, and only the difference is written.** For each tool we find out what models know without help, hold it

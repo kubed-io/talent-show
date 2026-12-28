@@ -63,7 +63,7 @@ the tool's name, lists the elements and relations. A script compares the list wi
 One subagent per tool, one after the other. **First: does the vendor publish skills of its own?** Lucid does, and jgraph has one for draw.io. Where there are, read them
 whole, and the question becomes what a model still gets wrong *with* them. Then the first test above, then the vendor's docs for the gaps only.
 
-- [ ] Lucid first, since it is wanted first. Its plugin: which skills we want, a security read of each, what they cost in words (cloud architecture 6,700, BPMN 5,100), and where they pull against our look. Then the script calls for shapes, lines, containers, data fields, BPMN and UML; what its own guides (`lucid://skills`) say already; what needs a paid feature or a library; what an edit does while a person has the document open. SysML has no shapes of its own: which ones stand in?
+- [ ] Lucid first, since it is wanted first, and briefly: which of its guides answers what, and what none of them says. Then only for that: the script calls for shapes, lines, containers, data fields, BPMN and UML; what its own guides (`lucid://skills`) say already; what needs a paid feature or a library; what an edit does while a person has the document open. SysML has no shapes of its own: which ones stand in?
 - [ ] Mermaid: which kinds it has, which symbols of BPMN, UML and SysML are missing, which kinds are marked experimental, what differs between the renderers people use (GitHub, VS Code, Lucid, draw.io), what breaks a label.
 - [ ] PlantUML: the same, and what needs Graphviz, how to steer its layout, the C4 and cloud icon libraries and whether they load without the internet.
 - [ ] draw.io: only what its skills state today and models know anyway, so that the move can drop it.
@@ -89,11 +89,10 @@ whole, and the question becomes what a model still gets wrong *with* them. Then 
 
 **Makes true:** SYS-5, DRW-10, and DRW-7 and DRW-8 for Lucid.
 
-- [ ] The bridge page under the seven headings, from the research page: Lucid's own skills and guides by name, and only what they leave out.
-- [ ] The chosen skills of Lucid at a pinned commit in the `modeling` library. This is what [#72](https://github.com/kubed-io/talent-show/issues/72) asks for in the marketplace.
+- [ ] One short page under the seven headings, mostly links: the server's own guides and documentation, and only what they leave out (the spec ID, our look, SysML, care with other people's documents).
 - [ ] How to save the page as a drawing list. The spec's check takes that list as `--diagram`, beside a `.drawio` file (DRW-3 for Lucid), and names false stops, shapes without a name and shapes in two containers (DRW-10).
 - [ ] A case that edits an existing page: add one thing, and everything else must be as it was.
-- [ ] Runs three ways: with nothing, with Lucid's skills, with Lucid's skills and ours. Ours must beat the second, or it goes.
+- [ ] Runs with the server alone, and with the server and our page. A line that changes nothing goes.
 
 ## Task 6: Mermaid and PlantUML
 
@@ -150,7 +149,7 @@ Not in this repository, and each needs Dr K's word:
 
 ## Log
 
-- 2026-12-28: Dr K saw that Lucid embeds skills. Its server serves 11 guides, and its public repository has a Claude plugin with 18 skills. Our part shrinks to a bridge.
+- 2026-12-28: Dr K saw that Lucid embeds skills. Its server serves 11 guides, and its public repository has a Claude plugin with 18 skills. Dr K: point there, keep `modeling` light, and serve none of it ourselves.
 - 2026-12-28: the same workspace read one real drawing as a picture and as data. Its lessons are in the design, and gave RULE-15, RULE-16 and DRW-10.
 - 2026-12-28: a workspace that documents a customer's infrastructure in Lucid said what it needs, in this order: a thin Lucid skill, a check from a
   neutral list, a cloud architecture kind, a drift report, SysML in Lucid. It has no use for BPMN or state machines now. Dr K's idea that a
