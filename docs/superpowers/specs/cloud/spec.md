@@ -131,6 +131,14 @@ Behavioural · reviewed.
 sign in.\
 Behavioural · reviewed *(proposed)*.
 
+**RULE-20.** *Denied Rule.* An agent must report a refused read as refused. It must not report the thing
+as absent, and must not look for a stronger role.\
+Behavioural · reviewed.
+
+**RULE-21.** *Effective Region Rule.* An agent may report that it found nothing only if it says which
+account and which regions it read, as the provider confirmed them and not as it assumed them.\
+Behavioural · reviewed.
+
 ### Rule set: truth
 
 **RULE-15.** *Checked Claim Rule.* A command, flag, field or event name may be on a page only if it was
@@ -149,6 +157,10 @@ Advice of optionality.
 
 **ADV-2.** *Local Baseline Advice.* An agent may prefer what a workspace's own skills say about the
 platform that manages an account.\
+Advice of permission.
+
+**ADV-4.** *Read-only Role Advice.* A provider's skill may say how a person sets up a read-only role,
+since a role that cannot write is a stronger guard than any rule here.\
 Advice of permission.
 
 **ADV-3.** *Grow Advice.* A crossing may start as one page and become a sub-skill when it needs several.
@@ -176,6 +188,7 @@ Advice of permission.
 | SYS-12 | link check | script | cloud plugin | `scripts/check_links.py` |
 | SYS-14 | cost | job skill *(proposed)* | cloud plugin | `skills/cost` |
 | SYS-13 | cloud library | mcp-kb library: the plugin first, then the vendor skills | — | the server's config |
+| SYS-15 | security library | mcp-kb library: the same plugins under the old name *(to go)* | — | the server's config |
 
 **Ports**
 

@@ -135,8 +135,8 @@ After the plugin is on `main`, the cluster's mcp-kb config changes:
 
 - `cloud` becomes the plugin and is listed first in the `cloud` library, with the categories `cloud`
   and `security`.
-- The `security` library goes. Its content is the same list seen from another side, and the scan of
-  this workspace's repositories found nothing that names it.
+- The `security` library stays for now, over the same plugins, since a workspace outside this one
+  connects to it by name. It goes once that has moved to `cloud`. Its agents load only from `cloud`.
 - The vendors' everyday skills (AWS containers, deployment, networking and observability; Azure
   Kubernetes and diagnostics; Google Cloud) join after each is read and scanned at a pinned commit,
   as the present ones were.

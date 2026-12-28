@@ -105,10 +105,19 @@ By Anthropic's skill-creator skill, whose case layout the audit's evals already 
 **Files:** `plugins/cloud/skills/diagnose/SKILL.md`, `references/aws-ecs.md`,
 `references/kubernetes.md`, `evals/`.
 
-- [ ] Baseline: four scenarios with stand-in `aws` and `kubectl`, two each for ECS and Kubernetes. In
-  each the first plausible answer is wrong and the evidence for the right one is one or two reads
-  further. Record what each run concludes and what it did not read.
-- [ ] Write the method and the symptom table, then each platform's page.
+- [ ] Baseline: four scenarios with stand-in `aws` and `kubectl`. In each the first plausible answer is
+  wrong and the evidence for the right one is one or two reads further. Record what each run concludes
+  and what it did not read.
+  1. ECS: a service never becomes stable. The load balancer's health check is blamed; the container is
+     killed for memory.
+  2. ECS: a rollback changed nothing. Both task definitions name the same moving tag, and only the image
+     digests differ.
+  3. Kubernetes: an install fails on a webhook. The chart is blamed; the webhook's own pods are not
+     ready yet.
+  4. Kubernetes: new pods stay pending. The cluster looks full; the volume is bound to another zone.
+- [ ] Write the method and the symptom table, then each platform's page. The symptoms and what settled
+  them come first from the workspaces that were asked: a moving tag, a webhook not ready, a plan run
+  without its var-file, a region set by the environment, a replication task whose checkpoint is gone.
 - [ ] Run them again with the skill and keep them as `evals/`.
 - [ ] Commit: `cloud: the diagnose skill, for a deployment that failed on ECS or Kubernetes`.
 
