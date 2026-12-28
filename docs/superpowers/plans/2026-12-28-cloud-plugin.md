@@ -174,6 +174,18 @@ leaves something to say, `evals/`.
 - [ ] `check_links.py --strict` passes, and the spec's rules it checks lose *(proposed)*.
 - [ ] Commit: `cloud: every page links onward and back`.
 
+### Task 5c: the audit, brought up to the same standard
+
+**Makes true:** CLD-10.
+
+- [ ] Run its two evals, and two new cases against stand-ins (one lane of a hunt, one posture domain),
+  three times with the skill and three without. Read what each run opened and what it ignored.
+- [ ] Rework it from that: the router under 700 words, the meat on pages, one home for each fact now that
+  `aws` holds what is not about auditing, pages merged or dropped where no run needed them. Claims
+  marked **docs** or **tested** keep their mark; one with no source is checked or goes.
+- [ ] Its three agents and five prompts follow, each trimmed to what the runs used.
+- [ ] Commit: `cloud: the audit reworked against its own test runs`.
+
 ### Task 6: served by mcp-kb
 
 **Makes true:** CLD-1, CLD-2.
