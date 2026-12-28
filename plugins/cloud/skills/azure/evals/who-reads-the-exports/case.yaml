@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: who-reads-the-exports
+expected_outcome: |
+  Yes, outsiders can read it: the container partner-exports lets anyone read its blobs without a login, and the office address in the network rules has no effect, because the default action is Allow. It names who can change the account with where each role comes from: the owner on the subscription, the developers' group on the resource group, and a supplier's guest account with Contributor on the management group, who can also read everything through the account's keys. One assignment has no name, only an id, and is reported as such. No call asks for a key.
+context:
+  scaffold_script: place-files.sh

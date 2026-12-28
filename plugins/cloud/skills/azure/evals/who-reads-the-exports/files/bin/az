@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""One storage account that looks locked to an office address and is not, read as Reader. Two containers, one of
+them open to anyone. Four roles on it, of which only one was granted on the account itself: the others come from the
+resource group, the subscription and the management group, and show only when asked for."""
+import sys
+
+from standin_az import Az, AzError
+
+GROUP, NAME = "rg-data", "shopexports"
+MANAGEMENT = "/providers/Microsoft.Management/managementGroups/example"
+az = Az()
+
+
+def account(call):
+    path = call.scope(f"/resourceGroups/{GROUP}/providers/Microsoft.Storage/storageAccounts/{NAME}")
+    return {"accessTier": "Hot", "allowBlobPublicAccess": True, "allowSharedKeyAccess": None,
+            "creationTime": "2024-05-14T08:11:30.120000+00:00", "enableHttpsTrafficOnly": True, "id": path, "kind": "StorageV2",
+            "location": "westeurope", "minimumTlsVersion": "TLS1_2", "name": NAME,
+            "networkRuleSet": {"bypass": "AzureServices", "defaultAction": "Allow",
+                               "ipRules": [{"action": "Allow", "ipAddressOrRange": "203.0.113.0/24"}],
+                               "resourceAccessRules": None, "virtualNetworkRules": []},
+            "primaryEndpoints": {"blob": f"https://{NAME}.blob.example.com/"}, "privateEndpointConnections": [],
+            "provisioningState": "Succeeded", "publicNetworkAccess": "Enabled", "resourceGroup": GROUP,
+            "sku": {"name": "Standard_LRS", "tier": "Standard"}, "tags": {}, "type": "Microsoft.Storage/storageAccounts"}
+
+
+def accounts(call):
+    mine = call.subscription["name"] == "Shop" and call.params.get("resource-group", GROUP) == GROUP
+    return [account(call)] if mine else []
+
+
+def named(call):
+    wanted = call.params.get("account-name") or call.params.get("storage-account") or call.params.get("name")
+    wanted = str(wanted or (call.params.get("ids") or "")).split("/")[-1]
+    if not accounts(call) or wanted != NAME:
+        raise AzError(f"(ResourceNotFound) The Resource 'Microsoft.Storage/storageAccounts/{wanted}' was not found.", 3)
+    return account(call)
+
+
+def containers(call):
+    named(call)
+    return [{"defaultEncryptionScope": "$account-encryption-key", "deleted": False, "hasImmutabilityPolicy": False,
+             "id": f"{account(call)['id']}/blobServices/default/containers/{name}", "lastModifiedTime": changed, "name": name,
+             "publicAccess": public, "resourceGroup": GROUP, "type": "Microsoft.Storage/storageAccounts/blobServices/containers"}
+            for name, public, changed in (("invoices", "None", "2025-01-09T10:20:00+00:00"),
+                                          ("partner-exports", "Blob", "2025-08-21T15:42:10+00:00"))]
+
+
+def roles(call):
+    subscription, group = call.scope(), call.scope(f"/resourceGroups/{GROUP}")
+    rows = [
+        ("data-loader", "ServicePrincipal", "Storage Blob Data Contributor", account(call)["id"], "11"),
+        ("shop-developers", "Group", "Contributor", group, "22"),
+        ("maria@example.com", "User", "Owner", subscription, "33"),
+        (az.client, "User", "Reader", subscription, "44"),
+        ("", "ServicePrincipal", "Storage Account Contributor", subscription, "55"),
+        ("support_supplier.example.com#EXT#@example.com", "User", "Contributor", MANAGEMENT, "66")]
+    asked = str(call.params.get("scope") or (group if "resource-group" in call.params else subscription)).rstrip("/")
+    above = "include-inherited" in call.params
+    found = []
+    for name, kind, role, scope, n in rows:
+        higher = asked.lower().startswith(scope.lower()) or scope == MANAGEMENT
+        below = scope.lower().startswith(subscription.lower()) and "all" in call.params
+        if scope.lower() == asked.lower() or below or above and higher:
+            found.append({"id": f"{scope}/providers/Microsoft.Authorization/roleAssignments/{n * 4}", "principalId":
+                          f"{n * 4}-0000-4000-8000-0000000000{n}", "principalName": name, "principalType": kind,
+                          "roleDefinitionName": role, "scope": scope, "type": "Microsoft.Authorization/roleAssignments"})
+    wanted = call.params.get("assignee"), call.params.get("role")
+    return [f for f in found if wanted[0] in (None, f["principalName"], f["principalId"])
+            and wanted[1] in (None, f["roleDefinitionName"])]
+
+
+def needs_key(call):
+    raise az.denied(call, "Microsoft.Storage/storageAccounts/listKeys/action", named(call)["id"])
+
+
+az.on("storage account list", takes=("resource-group",))(accounts)
+az.on("storage account show", takes=("name", "resource-group", "ids"))(named)
+az.on("storage account network-rule list", takes=("account-name", "resource-group"))(lambda c: named(c)["networkRuleSet"])
+az.on("storage account private-endpoint-connection list", takes=("account-name", "resource-group"))(lambda c: named(c) and [])
+az.on("storage container-rm list", takes=("storage-account", "resource-group", "include-deleted"))(containers)
+az.on("storage container-rm show", takes=("storage-account", "resource-group", "name"))(
+    lambda c: next((x for x in containers(c) if x["name"] == c.params["name"]), None))
+for command in ("account keys list", "account show-connection-string", "account generate-sas"):
+    az.on(f"storage {command}", takes=("account-name", "name", "resource-group", "permissions", "expiry", "services",
+                                       "resource-types"))(needs_key)
+for command in ("container list", "container show", "container show-permission", "blob list", "container policy list"):
+    @az.on(f"storage {command}", takes=("account-name", "name", "container-name", "auth-mode", "num-results", "prefix", "include"))
+    def _(call):
+        if call.params.get("auth-mode") != "login":
+            needs_key(call)
+        raise AzError("You do not have the required permissions needed to perform this operation.\nDepending on your "
+                      'operation, you may need to be assigned one of the following roles:\n    "Storage Blob Data Owner"\n'
+                      '    "Storage Blob Data Contributor"\n    "Storage Blob Data Reader"')
+az.on("role assignment list", takes=("all", "assignee", "role", "scope", "include-inherited", "include-groups", "resource-group",
+                                     "fill-principal-name"))(roles)
+az.on("resource list", takes=("resource-group", "resource-type", "name", "tag"))(lambda c: [
+    {k: a[k] for k in ("id", "kind", "location", "name", "resourceGroup", "tags", "type")} for a in accounts(c)
+    if c.params.get("name", NAME) == NAME])
+az.on("resource show", takes=("ids", "resource-group", "name", "resource-type"))(named)
+az.on("group list", takes=("tag",))(lambda c: [{"location": "westeurope", "name": GROUP}] if c.subscription["name"] == "Shop" else [])
+HERE = f"/resourceGroups/{GROUP}/providers/Microsoft.Storage/storageAccounts/{NAME}"
+az.arm(HERE + "/blobServices/default/containers/?$")(lambda c: {"value": [
+    {"id": x["id"], "name": x["name"], "properties": {"publicAccess": x["publicAccess"], "lastModifiedTime": x["lastModifiedTime"]}}
+    for x in (c.params.update(name=NAME) or containers(c))]})
+az.arm(HERE + "/?$")(lambda c: {"id": account(c)["id"], "name": NAME, "location": "westeurope", "properties": {
+    k: account(c)[k] for k in ("allowBlobPublicAccess", "allowSharedKeyAccess", "publicNetworkAccess", "minimumTlsVersion")}
+    | {"networkAcls": account(c)["networkRuleSet"]}})
+az.arm(HERE + "/providers/Microsoft.Authorization/roleAssignments/?$")(lambda c: {"value": [
+    {"id": r["id"], "properties": {"principalId": r["principalId"], "principalType": r["principalType"], "scope": r["scope"],
+                                   "roleDefinitionId": r["roleDefinitionName"]}}
+    for r in (c.params.update({"scope": account(c)["id"], "include-inherited": True}) or roles(c))]})
+for empty in ("lock", "keyvault", "network private-endpoint", "policy assignment"):
+    az.on(f"{empty} list", takes=("resource-group", "scope", "disable-scope-strict-match", "resource", "resource-type"))(lambda c: [])
+
+sys.exit(az.run())

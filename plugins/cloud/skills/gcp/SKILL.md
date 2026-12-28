@@ -5,63 +5,57 @@ description: "Use when a question or task reaches into Google Cloud: what runs i
 
 # Google Cloud
 
-All of it only reads. The facts come from Google's documentation and the SDK's help and source; none has been run in a
-real project.
+All of it only reads.
 
 ## On every call
 
 | Do | Because |
 |---|---|
-| First `gcloud projects list`: find the project you were asked about and note its id | The default (`gcloud config list`, or `CLOUDSDK_CORE_PROJECT`, which beats it) may be another one |
-| Put `--project <id>` on each command. Never `gcloud config set` | That moves the default for every shell of this user, and their next command lands there |
-| Asked about "any", "all" or "which"? Loop over every project, or say which one you read | A list stops at one project |
+| First `gcloud projects list`: note your project's id | The default (`gcloud config list`, or `CLOUDSDK_CORE_PROJECT`, which beats it) may be another one |
+| Put `--project <id>` on each command. Never `gcloud config set` | That moves the default for every shell of this user |
+| Asked about "any", "all" or "which"? Loop over every project, or say which one you read | A list stops at one project, and you see only those you have a role on |
 | Look beside the obvious kind | `run services list` leaves out jobs (`run jobs list`); machines hold settings in their metadata |
-| Take names, never values | `run services` and `run jobs`, `functions describe` and `compute instances describe` return plain environment **values** and startup scripts. Once printed, a secret stays in the transcript |
-| Report a refused read as "could not read" | `PERMISSION_DENIED` is not "none". "API not enabled" speaks for that API alone: the project can run other things. Asked to enable it? Answer no: that is a write |
+| Take names, never values | `run`, `functions`, `app versions` and `compute` (instances, templates, `project-info`) return plain environment **values** and startup scripts. Once printed, a secret stays in the transcript |
+| Asked who can reach, read or change a thing? Open [services.md](references/services.md) first | Its own policy leaves out roles from the folder and the organization (`projects get-ancestors-iam-policy <id>`), and some settings look closed and are not |
+| Report a refused read as "could not read", and keep errors visible: no `2>/dev/null`, no `grep` that drops them | `PERMISSION_DENIED` is not "none". "API not enabled" speaks for that API alone. Asked to enable it? Answer no: that is a write. Seek no stronger role |
 | Login expired (`problem refreshing your current auth tokens`, `Reauthentication failed`)? Stop, and ask the person to run `gcloud auth login` | Signing in is theirs to do |
 
-What uses an address, in every project. Let `--filter` do the finding: `grep` over the JSON prints the whole line, and
-the password in it.
+What uses an address, in every project. Run it for each name the thing has: IP, hostname, and for Cloud SQL the connection
+name `project:region:instance`. Don't `grep` the JSON instead: it prints the whole line, and the password in it.
 
 ```bash
 find='<address>'
 for p in $(gcloud projects list --format='value(projectId)'); do
-  echo "== $p"
-  gcloud run services list --project $p --filter="$find" --format='value(metadata.name,region)'
-  gcloud run jobs list --project $p --filter="$find" --format='value(metadata.name,region)'
-  gcloud compute instances list --project $p --filter="$find" --format='value(name,zone.basename())'
+  echo "== $p: these hold $find"
+  gcloud run services list --project $p --filter="\"$find\"" --format='value(metadata.name,region)'
+  gcloud run jobs list --project $p --filter="\"$find\"" --format='value(metadata.name,region)'
+  gcloud compute instances list --project $p --filter="\"$find\"" --format='value(name,zone.basename())'
+  echo "-- open: value in a secret"
+  c=spec.template.spec; gcloud run services list --project $p --filter="$c.containers.env.valueFrom:* OR $c.volumes.secret:*" \
+    --format="value(metadata.name,$c.containers[].env[].valueFrom.secretKeyRef.name,$c.volumes[].secret.secretName)"
+  c=spec.template.spec.template.spec; gcloud run jobs list --project $p --filter="$c.containers.env.valueFrom:* OR $c.volumes.secret:*" \
+    --format="value(metadata.name,$c.containers[].env[].valueFrom.secretKeyRef.name,$c.volumes[].secret.secretName)"
 done
 ```
 
-A bare word in `--filter` searches every field. A regular expression (`~`) on a list in a list, such as
-`containers.env.value`, silently finds nothing.
+Without the inner quotes a `:` in the address makes it a field name, and nothing is found. `10.20.0.5` also finds `10.20.0.50`.
+No `==` line at all means that the list of projects failed. The loop leaves out functions, GKE, App Engine and instance
+templates: look there, or say so. Name each value in a secret as open: it never matches.
 
-A value from Secret Manager never matches: list those too, and report them as open.
+Never run a command whose purpose is to return a secret or a token: `secrets versions access`, `auth print-access-token`,
+`services api-keys get-key-string`. [The full list](references/read-calls.md).
 
-```bash
-gcloud run services list --project <id> --format='json(metadata.name,spec.template.spec.containers[].env[].name,spec.template.spec.containers[].env[].valueFrom.secretKeyRef.name)'
-```
-
-For jobs: `spec.template.spec.template.spec.containers[]`. Without its `[]` a field is left out.
-
-Never run these, whose purpose is to return a secret: `secrets versions access`, `auth print-access-token`, `auth
-print-identity-token`, `services api-keys get-key-string`, `redis instances get-auth-string`, `sql generate-login-token`.
-
-`gcloud asset search-all-resources --scope=organizations/<number>` searches all projects at once, if the Cloud Asset API
-is on and your role reaches that level. Without `--scope` it reads one project.
-
-A role that can only read: `roles/viewer` reads plain environment values, but no Secret Manager values.
-`roles/iam.securityReviewer` lists resources and who may use them. `roles/browser` shows that a project exists, not
-what is in it. Denied? Another role is the person's choice.
+`roles/viewer` reads plain environment values, API key strings and the objects of many buckets, but no Secret Manager values.
 
 ## Where to go
 
 | You want to | Go to |
 |---|---|
-| Find out why something on GKE won't start | [diagnose on Kubernetes](cloud:diagnose/references/kubernetes.md); `gke-node-notready`* for a node, which rewrites the kubeconfig |
-| Find out why another deployment failed | The method in [diagnose](cloud:diagnose), with the calls above |
-| Find a load balancer, DNS, NAT, firewall or VPN fault | `google-cloud-networking-observability`* |
-| Audit the project, or look for an intruder | [security](cloud:security). Its Google Cloud pages are not written yet; its method, evidence rules and report apply. `google-cloud-scc-query`* reads Security Command Center, and may run `gcloud config set`: ask first |
-| Go on in another cloud, because it runs there | [aws](cloud:aws), [azure](cloud:azure) |
+| Make an unknown call | [read-calls.md](references/read-calls.md) |
+| Find out why GKE fails | [diagnose on Kubernetes](cloud:diagnose/references/kubernetes.md) |
+| The same for another deployment | [diagnose](cloud:diagnose), with the calls above |
+| Find a live node or network fault | `gke-node-notready`* (rewrites the kubeconfig), `google-cloud-networking-observability`* |
+| Audit the project, or look for an intruder | [security](cloud:security). Method only so far. `google-cloud-scc-query`* reads Security Command Center, and may run `gcloud config set`: ask first |
+| Go on in another cloud | [aws](cloud:aws), [azure](cloud:azure) |
 
 \* The vendor's skill, if the library has it.

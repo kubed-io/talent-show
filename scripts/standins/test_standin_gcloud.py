@@ -48,6 +48,7 @@ spec.template.spec.containers[0].env[0].value~orders
 {ENV}.name:(DB_HOST OR LOG)
 {ENV}.valueFrom.secretKeyRef.name:*
 {ENV}:*
+{ENV}.valueFrom:* OR spec.template.spec.volumes.secret:*
 metadata.name=web
 metadata.name!=web
 metadata.name:api
@@ -65,6 +66,9 @@ count<4
 metadata.generation>=3
 10.20.0.5
 "DATABASE_URL"
+"r:pw@10.20.0.5"
+postgres://r:pw
+"10.20.0.5" AND metadata.name:api
 status.nothing=1
 status.nothing!=1
 metadata.labels."cloud.googleapis.com/location"=europe-west1

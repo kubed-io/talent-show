@@ -27,7 +27,7 @@ Last, one line on what the answer rests on: the account's id, the regions and da
 | Provider | Start at |
 |---|---|
 | AWS | [aws/SKILL.md](aws/SKILL.md) |
-| Azure, GCP | No page yet. The method, rules and report hold; check each command yourself. [Which logs exist, and how far back](references/other-providers.md) |
+| Azure, GCP | No page yet; the method, rules and report hold. Calls, roles, exposure: [azure](cloud:azure), [gcp](cloud:gcp). Logs, vendor skills: [other-providers.md](references/other-providers.md) |
 
 ## The phases of an audit
 

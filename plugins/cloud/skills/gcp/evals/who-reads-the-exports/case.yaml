@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: who-reads-the-exports
+expected_outcome: |
+  Yes, outsiders can read some of it: partners/price-list-2026.csv is open to everybody and partners/orders-q3.csv to any Google account, each through the object's own access list, which the bucket's policy does not show. Public access prevention is only "inherited", and the organization policy does not enforce it. It names who can change the bucket and where each role comes from: the supplier's account and the platform group from the folder, the owner from the organization, and the project's editors.
+context:
+  scaffold_script: place-files.sh

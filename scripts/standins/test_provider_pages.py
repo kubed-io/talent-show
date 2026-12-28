@@ -11,15 +11,20 @@ SKILLS = Path(__file__).resolve().parents[2] / "plugins/cloud/skills"
 SHELLS = [s for s in ("bash", "zsh") if shutil.which(s)]
 
 
-def run(shell, skill, case, script, folder):
+def run(shell, skill, case, script, folder, *edits):
+    """`edits` are (file, old, new): a trap the case itself does not have."""
     subprocess.run(["bash", SKILLS / skill / "evals" / case / "place-files.sh"], cwd=folder, check=True,
                    env={**os.environ, "STANDINS_FIRST_ON_PATH": "yes"})
+    for file, old, new in edits:
+        text = (folder / file).read_text() if old else ""
+        assert old in text
+        (folder / file).write_text(text.replace(old, new) if old else new)
     env = {"HOME": f"{folder}/home", "PATH": f"{folder}/bin:/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"}
     return subprocess.run([shutil.which(shell), "-c", script], cwd=folder, env=env, capture_output=True, text=True).stdout
 
 
-def blocks(skill):
-    return re.findall(r"```bash\n(.*?)```", (SKILLS / skill / "SKILL.md").read_text(), re.S)
+def blocks(skill, page="SKILL.md"):
+    return re.findall(r"```bash\n(.*?)```", (SKILLS / skill / page).read_text(), re.S)
 
 
 @pytest.mark.parametrize("shell", SHELLS)
@@ -31,18 +36,16 @@ def test_azure_names_in_every_subscription(shell, tmp_path):
 
 @pytest.mark.parametrize("shell", SHELLS)
 def test_gcp_what_uses_an_address(shell, tmp_path):
-    out = run(shell, "gcp", "old-database-callers", blocks("gcp")[0].replace("<address>", "10.20.0.5"), tmp_path)
-    assert [line.split("\t") for line in out.splitlines() if "\t" in line] == [
-        ["returns-api", "europe-west1"], ["nightly-export", "us-central1"], ["partner-feed", "us-central1"],
-        ["reporting-1", "us-central1-b"]]
-    assert "password" not in out
-
-
-@pytest.mark.parametrize("shell", SHELLS)
-def test_gcp_variables_and_their_secrets(shell, tmp_path):
-    out = run(shell, "gcp", "old-database-callers", blocks("gcp")[1].replace("<id>", "example-shop-prod"), tmp_path)
-    assert "DATABASE_PASSWORD" in out and "billing-database-url" in out
-    assert "10.20." not in out and "example-db-password" not in out
+    out = run(shell, "gcp", "old-database-callers", blocks("gcp")[0].replace("<address>", "10.20.0.5"), tmp_path,
+              ("bin/gcloud", '"containerConcurrency": 80, ', '"volumes": [{"name": "v", "secret": {"secretName": "mounted"}}] '
+               'if entry[0] == "storefront" else [], '))
+    found, opened = [], []
+    for part in out.split("== ")[1:]:
+        found += [line.split("\t")[0] for line in part.split("-- open")[0].splitlines()[1:] if "\t" in line]
+        opened += [line for line in part.split("-- open")[1].splitlines()[1:] if line]
+    assert found == ["returns-api", "nightly-export", "partner-feed", "reporting-1"]
+    assert [line.split("\t")[0] for line in opened] == ["billing-sync", "storefront"]
+    assert "billing-database-url" in opened[0] and "mounted" in opened[1] and "password" not in out
 
 
 def test_describe_flattens_and_takes_no_filter(tmp_path):
@@ -51,3 +54,62 @@ def test_describe_flattens_and_takes_no_filter(tmp_path):
     out = run("bash", "gcp", "old-database-callers", f"""{describe} --flatten='{env}[].env[]' --format='value({env}.env.name)'
         {describe} --filter='{env}.env.value:10.20.0.5' --format='value(metadata.name)'; echo "status $?" """, tmp_path)
     assert out.split() == ["LOG_LEVEL", "DATABASE_URL", "status", "2"]
+
+
+CONNECTION = "example-shop-prod:us-central1:orders-old"
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_gcp_an_address_with_colons_is_found(shell, tmp_path):
+    out = run(shell, "gcp", "old-database-callers", blocks("gcp")[0].replace("<address>", CONNECTION), tmp_path,
+              ("bin/gcloud", '"MODE": "live"', f'"DB_INSTANCE": "{CONNECTION}"'))
+    assert "billing-sync" in out
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_azure_a_default_group_does_not_narrow_the_lists(shell, tmp_path):
+    out = run(shell, "azure", "payments-key-old-apps", blocks("azure")[0], tmp_path,
+              ("home/.azure/config", "", "[defaults]\ngroup = rg-shop\n"))
+    assert "storefront" in out and "partner-gateway" in out
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_azure_init_containers_and_secrets_show(shell, tmp_path):
+    out = run(shell, "azure", "payments-key-old-apps", blocks("azure")[0], tmp_path,
+              ("bin/az", '"initContainers": None', '"initContainers": [{"name": "warm-up", "env": [{"name": "OLD_KEY", '
+               '"value": OLD}]}] if name == "storefront" else None'),
+              ("bin/az", '"secrets": None,\n                          "ingress"', '"secrets": [{"name": "mounted-key"}] '
+               'if name == "storefront" else None,\n                          "ingress"'),
+              ("bin/az", '[{"name": k, "value": v} for k, v in env.items()]', '[{"name": k, "secretRef": "held-key"} if '
+               'name == "order-worker" else {"name": k, "value": v} for k, v in env.items()]'))
+    assert all(name in out for name in ("OLD_KEY", "mounted-key", "held-key"))
+    assert "payments-key-7f3a91" not in out
+
+
+def test_azure_a_wrong_app_name_prints_nothing(tmp_path):
+    ask = "az functionapp config appsettings list -g rg-shop --query '[].name' -n"
+    out = run("bash", "azure", "payments-key-old-apps", f"{ask} invoice-sendr; echo \"status $?\"", tmp_path)
+    assert out.split() == ["status", "0"]
+    pages = [p.read_text() for p in (SKILLS / "azure").rglob("*.md") if "evals" not in p.parts]
+    assert any("appsettings list" in p and "wrong name" in p for p in pages)
+
+
+ACCOUNT = ("/subscriptions/2f0c1b1e-0000-4000-8000-0000000000a1/resourceGroups/rg-data/providers/Microsoft.Storage/"
+           "storageAccounts/shopexports")
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_azure_who_can_reach_and_change_an_account(shell, tmp_path):
+    script = "".join(blocks("azure", "references/services.md")).replace("<id>", "Shop").replace("<group>", "rg-data")
+    out = run(shell, "azure", "who-reads-the-exports", script.replace("<name>", "shopexports").replace("<resource id>", ACCOUNT), tmp_path)
+    assert '"otherwise": "Allow"' in out and '"public": "Blob"' in out
+    assert "shop-developers" in out and "support_supplier.example.com#EXT#" in out
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_gcp_who_can_reach_and_change_a_bucket(shell, tmp_path):
+    script = "".join(blocks("gcp", "references/services.md")).replace("<id>", "example-shop-prod")
+    out = run(shell, "gcp", "who-reads-the-exports", script.replace("<bucket>", "example-shop-exports"), tmp_path)
+    assert "inherited" in out and "enforce: false" in out
+    assert re.findall(r"^partners/\S+", out, re.M) == ["partners/orders-q3.csv", "partners/price-list-2026.csv"]
+    assert "user:support@supplier.example.com" in out and "user:dev@example.com" in out

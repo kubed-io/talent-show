@@ -104,7 +104,10 @@ for command, wanted in (("functionapp", True), ("webapp", False)):
     for inner in ("appsettings", "connection-string"):
         @az.on(f"{command} config {inner} list", need=NAMED)
         def _(call, w=part, inner=inner):
-            raise az.denied(call, "Microsoft.Web/sites/config/list/action", one(call, w, site)["id"] + "/config/" + inner)
+            """The CLI swallows a 404 here: a wrong name prints nothing and ends well."""
+            here = [e for e in pick(call, w, site) if e["name"] == call.params["name"]]
+            if here:
+                raise az.denied(call, "Microsoft.Web/sites/config/list/action", here[0]["id"] + "/config/" + inner)
 
 
 @az.on("containerapp revision list", need=NAMED, takes=("all",))

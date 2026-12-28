@@ -4,6 +4,7 @@ The subscriptions are the ones in the run's own `~/.azure/azureProfile.json`, in
 `az account set` really changes that file, as the real one does for every shell of the user. A call with no
 answer here is refused the way Azure refuses a missing right, never answered with nothing.
 """
+import configparser
 import json
 import os
 import re
@@ -13,7 +14,7 @@ from pathlib import Path
 from standin import QueryError, log, query
 
 SHORT = {"-g": "resource-group", "-n": "name", "-o": "output", "-s": "subscription", "-l": "location",
-         "-q": "graph-query", "-h": "help", "-i": "ids"}
+         "-q": "graph-query", "-u": "url", "-m": "method", "-h": "help", "-i": "ids"}
 GLOBAL = {"subscription", "output", "query", "only-show-errors", "debug", "verbose", "help"}
 SWITCHES = {"only-show-errors", "debug", "verbose", "help", "all", "refresh", "show-secrets", "show-values",
             "include-groups", "include-inherited", "yes"}
@@ -37,13 +38,14 @@ class Call:
 class Az:
     def __init__(self, client="reader@example.com", expired=()):
         self.client, self.expired = client, set(expired)
-        self.answers = {}
+        self.answers, self.paths = {}, []
+        self.on("rest", need=("url",), takes=("method", "uri", "headers", "resource"))(self.rest)
         self.file = Path(os.environ.get("AZURE_CONFIG_DIR") or Path.home() / ".azure") / "azureProfile.json"
         self.on("account show")(lambda c: self.account(c.subscription))
         self.on("account list", takes=("all", "refresh"))(lambda c: [self.account(s) for s in self.subscriptions()])
         self.on("account set", need=("subscription",))(self.switch)
         self.on("group list", takes=("tag",))(lambda c: [])
-        self.on("config get")(lambda c: [])
+        self.on("config get")(lambda c: [{"name": "group", "source": "config", "value": g}] if (g := self.group()) else [])
         self.on("version")(lambda c: {"azure-cli": "2.80.0", "azure-cli-core": "2.80.0", "extensions": {}})
 
     def on(self, command, need=(), takes=()):
@@ -51,6 +53,26 @@ class Az:
             self.answers[command] = (answer, set(need), GLOBAL | set(need) | set(takes))
             return answer
         return keep
+
+    def arm(self, pattern):
+        """An answer for `az rest --method get` on a path of the management API."""
+        def keep(answer):
+            self.paths.append((re.compile(pattern, re.I), answer))
+            return answer
+        return keep
+
+    def rest(self, call):
+        path = re.sub(r"^https://management\.azure\.com|\?.*$", "", str(call.params["url"]))
+        if str(call.params.get("method", "get")).lower() != "get":
+            raise AzError(str(self.denied(call, "write", path)), refused=True)
+        for pattern, answer in self.paths:
+            if pattern.search(path):
+                named = next((s for s in self.subscriptions() if s["id"] in path), None)
+                if not named:
+                    raise AzError("Not Found({\"error\":{\"code\":\"SubscriptionNotFound\"}})")
+                call.subscription = named
+                return answer(call)
+        raise AzError(str(self.denied(call, "read", path)), unsupported=True)
 
     # ------------------------------------------------------------ subscriptions
 
@@ -67,6 +89,12 @@ class Az:
             if entry["isDefault"] if not wanted else str(wanted).lower() in (entry["id"], entry["name"].lower()):
                 return entry
         raise AzError(f"The subscription of '{wanted}' doesn't exist in cloud 'AzureCloud'.")
+
+    def group(self):
+        """The default resource group: the environment beats the file, and an empty value there switches it off."""
+        config = configparser.ConfigParser()
+        config.read(self.file.parent / "config")
+        return os.environ.get("AZURE_DEFAULTS_GROUP", config.get("defaults", "group", fallback=""))
 
     def switch(self, call):
         kept = self.subscriptions()
@@ -136,6 +164,8 @@ class Az:
                 raise AzError(str(self.denied(call, f"{first}/write")), refused=True)
             raise AzError(str(self.denied(call, f"{'/'.join(words[:-1])}/read")), unsupported=True)
         answer, need, takes = self.answers[call.command]
+        if "resource-group" in takes and self.group():
+            call.params.setdefault("resource-group", self.group())
         missing = sorted(n for n in need if n not in call.params)
         if missing:
             raise AzError("the following arguments are required: " + ", ".join(f"--{n}" for n in missing), 2)

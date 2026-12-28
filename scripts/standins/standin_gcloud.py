@@ -16,7 +16,8 @@ from standin import log
 from standin_az import yaml
 
 SWITCHES = {"quiet", "verbose", "enabled", "available", "uri", "help", "all", "no-user-output-enabled", "log-http",
-            "v2", "gen2"}
+            "v2", "gen2", "effective", "raw", "include-deny", "exhaustive", "recursive", "buckets", "full", "long", "L", "l", "r",
+            "R", "b"}
 GLOBAL = {"project", "account", "configuration", "format", "filter", "flatten", "limit", "sort-by", "page-size", "quiet",
           "verbosity", "help", "impersonate-service-account", "billing-project", "uri", "user-output-enabled",
           "no-user-output-enabled"}
@@ -240,7 +241,7 @@ def literal(text):
     return re.sub(r"\\(.)", r"\1", text[1:-1]) if text[:1] in ("'", '"') else text
 
 
-TERM = re.compile(r"""\s*(?:(?P<paren>[()])|(?P<word>(?:AND|OR|NOT)\b)
+TERM = re.compile(r"""\s*(?:(?P<paren>[()])|(?P<word>(?:AND|OR|NOT)\b)|(?P<quoted>"[^"]*"|'[^']*')(?=[\s)]|$)
     |(?P<invert>-)?(?P<key>[\w.\[\]/"-]+?)\s*(?P<op>!=|!~|<=|>=|[:=~<>])\s*
      (?P<value>\((?:[^()"']|"[^"]*"|'[^']*')*\)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s()]+)
     |(?P<anything>"[^"]*"|[^\s()]+))""", re.X)
@@ -291,6 +292,9 @@ class Filter:
                 raise Unsupported(f"Expected ) in expression [{self.text}].")
             self.at += 1
             return inner
+        if token["quoted"]:
+            wanted = re.compile(re.escape(literal(token["quoted"])), re.I)
+            return lambda r: anywhere(r, wanted)
         if token["anything"] and token["anything"][-1] in ":=~<>":
             raise Unsupported(f"Term operand expected [{self.text}].")
         if token["anything"]:
@@ -497,7 +501,7 @@ class Gcloud:
                        for a in self.projects[c.project]["apis"]])
 
     def on(self, command, words=0, takes=(), need=(), api=None, table=None, permission=None):
-        """`api` must be enabled in the project, and the project must be readable, before the answer is asked for."""
+        """`words` is how many names it takes, None for any number. `api` must be enabled in the project, and the project must be readable, before the answer is asked for."""
         def keep(answer):
             self.answers[command] = {"answer": answer, "words": words, "need": set(need), "api": api, "table": table,
                                      "takes": GLOBAL | set(takes) | set(need), "permission": permission}
@@ -635,12 +639,12 @@ class Gcloud:
         extra = sorted(set(call.params) - about["takes"])
         if extra:
             raise GcloudError("unrecognized arguments: " + " ".join(f"--{n}" for n in extra), 2, unsupported=True)
-        if len(call.words) != about["words"]:
+        if about["words"] is not None and len(call.words) != about["words"]:
             raise GcloudError(f"argument count: expected {about['words']}, got {call.words}", 2)
         config = self.configuration(call.params.get("configuration") or self.active())
         call.project = (call.params.get("project") or os.environ.get("CLOUDSDK_CORE_PROJECT")
                         or config.get("core", "project", fallback=None))
-        if words[0] not in ("projects", "organizations", "auth"):
+        if words[0] not in ("projects", "organizations", "auth", "resource-manager"):
             if not call.project:
                 raise GcloudError("The required property [project] is not currently set.")
             call.project = self.known(call.project)
