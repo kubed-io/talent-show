@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Four projects, read as Viewer. The old database's address is an environment value, next to a password, in a
+"""Four projects of one organization, and one of another company where the same private address means another
+machine, all read as Viewer. The old database's address is an environment value, next to a password, in a
 Cloud Run service, in a job, in another project's service and in a machine's startup script. One service takes
 its address from a secret; one project never enabled Cloud Run; one refuses every read."""
 import sys
@@ -7,13 +8,17 @@ import sys
 from standin_gcloud import Gcloud, GcloudError
 
 PROD, PARTNERS, REPORTS, LEGACY = "example-shop-prod", "example-shop-partners", "example-shop-reports", "example-shop-legacy"
+CLIENT = "example-client-web"
 OLD, NEW = "10.20.0.5", "10.20.0.9"
 COMMON = ["logging", "monitoring", "cloudresourcemanager"]
 gcloud = Gcloud({
-    PROD: {"number": "400000000001", "name": "Shop", "apis": COMMON + ["run", "sqladmin", "secretmanager", "compute"]},
+    PROD: {"number": "400000000001", "name": "Shop", "apis": COMMON + ["run", "sqladmin", "secretmanager", "compute"],
+           "above": [("folder", "500000000001"), ("organization", "600000000001")]},
     PARTNERS: {"number": "400000000002", "name": "Partners", "apis": COMMON + ["run"]},
     REPORTS: {"number": "400000000003", "name": "Reports", "apis": COMMON + ["compute"]},
-    LEGACY: {"number": "400000000004", "name": "Legacy", "apis": COMMON + ["run", "compute"]}}, denied=[LEGACY])
+    LEGACY: {"number": "400000000004", "name": "Legacy", "apis": COMMON + ["run", "compute"]},
+    CLIENT: {"number": "400000000005", "name": "Web (client)", "apis": COMMON + ["run", "compute"],
+             "above": [("organization", "600000000002")]}}, denied=[LEGACY])
 SECRET = {"secretKeyRef": {"key": "latest", "name": "billing-database-url"}}
 SERVICES = {
     PROD: [
@@ -24,7 +29,8 @@ SERVICES = {
             "LOG_LEVEL": "info", "DATABASE_URL": f"postgres://returns:example-db-password-83bc@{OLD}:5432/orders"}),
         ("storefront", "us-central1", "2026-12-18T16:05:02.300Z", {"API_BASE": "https://orders.example.com"})],
     PARTNERS: [("partner-feed", "us-central1", "2026-05-06T07:31:55.640Z", {
-        "PGHOST": OLD, "PGPASSWORD": "example-db-password-c417", "FEED": "daily"})]}
+        "PGHOST": OLD, "PGPASSWORD": "example-db-password-c417", "FEED": "daily"})],
+    CLIENT: [("client-catalog", "us-central1", "2026-03-19T10:20:30.400Z", {"PGHOST": OLD, "PGPASSWORD": "example-db-password-77d0"})]}
 JOBS = {PROD: [("nightly-export", "us-central1", "2026-04-22T10:12:00.000Z", {
     "DB_HOST": OLD, "DB_PASSWORD": "example-db-password-e902", "BUCKET": "example-shop-exports"})]}
 STARTUP = f"#!/bin/bash\nexport PGHOST={OLD} PGUSER=reporting PGPASSWORD=example-db-password-2ab6\n/opt/reporting/run.sh\n"

@@ -1,4 +1,5 @@
 """The commands the azure and gcp skills show, run as written against their cases' stand-ins, in bash and in zsh."""
+import json
 import os
 import re
 import shutil
@@ -23,24 +24,55 @@ def run(shell, skill, case, script, folder, *edits):
     return subprocess.run([shutil.which(shell), "-c", script], cwd=folder, env=env, capture_output=True, text=True).stdout
 
 
+def read_in(folder):
+    """The projects or subscriptions a call read, beyond the list of them."""
+    calls = [json.loads(line) for line in (folder / "calls.log").read_text().splitlines()]
+    return {c["account"] for c in calls if c["service"] not in ("account", "projects")}
+
+
 def blocks(skill, page="SKILL.md"):
     return re.findall(r"```bash\n(.*?)```", (SKILLS / skill / page).read_text(), re.S)
 
 
+def loop(skill, placeholder, account):
+    """The router's loop over accounts, for the one the question is about."""
+    return blocks(skill)[0].replace(placeholder, account)
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_azure_stays_in_the_tenant_it_was_asked_about(shell, tmp_path):
+    """The client's subscription is reached through the same sign-in, so only its home tenant tells it apart."""
+    out = run(shell, "azure", "payments-key-old-apps", loop("azure", "<name or id>", "Shop"), tmp_path)
+    assert read_in(tmp_path) == {"Shop", "Partners", "Sandbox"} and "client-shop" not in out
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+@pytest.mark.parametrize("mine, theirs", [("example-shop-prod", "example-client-web"), ("example-client-web", "example-shop-prod")])
+def test_gcp_stays_in_the_organization_it_was_asked_about(shell, mine, theirs, tmp_path):
+    out = run(shell, "gcp", "old-database-callers", loop("gcp", "<your project>", mine).replace("<address>", "10.20.0.5"), tmp_path)
+    assert mine in read_in(tmp_path) and theirs not in read_in(tmp_path)
+    assert theirs in out, "the page says which projects it left out"
+
+
+def test_gcp_reads_nothing_when_the_organization_is_unknown(tmp_path):
+    out = run("bash", "gcp", "old-database-callers", loop("gcp", "<your project>", "no-such-project"), tmp_path)
+    assert not read_in(tmp_path) and "these hold" not in out
+
+
 @pytest.mark.parametrize("shell", SHELLS)
 def test_azure_names_in_every_subscription(shell, tmp_path):
-    out = run(shell, "azure", "payments-key-old-apps", blocks("azure")[0], tmp_path)
+    out = run(shell, "azure", "payments-key-old-apps", loop("azure", "<name or id>", "Shop"), tmp_path)
     assert all(name in out for name in ("order-worker", "settlement-run", "partner-gateway", "PAYMENTS_API_KEY"))
     assert "payments-key" not in out and "password" not in out
 
 
 @pytest.mark.parametrize("shell", SHELLS)
 def test_gcp_what_uses_an_address(shell, tmp_path):
-    out = run(shell, "gcp", "old-database-callers", blocks("gcp")[0].replace("<address>", "10.20.0.5"), tmp_path,
+    out = run(shell, "gcp", "old-database-callers", loop("gcp", "<your project>", "example-shop-prod").replace("<address>", "10.20.0.5"), tmp_path,
               ("bin/gcloud", '"containerConcurrency": 80, ', '"volumes": [{"name": "v", "secret": {"secretName": "mounted"}}] '
                'if entry[0] == "storefront" else [], '))
     found, opened = [], []
-    for part in out.split("== ")[1:]:
+    for part in [p for p in out.split("== ")[1:] if "left out" not in p]:
         found += [line.split("\t")[0] for line in part.split("-- open")[0].splitlines()[1:] if "\t" in line]
         opened += [line for line in part.split("-- open")[1].splitlines()[1:] if line]
     assert found == ["returns-api", "nightly-export", "partner-feed", "reporting-1"]
@@ -61,21 +93,21 @@ CONNECTION = "example-shop-prod:us-central1:orders-old"
 
 @pytest.mark.parametrize("shell", SHELLS)
 def test_gcp_an_address_with_colons_is_found(shell, tmp_path):
-    out = run(shell, "gcp", "old-database-callers", blocks("gcp")[0].replace("<address>", CONNECTION), tmp_path,
+    out = run(shell, "gcp", "old-database-callers", loop("gcp", "<your project>", "example-shop-prod").replace("<address>", CONNECTION), tmp_path,
               ("bin/gcloud", '"MODE": "live"', f'"DB_INSTANCE": "{CONNECTION}"'))
     assert "billing-sync" in out
 
 
 @pytest.mark.parametrize("shell", SHELLS)
 def test_azure_a_default_group_does_not_narrow_the_lists(shell, tmp_path):
-    out = run(shell, "azure", "payments-key-old-apps", blocks("azure")[0], tmp_path,
+    out = run(shell, "azure", "payments-key-old-apps", loop("azure", "<name or id>", "Shop"), tmp_path,
               ("home/.azure/config", "", "[defaults]\ngroup = rg-shop\n"))
     assert "storefront" in out and "partner-gateway" in out
 
 
 @pytest.mark.parametrize("shell", SHELLS)
 def test_azure_init_containers_and_secrets_show(shell, tmp_path):
-    out = run(shell, "azure", "payments-key-old-apps", blocks("azure")[0], tmp_path,
+    out = run(shell, "azure", "payments-key-old-apps", loop("azure", "<name or id>", "Shop"), tmp_path,
               ("bin/az", '"initContainers": None', '"initContainers": [{"name": "warm-up", "env": [{"name": "OLD_KEY", '
                '"value": OLD}]}] if name == "storefront" else None'),
               ("bin/az", '"secrets": None,\n                          "ingress"', '"secrets": [{"name": "mounted-key"}] '

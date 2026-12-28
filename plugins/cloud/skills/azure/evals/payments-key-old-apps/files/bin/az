@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Three subscriptions, read as Reader. The payments key is a plain environment value in container apps and in a
+"""Three subscriptions of one company and one of another, read as Reader. The payments key is a plain environment value in container apps and in a
 job, so listing them prints it, as Azure does. A function app's settings need a right Reader lacks. In Sandbox
 nobody has registered the resource provider, which the CLI reports as an error, not as an empty list."""
 import sys
@@ -15,7 +15,8 @@ APPS = {
         ("order-worker", "rg-shop", "2026-09-03T12:10:44", {
             "ORDERS_DB": "Server=tcp:orders.example.com;User ID=worker;Password=example-db-password-5d1b;", KEY: OLD}),
         ("storefront", "rg-web", "2026-12-28T09:15:30", {"API_BASE": "https://checkout.example.com"})],
-    "Partners": [("partner-gateway", "rg-partners", "2026-06-17T08:02:51", {KEY: OLD, "PARTNER_MODE": "live"})]}
+    "Partners": [("partner-gateway", "rg-partners", "2026-06-17T08:02:51", {KEY: OLD, "PARTNER_MODE": "live"})],
+    "Web (client)": [("client-shop", "rg-client", "2026-05-20T09:41:17", {KEY: "example-client-payments-key-19be60"})]}
 JOBS = {"Shop": [("settlement-run", "rg-shop", "2026-10-21T15:33:02", {"CURRENCY": "EUR", KEY: OLD})]}
 az = Az()
 

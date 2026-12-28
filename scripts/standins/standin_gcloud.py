@@ -483,7 +483,8 @@ class Call:
 
 
 class Gcloud:
-    """`projects` is {id: {"number": ..., "name": ..., "apis": [...]}}; `denied` names those that refuse reads."""
+    """`projects` is {id: {"number": ..., "name": ..., "apis": [...], "above": [(type, id), ...]}}, `above` from the
+    parent up to the organization; `denied` names those that refuse reads."""
 
     def __init__(self, projects, account="reader@example.com", denied=(), expired=False):
         self.projects, self.who, self.closed, self.expired = projects, account, set(denied), expired
@@ -492,6 +493,8 @@ class Gcloud:
         self.on("projects list", table="table(projectId,name,projectNumber)")(
             lambda c: [self.about(p) for p in self.projects])
         self.on("projects describe", words=1)(lambda c: self.about(self.known(c.words[0])))
+        self.on("projects get-ancestors", words=1, table="table(id,type)")(
+            lambda c: [{"id": i, "type": t} for t, i in [("project", self.known(c.words[0])), *self.above(self.known(c.words[0]))]])
         self.on("organizations list", table="table(displayName,name.segment():label=ID)")(lambda c: [])
         self.on("auth list", table="table(status,account)")(lambda c: [{"account": self.who, "status": "ACTIVE"}])
         self.on("services list", takes=("enabled", "available"), api="serviceusage",
@@ -508,9 +511,13 @@ class Gcloud:
             return answer
         return keep
 
+    def above(self, project):
+        return self.projects[project].get("above", [("organization", "600000000001")])
+
     def about(self, project):
-        found = self.projects[project]
+        found, (kind, parent) = self.projects[project], self.above(project)[0]
         return {"createTime": "2024-02-06T09:12:44.120Z", "lifecycleState": "ACTIVE", "name": found["name"],
+                "parent": {"id": parent, "type": kind},
                 "projectId": project, "projectNumber": found["number"]}
 
     def known(self, project):

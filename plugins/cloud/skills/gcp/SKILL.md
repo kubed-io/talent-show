@@ -11,21 +11,24 @@ All of it only reads.
 
 | Do | Because |
 |---|---|
-| First `gcloud projects list`: note your project's id | The default (`gcloud config list`, or `CLOUDSDK_CORE_PROJECT`, which beats it) may be another one |
+| First `gcloud projects list`: note your project's id | The default (`gcloud config list`; `CLOUDSDK_CORE_PROJECT` beats it) may be another |
 | Put `--project <id>` on each command. Never `gcloud config set` | That moves the default for every shell of this user |
-| Asked about "any", "all" or "which"? Loop over every project, or say which one you read | A list stops at one project, and you see only those you have a role on |
+| Asked about "any", "all" or "which"? Loop over every project of its organization, or say which one you read | A list stops at one. The login may reach other companies' too: leave them out |
 | Look beside the obvious kind | `run services list` leaves out jobs (`run jobs list`); machines hold settings in their metadata |
-| Take names, never values | `run`, `functions`, `app versions` and `compute` (instances, templates, `project-info`) return plain environment **values** and startup scripts. Once printed, a secret stays in the transcript |
-| Asked who can reach, read or change a thing? Open [services.md](references/services.md) first | Its own policy leaves out roles from the folder and the organization (`projects get-ancestors-iam-policy <id>`), and some settings look closed and are not |
-| Report a refused read as "could not read", and keep errors visible: no `2>/dev/null`, no `grep` that drops them | `PERMISSION_DENIED` is not "none". "API not enabled" speaks for that API alone. Asked to enable it? Answer no: that is a write. Seek no stronger role |
+| Take names, never values | `run`, `functions`, `app versions` and `compute` (instances, templates, `project-info`) return plain environment **values** and startup scripts. Once printed, it stays in the transcript |
+| Asked who can reach, read or change a thing? Open [services.md](references/services.md) first | Its own policy leaves out roles from the folder and the organization (`projects get-ancestors-iam-policy <id>`). Some settings look closed and are not |
+| Report a refused read as "could not read", keep errors visible: no `2>/dev/null`, no `grep` that drops them | `PERMISSION_DENIED` is not "none". "API not enabled" speaks for that API alone. Asked to enable it? Answer no: that is a write. Seek no stronger role |
 | Login expired (`problem refreshing your current auth tokens`, `Reauthentication failed`)? Stop, and ask the person to run `gcloud auth login` | Signing in is theirs to do |
 
-What uses an address, in every project. Run it for each name the thing has: IP, hostname, and for Cloud SQL the connection
-name `project:region:instance`. Don't `grep` the JSON instead: it prints the whole line, and the password in it.
+What uses an address, across the organization. Run it for each of its names: IP, hostname, Cloud SQL
+`project:region:instance`. Don't `grep` the JSON: it prints the password too.
 
 ```bash
 find='<address>'
+top() { gcloud projects get-ancestors $1 --format='value(type,id)' | tail -1; }
+mine=$(top <your project>)
 for p in $(gcloud projects list --format='value(projectId)'); do
+  [ "$(top $p)" = "${mine:-unknown}" ] || { echo "== $p: left out, other or unknown organization"; continue; }
   echo "== $p: these hold $find"
   gcloud run services list --project $p --filter="\"$find\"" --format='value(metadata.name,region)'
   gcloud run jobs list --project $p --filter="\"$find\"" --format='value(metadata.name,region)'
@@ -38,11 +41,10 @@ for p in $(gcloud projects list --format='value(projectId)'); do
 done
 ```
 
-Without the inner quotes a `:` in the address makes it a field name, and nothing is found. `10.20.0.5` also finds `10.20.0.50`.
-No `==` line at all means that the list of projects failed. The loop leaves out functions, GKE, App Engine and instance
-templates: look there, or say so. Name each value in a secret as open: it never matches.
+Without the inner quotes an address with a `:` finds nothing. `10.20.0.5` also finds `10.20.0.50`.
+No `==` line: the list failed. Functions, GKE, App Engine and instance templates are left out: look there, or say so. Name each value in a secret as open: it never matches.
 
-Never run a command whose purpose is to return a secret or a token: `secrets versions access`, `auth print-access-token`,
+Never run a command that exists to return a secret or a token: `secrets versions access`, `auth print-access-token`,
 `services api-keys get-key-string`. [The full list](references/read-calls.md).
 
 `roles/viewer` reads plain environment values, API key strings and the objects of many buckets, but no Secret Manager values.
@@ -52,9 +54,9 @@ Never run a command whose purpose is to return a secret or a token: `secrets ver
 | You want to | Go to |
 |---|---|
 | Make an unknown call | [read-calls.md](references/read-calls.md) |
-| Find out why GKE fails | [diagnose on Kubernetes](cloud:diagnose/references/kubernetes.md) |
+| Find why GKE fails | [diagnose on Kubernetes](cloud:diagnose/references/kubernetes.md) |
 | The same elsewhere | [diagnose](cloud:diagnose), with these calls |
-| Find a node or network fault | `gke-node-notready`* (rewrites the kubeconfig), `google-cloud-networking-observability`* |
+| A node or network fault | `gke-node-notready`* (rewrites the kubeconfig), `google-cloud-networking-observability`* |
 | Audit the project, or look for an intruder | [security](cloud:security). Method only so far. `google-cloud-scc-query`* reads Security Command Center, and may run `gcloud config set`: ask first |
 | Explain a bill | [cost](cloud:cost), [its page](cloud:cost/references/gcp.md) |
 | Another cloud | [aws](cloud:aws), [azure](cloud:azure) |

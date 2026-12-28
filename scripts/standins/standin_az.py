@@ -80,7 +80,7 @@ class Az:
         return json.loads(self.file.read_text())["subscriptions"]
 
     def account(self, entry):
-        return {"environmentName": "AzureCloud", "homeTenantId": entry["tenantId"], "id": entry["id"],
+        return {"environmentName": "AzureCloud", "homeTenantId": entry.get("homeTenantId", entry["tenantId"]), "id": entry["id"],
                 "isDefault": entry["isDefault"], "managedByTenants": [], "name": entry["name"], "state": "Enabled",
                 "tenantId": entry["tenantId"], "user": {"name": self.client, "type": "user"}}
 
