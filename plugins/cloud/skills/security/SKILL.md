@@ -1,5 +1,5 @@
 ---
-name: cloud-audit
+name: security
 description: "Use when asked to audit, review or assess the security of a cloud account (AWS today), to sweep its logs and detectors for malicious activity or signs of compromise, to hunt for an intruder, or to write a security audit or compromise-assessment report. Also when briefing or acting as a subagent on one lane of such an audit."
 ---
 

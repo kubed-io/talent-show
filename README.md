@@ -150,7 +150,9 @@ Languages and code, one skill per language, and the home for coding work no othe
 
 ---
 
-## 🛡️ security
+## ☁️ cloud
+
+This plugin was called `security`.
 
 Audit a cloud account **as if an attacker is in it now**. The hunt comes first: who created or
 changed what in the window, from where, and can the logs even be trusted. Posture comes second,
@@ -158,7 +160,7 @@ ranked by what an attacker gains. AWS today; the layout leaves room for GCP and 
 
 - **Read-only, and says so.** List, describe, get and query. It names the read calls that return
   secrets, write or cost money, and never contains or fixes anything.
-- **One prompt starts it.** `/security:audit` has the main chat scope the audit with you, check
+- **One prompt starts it.** `/cloud:audit` has the main chat scope the audit with you, check
   the logs first, then hand out the work.
 - **Three subagents.** `threat-hunter` takes one or more lanes (access, evasion, detections,
   workloads, data, abuse), `posture-auditor` takes one or more domains, and `finding-verifier`
@@ -173,7 +175,7 @@ ranked by what an attacker gains. AWS today; the layout leaves room for GCP and 
 - **Uses what is installed.** Prowler, Steampipe or cloudsplaining when present; the plain CLI
   always.
 
-[`plugins/security`](plugins/security/skills/cloud-audit/SKILL.md)
+[`plugins/cloud`](plugins/cloud/skills/security/SKILL.md)
 
 ---
 

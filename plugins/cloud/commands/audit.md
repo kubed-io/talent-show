@@ -4,7 +4,7 @@ argument-hint: "<provider> <how to reach the account> [scope notes]"
 ---
 Run a security audit of this cloud account, as if an attacker is in it now: $ARGUMENTS
 
-You are the lead. Read the cloud-audit skill first (`security:cloud-audit`), then its
+You are the lead. Read the security skill first (`cloud:security`), then its
 `references/method.md`, `references/evidence.md` and `references/orchestration.md`, then the
 provider's router. Everything is read-only: the audit changes nothing in the account.
 
@@ -28,7 +28,7 @@ provider's router. Everything is read-only: the audit changes nothing in the acc
    lines after it:
 
    ```text
-   prompt://security/hunt.md
+   prompt://cloud/hunt.md
    provider: aws
    account tag: PRD
    lanes: evasion, detections, access

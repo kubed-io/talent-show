@@ -5,8 +5,8 @@ description: "Use when auditing an AWS account's security or hunting for an intr
 
 # AWS
 
-The AWS half of [cloud-audit](../SKILL.md). Read that first: it has the method, the evidence
-rules and the report. This page gets you to the one reference you need.
+The AWS half of the [security skill](../SKILL.md). Read that first: it has the method, the
+evidence rules and the report. This page gets you to the one reference you need.
 
 ## Access
 
@@ -22,7 +22,7 @@ rules and the report. This page gets you to the one reference you need.
 
 Start with preflight. Then open only the page for your lane or domain. The pages live in
 `aws/references/` and the scripts in `aws/scripts/`, both beside this file: over MCP, that is
-`…/cloud-audit/aws/references/<page>.md`, not `…/cloud-audit/references/`.
+`…/security/aws/references/<page>.md`, not `…/security/references/`.
 
 | You are | Read |
 |---|---|
@@ -82,6 +82,6 @@ same alarms.
 
 ## Add what you learn
 
-Per [cloud-audit](../SKILL.md): a row here, a line on the matching page, or a new scenario with its
+Per the [security skill](../SKILL.md): a row here, a line on the matching page, or a new scenario with its
 source. If an event name on these pages matches nothing in a real trail, fix it and say how you
 checked.

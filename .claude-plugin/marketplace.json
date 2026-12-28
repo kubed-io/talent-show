@@ -117,11 +117,12 @@
       ]
     },
     {
-      "name": "security",
-      "source": "./plugins/security",
+      "name": "cloud",
+      "source": "./plugins/cloud",
       "description": "Audit a cloud account as if an attacker is in it now: hunt through the logs and detectors first, posture second, every finding re-checked, and a report that says what was not looked at. AWS today, read-only. A kickoff prompt, three subagents and a starting brief for each.",
-      "category": "security",
+      "category": "cloud",
       "keywords": [
+        "cloud",
         "security",
         "audit",
         "aws",

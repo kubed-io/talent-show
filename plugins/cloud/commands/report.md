@@ -5,7 +5,7 @@ argument-hint: "<run folder>"
 Write the security audit report for the run in: $ARGUMENTS
 
 Read `references/report.md`, `references/severity.md` and `references/method.md` of the
-cloud-audit skill (`security:cloud-audit`). Build the
+security skill (`cloud:security`). Build the
 report only from the run folder: `scope.md`, `findings.jsonl`, `coverage.jsonl`, `commands.jsonl`
 and `evidence/`. Read the ledgers merged (lines for one id merge in time order, later fields
 override; the skill's `scripts/merge-ledger.sh` does it). Run no command against any account or

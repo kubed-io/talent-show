@@ -43,9 +43,9 @@ use the mid-size one for quiet accounts. Verifying is cheap next to hunting: the
 suits accounts whose findings are mostly posture gaps; keep the strongest model for verifying
 hunt leads and high or critical findings.
 
-In Claude Code they are `security:threat-hunter`, `security:posture-auditor` and
-`security:finding-verifier`. Served over MCP they appear under the names the server gives them
-(for example `<plugin>:security_threat-hunter`).
+In Claude Code they are `cloud:threat-hunter`, `cloud:posture-auditor` and
+`cloud:finding-verifier`. Served over MCP they appear under the names the server gives them
+(for example `<plugin>:cloud_threat-hunter`).
 Without them, a general-purpose agent given the same brief and told to read this skill will do.
 
 ## Briefing with a prompt
@@ -57,7 +57,7 @@ prompt's URI the **first line** of the agent's prompt or message, and put the va
 after it:
 
 ```text
-prompt://security/hunt.md
+prompt://cloud/hunt.md
 provider: aws
 profile: audit-ro   expected account: 111122223333   account tag: PRD
 regions: all enabled

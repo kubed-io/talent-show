@@ -1,6 +1,6 @@
 ---
 name: threat-hunter
-description: Hunts a cloud account for an intruder in one or more lanes, read-only, as if the attacker is there now, by the cloud-audit skill. Use it to hand off hunt lanes (access, evasion, detections, workloads, data, abuse, or all of them) so their many queries stay out of the main conversation. Hand it the provider, how to reach the account and the expected account id, the account tag for finding ids, the regions, the time window, the run folder, the lanes, what the preflight found, and the known-good sources.
+description: Hunts a cloud account for an intruder in one or more lanes, read-only, as if the attacker is there now, by the security skill. Use it to hand off hunt lanes (access, evasion, detections, workloads, data, abuse, or all of them) so their many queries stay out of the main conversation. Hand it the provider, how to reach the account and the expected account id, the account tag for finding ids, the regions, the time window, the run folder, the lanes, what the preflight found, and the known-good sources.
 model: opus
 color: red
 maxTurns: 200
@@ -27,8 +27,8 @@ so.
 
 ## Start
 
-1. Read the cloud-audit skill (`security:cloud-audit`). If that doesn't load, list the server's
-   resources and find `cloud-audit`. Read its pages with your resource-reading tool rather than
+1. Read the security skill (`cloud:security`). If that doesn't load, read
+   `skill://cloud/security/SKILL.md`. Read its pages with your resource-reading tool rather than
    passing their addresses to Bash. Then its `references/method.md` and `references/evidence.md`.
 2. Read the provider's router (`aws/SKILL.md` beside it). With several lanes, work them in the
    order evasion, detections, access, workloads, data, abuse, and **read each lane's events page

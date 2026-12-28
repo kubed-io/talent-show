@@ -25,9 +25,9 @@ stop and say so.
 
 ## Start
 
-1. Read `references/severity.md` and `references/evidence.md` of the cloud-audit skill
-   (`security:cloud-audit`; if that doesn't load, list the server's resources and find
-   `cloud-audit`).
+1. Read `references/severity.md` and `references/evidence.md` of the security skill
+   (`cloud:security`; if that doesn't load, read `skill://cloud/security/SKILL.md`; both pages
+   are in `references/` beside it).
 2. Confirm who you are and that the account id matches the brief.
 3. Read `scope.md` and the findings you were given. For each id, the last line in
    `findings.jsonl` is the current one.

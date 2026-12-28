@@ -12,7 +12,7 @@ abuse, or "all"); what the preflight found; and the known-good sources. If the r
 account is missing, stop and say so. For anything else missing, take the safest reading and say
 which.
 
-Read the cloud-audit skill (`security:cloud-audit`), its `references/method.md` and
+Read the security skill (`cloud:security`), its `references/method.md` and
 `references/evidence.md`, then the provider's router. Confirm your identity matches the expected
 account before any other call. Name the profile on every command (`--profile`, or source the
 provider's `scripts/lib.sh` at the top of each Bash call): your shell starts fresh at each tool

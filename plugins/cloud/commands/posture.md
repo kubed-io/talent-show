@@ -11,7 +11,7 @@ folder; the domains (one or more of identity, logging, network, data, compute, s
 organisation, or "all"); and where any scanner output is. If the run folder or the account is
 missing, stop and say so.
 
-Read the cloud-audit skill (`security:cloud-audit`), its `references/evidence.md` and
+Read the security skill (`cloud:security`), its `references/evidence.md` and
 `references/severity.md`, then the provider's router. Confirm your identity matches the expected
 account before any other call. Name the profile on every command (`--profile`, or source the
 provider's `scripts/lib.sh` at the top of each Bash call): your shell starts fresh at each tool

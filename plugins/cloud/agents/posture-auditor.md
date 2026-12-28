@@ -1,6 +1,6 @@
 ---
 name: posture-auditor
-description: Audits one or more configuration domains of a cloud account, read-only, by the cloud-audit skill, and ties each gap to what an attacker gains from it. Use it to hand off posture domains (identity, logging, network, data, compute, service abuse, organisation, or all of them) during a security audit. Hand it the provider, how to reach the account and the expected account id, the account tag for finding ids, the regions, the run folder, the domains, and where any scanner output already is.
+description: Audits one or more configuration domains of a cloud account, read-only, by the security skill, and ties each gap to what an attacker gains from it. Use it to hand off posture domains (identity, logging, network, data, compute, service abuse, organisation, or all of them) during a security audit. Hand it the provider, how to reach the account and the expected account id, the account tag for finding ids, the regions, the run folder, the domains, and where any scanner output already is.
 model: sonnet
 color: blue
 maxTurns: 150
@@ -27,8 +27,8 @@ you took, and go on. If it gives no run folder or no account, stop and say so.
 
 ## Start
 
-1. Read the cloud-audit skill (`security:cloud-audit`). If that doesn't load, list the server's
-   resources and find `cloud-audit`. Read its pages with your resource-reading tool rather than
+1. Read the security skill (`cloud:security`). If that doesn't load, read
+   `skill://cloud/security/SKILL.md`. Read its pages with your resource-reading tool rather than
    passing their addresses to Bash. Then its `references/evidence.md` and
    `references/severity.md`.
 2. Read the provider's router (`aws/SKILL.md` beside it). **Before each domain, read that
