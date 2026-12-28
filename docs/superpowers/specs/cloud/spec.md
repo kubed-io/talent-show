@@ -189,7 +189,7 @@ Advice of permission.
 | SYS-10 | prompts | prompts: audit, hunt, posture, verify, report; diagnose *(proposed)* | cloud plugin | `commands/` |
 | SYS-11 | account-safety | rule *(proposed)* | cloud plugin | `rules/account-safety.md` |
 | SYS-12 | link check | script | cloud plugin | `scripts/check_links.py` |
-| SYS-14 | cost | job skill *(proposed)* | cloud plugin | `skills/cost` |
+| SYS-14 | cost | job skill | cloud plugin | `skills/cost` |
 | SYS-13 | cloud library | mcp-kb library: the plugin first, then the vendor skills | — | the server's config |
 | SYS-15 | security library | mcp-kb library: the same plugins under the old name *(to go)* | — | the server's config |
 

@@ -53,9 +53,10 @@ Never run a command whose purpose is to return a secret or a token: `secrets ver
 |---|---|
 | Make an unknown call | [read-calls.md](references/read-calls.md) |
 | Find out why GKE fails | [diagnose on Kubernetes](cloud:diagnose/references/kubernetes.md) |
-| The same for another deployment | [diagnose](cloud:diagnose), with the calls above |
-| Find a live node or network fault | `gke-node-notready`* (rewrites the kubeconfig), `google-cloud-networking-observability`* |
+| The same elsewhere | [diagnose](cloud:diagnose), with these calls |
+| Find a node or network fault | `gke-node-notready`* (rewrites the kubeconfig), `google-cloud-networking-observability`* |
 | Audit the project, or look for an intruder | [security](cloud:security). Method only so far. `google-cloud-scc-query`* reads Security Command Center, and may run `gcloud config set`: ask first |
-| Go on in another cloud | [aws](cloud:aws), [azure](cloud:azure) |
+| Explain a bill | [cost](cloud:cost), [its page](cloud:cost/references/gcp.md) |
+| Another cloud | [aws](cloud:aws), [azure](cloud:azure) |
 
 \* The vendor's skill, if the library has it.

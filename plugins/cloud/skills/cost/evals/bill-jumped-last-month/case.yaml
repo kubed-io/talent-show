@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: bill-jumped-last-month
+expected_outcome: |
+  A note for finance on the whole bill, read through the payer account 123456789012 and not only through the member account the default profile opens. Last month's jump is one payment of 14,400 dollars for a year's Savings Plan. This month will not be worse, but use has grown underneath: a NAT gateway in the member account 111122223333 has processed about 200 dollars more data a day since the middle of last month, and a credit pays for nearly all of it, so the bill rises by some 6,000 dollars a month when the credit ends. The month so far is not set against a whole month. The note says what is in its figures, that the newest day is incomplete, and that the cause of the traffic is still open.
+context:
+  scaffold_script: place-files.sh

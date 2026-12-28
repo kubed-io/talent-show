@@ -24,4 +24,5 @@ use the owner doesn't recognise.
 | You want to | Go to |
 |---|---|
 | The events, and what makes them a lead | [abuse](hunt-events.md#abuse) |
+| Why the bill rose, when nobody broke in | [cost](cloud:cost) |
 | How such an attack goes on | [hunt-scenarios.md](hunt-scenarios.md) |
