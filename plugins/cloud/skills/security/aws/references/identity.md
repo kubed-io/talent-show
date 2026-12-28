@@ -1,63 +1,62 @@
 # Identity
 
-Who can get in, and with what. Persistence lives here, so read it as a hunter even when auditing
-posture: anything **created or changed inside the window** is a lead first and a gap second.
+Who can get in, and with what. Whatever was made or changed in the window is a lead first and a gap second. IAM is global: one
+call, not one per region.
 
-IAM is global: run these once, not per region.
+## Who is trusted
+
+Every role with what its trust lets in, and under which condition:
+
+```bash
+aws iam list-roles --profile <name> --query 'Roles[].{r:RoleName,t:AssumeRolePolicyDocument.Statement}' --output json |
+  jq -r '.[] | .r as $r | (.t | if type == "array" then . else [.] end)[]
+         | [$r, .Effect, (.Principal | tostring), (.Condition // "no condition" | tostring)] | @tsv'
+```
+
+| You see | It is |
+|---|---|
+| `*`, with no condition | critical |
+| An account id that isn't the owner's | A lead until somebody can name it. Known, but with no `sts:ExternalId`: medium |
+| A CI provider (`token.actions.githubusercontent.com` and the like) with no condition on `sub`, or a wide one | high: any repository there can take the role |
+| A `Service` principal, `AWSServiceRoleFor…` | Normal |
 
 ## Collect
 
-| What | Command | Note |
+| What | Call | Note |
 |---|---|---|
-| Every user's credentials in one table | `aws iam generate-credential-report`, then `aws iam get-credential-report --query Content --output text \| base64 -d` | The generate call is write-shaped (it builds the report, changes nothing else): use it if scope allows, and log it. AWS rebuilds the report at most every four hours |
-| Users, groups, roles, policies and trust in one dump | `aws iam get-account-authorization-details` | Tens of megabytes in a large account, and a full privilege map. Save to `evidence/`, never load it whole into context: query it with `jq` |
-| Account summary | `aws iam get-account-summary` | Root keys and MFA show here |
-| Password policy | `aws iam get-account-password-policy` | `NoSuchEntity` means none is set, not a failed read |
-| Identity providers | `aws iam list-saml-providers`, `list-open-id-connect-providers`; `aws rolesanywhere list-trust-anchors` | |
-| Identity Center | `aws sso-admin list-instances`, then `list-permission-sets`, and `aws identitystore list-users` | Often lives in the management account |
-| When a key was last used | `aws iam get-access-key-last-used --access-key-id <id>` | Region and service too |
-| Outside access | Access Analyzer: [hunt-detections.md](hunt-detections.md) | |
+| Users, passwords, keys, MFA in one table | `iam get-credential-report --query Content --output text`, then `base64 -d` | `generate-credential-report` makes it, at most every four hours: use it if the scope allows. It shows two keys per user and **no service-specific credentials** ([docs](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html)) |
+| Those credentials: CodeCommit, Bedrock API keys | `iam list-service-specific-credentials --all-users` | Long-lived, and easily missed |
+| Root's keys and MFA | `iam get-account-summary` | `AccountAccessKeysPresent`, `AccountMFAEnabled` |
+| Policies, users and roles in one dump | `iam get-account-authorization-details` | Large. Into `evidence/`, and query it with `jq` |
+| Identity providers | `iam list-saml-providers`, `list-open-id-connect-providers`; per region `rolesanywhere list-trust-anchors` | |
+| Identity Center | `sso-admin list-instances`, then `list-permission-sets` | One region, often in the management account |
+| When a key was last used | `iam get-access-key-last-used --access-key-id <id>` | Region and service too, not the address |
 
 ## Check
 
-| Check | From | Severity guide |
-|---|---|---|
-| Root has access keys | account summary, credential report | critical |
-| Root has no MFA | account summary | critical |
-| Root used recently | credential report `password_last_used`, key last used | high, and a lead: who, from where |
-| A user, key, login profile or role created inside the window | creation dates; CloudTrail | lead: who created it, and why |
-| Console users without MFA | credential report | high |
-| Access keys older than 90 days, or never used | credential report | medium |
-| Two active keys on one user | credential report | medium, and ask why |
-| A key last used from an unexpected region or service | last used | lead |
-| Credentials unused for 90 days | credential report | medium: remove |
-| `AdministratorAccess` or `*` on `*` attached to a user, or inline | authorization details | high |
-| Customer-managed policies allowing `*` on `*` | authorization details | high |
-| A role trusting `*`, or any account outside the owner's | trust documents | critical if unconditioned; otherwise a lead until the account is identified |
-| Third-party trust without `sts:ExternalId` | trust documents | medium |
-| An OIDC trust without a condition on the subject | trust documents | high: any workload at that provider can assume it |
-| An identity provider nobody recognises | provider lists | lead |
-| Privilege-escalation paths: who can create policy versions, attach policies, pass roles, edit trust, create keys for others | authorization details; cloudsplaining if installed ([scanners.md](scanners.md)) | high where a low-trust principal holds one |
-| Security alternate contact unset | preflight | low |
-
-## Trust documents, quickly
-
-```bash
-# every account id named in any role's trust policy, with how many roles name it
-jq -r '.RoleDetailList[].AssumeRolePolicyDocument.Statement | tostring' evidence/authorization-details.json \
-  | grep -oE '[0-9]{12}' | sort | uniq -c | sort -rn
-# roles whose trust names a wildcard principal
-jq -r '.RoleDetailList[] | select([.AssumeRolePolicyDocument.Statement[] | .Principal | (. == "*") or (.AWS? | (. == "*") or (type == "array" and index("*")))] | any) | .RoleName' evidence/authorization-details.json
-```
-
-Then ask the human which are theirs. An account id
-nobody can name is the lead.
+| Check | Severity |
+|---|---|
+| Root has keys, or no MFA | critical |
+| Root used lately | high, and a lead: who, from where? |
+| A user, key, password, role or provider made in the window | lead: by whom, and why? |
+| A key active again after months, or used in a region nobody uses | lead |
+| `AdministratorAccess`, or `*` on `*`, on a user or a role many can take | high |
+| Someone of low trust who may write policies, edit trusts, pass roles, make keys for others or change the code of a function with a strong role | high: a step from admin. [scanners.md](scanners.md) ranks them |
+| Console users without MFA | high |
+| Keys never used, or older than 90 days; two active on one user; anything unused for 90 days | medium |
+| No password policy, no security contact | low |
 
 ## Common mistakes
 
 | Mistake | Instead |
 |---|---|
-| Counting service-linked roles (`AWSServiceRoleFor…`) as anomalies | AWS creates them |
-| Flagging every cross-account trust | Sort known from unknown first; the unknown ones matter |
-| Reading "no IAM users" as "no long-lived credentials" | Check Roles Anywhere, service-specific credentials and identity-provider trust |
-| Missing a key deleted before the audit | Deleted keys leave `CreateAccessKey` and `DeleteAccessKey` events; hunt those |
+| "No IAM users, so no long-lived credentials" | Look at Roles Anywhere, service-specific credentials and the providers |
+| Missing a key that was deleted before the audit | `CreateAccessKey` and `DeleteAccessKey` are still in the event history |
+
+## Where next
+
+| You want to | Go to |
+|---|---|
+| Find who changed it, and what they did then | [access events](hunt-events.md#access), [cloudtrail.md](cloudtrail.md) |
+| See what the organisation forbids | [organization.md](organization.md) |
+| Debug or write a policy | `aws-iam`, from the vendor: [when to use it, and its download](cloud:aws/SKILL.md#vendor-skills) |

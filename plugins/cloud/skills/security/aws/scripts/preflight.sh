@@ -5,14 +5,14 @@
 #   preflight.sh <profile> <expected-account-id> <run-folder> [window-days, default 90]
 #
 # Writes evidence/preflight/<profile>/ and one commands.jsonl line per call. Then read the
-# result with preflight-summary.sh. Needs aws CLI v2 and jq.
+# result with preflight-summary.sh. Needs aws CLI v2 and jq. The window is at most 90 days: that is
+# all event history holds.
 set -u
 P=${1:?profile}; EXP=${2:?expected account id}; RUN=${3:?run folder}; DAYS=${4:-90}
 # lib.sh checks the identity for this profile and stops on a mismatch; run adds --profile itself.
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh" "$RUN" "$P" "$EXP" "lead/preflight" || exit 2
 D=preflight/$P
-START=$(date -u -d "$DAYS days ago" +%FT%TZ 2>/dev/null || date -u -v-"${DAYS}"d +%FT%TZ)
 
 run "$D/identity" global aws sts get-caller-identity || { echo "$P: identity failed" >&2; exit 1; }
 GOT=$(jq -r .Account "$RUN/evidence/$D/identity.json")
@@ -26,11 +26,14 @@ run "$D/security-contact" global aws account get-alternate-contact --alternate-c
 run "$D/password-policy"  global aws iam get-account-password-policy
 run "$D/account-summary"  global aws iam get-account-summary
 
-# Trails, their status and selectors
-run "$D/trails" us-east-1 aws cloudtrail describe-trails --include-shadow-trails --region us-east-1
+# Trails, asked for in every region: a single-region trail shows only in its own.
+REGIONS=$(jq -r '.Regions[].RegionName' "$RUN/evidence/$D/regions.json")
+for r in $REGIONS; do run "$D/trails-in/$r" "$r" aws cloudtrail describe-trails --region "$r" & done; wait
 T=$RUN/evidence/$D/trails.json
+jq -s '{trailList: (map(.trailList // []) | add | unique_by(.TrailARN))}' "$RUN/evidence/$D"/trails-in/*.json >"$T"
 for arn in $(jq -r '.trailList[].TrailARN' "$T" 2>/dev/null); do
   n=${arn##*/}; hr=$(jq -r --arg a "$arn" '.trailList[]|select(.TrailARN==$a).HomeRegion' "$T")
+  n=${n}_$hr
   run "$D/trail-status-$n"    "$hr" aws cloudtrail get-trail-status --name "$arn" --region "$hr"
   run "$D/trail-selectors-$n" "$hr" aws cloudtrail get-event-selectors --trail-name "$arn" --region "$hr"
 done
@@ -51,21 +54,17 @@ for b in $(jq -r '.trailList[].S3BucketName' "$T" 2>/dev/null | sort -u); do
     --start-time "$(date -u -d '3 days ago' +%FT%TZ 2>/dev/null || date -u -v-3d +%FT%TZ)" \
     --end-time "$(date -u +%FT%TZ)"
 done
-run "$D/event-data-stores" us-east-1 aws cloudtrail list-event-data-stores --region us-east-1
 
-# Did anyone touch logging in the window? us-east-1 plus each trail's home region.
-for r in $( (echo us-east-1; jq -r '.trailList[].HomeRegion' "$T" 2>/dev/null) | sort -u); do
-  for e in StopLogging DeleteTrail UpdateTrail PutEventSelectors PutInsightSelectors DeleteEventDataStore; do
-    run "$D/tamper-$r-$e" "$r" aws cloudtrail lookup-events --region "$r" --start-time "$START" \
-      --lookup-attributes AttributeKey=EventName,AttributeValue=$e \
-      --query 'Events[].{t:EventTime,n:EventName,u:Username,src:CloudTrailEvent}'
-    sleep 0.6   # event history allows two requests a second per region
-  done
+# Did anyone touch logging or detection in the window? Every region: a deleted trail is in no list.
+for e in StopLogging DeleteTrail UpdateTrail PutEventSelectors DeleteEventDataStore DeleteDetector UpdateDetector \
+  CreateFilter StopConfigurationRecorder DeleteFlowLogs; do
+  # shellcheck disable=SC2086
+  run "$D/tamper/$e.tsv" all "$(dirname "$0")/events.sh" "$P" "$DAYS" "EventName=$e" $REGIONS
 done
 
 # Detectors and recorders, per enabled region
-for r in $(jq -r '.Regions[].RegionName' "$RUN/evidence/$D/regions.json"); do
-  R=$D/regions/$r
+region() {
+  local r=$1 R=$D/regions/$1 id
   if run "$R/guardduty-detectors" "$r" aws guardduty list-detectors --region "$r"; then
     for id in $(jq -r '.DetectorIds[]' "$RUN/evidence/$R/guardduty-detectors.json"); do
       run "$R/guardduty-detector-$id" "$r" aws guardduty get-detector --detector-id "$id" --region "$r"
@@ -80,6 +79,7 @@ for r in $(jq -r '.Regions[].RegionName' "$RUN/evidence/$D/regions.json"); do
     --query 'FlowLogs[].{res:ResourceId,status:FlowLogStatus,dest:LogDestinationType}'
   run "$R/inspector" "$r" aws inspector2 batch-get-account-status --region "$r"
   run "$R/macie"     "$r" aws macie2 get-macie-session --region "$r"
-done
+}
+for r in $REGIONS; do region "$r" & done; wait
 run "$D/securityhub-aggregators" us-east-1 aws securityhub list-finding-aggregators --region us-east-1
 echo "$P: done"

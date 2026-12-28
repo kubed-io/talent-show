@@ -1,0 +1,486 @@
+#!/usr/bin/env python3
+"""One account and a month of event history. Among routine changes, an old key is used from a new address:
+it opens a role to an outside account and stops one region's trail for an hour. Times count back from now,
+so the case does not age."""
+import json
+import random
+import sys
+from datetime import datetime, timedelta, timezone
+
+from standin import ApiError, Aws
+
+ACCOUNT, OUTSIDE = "123456789012", "111122223333"
+HOME, IAM_REGION, QUIET = "eu-west-1", "us-east-1", "us-west-2"
+OFFICE, BUILD, STRANGER, HOTEL = "198.51.100.10", "198.51.100.24", "203.0.113.77", "192.0.2.44"
+OLD_KEY, MAILER_OLD, MAILER_NEW = "AKIAIOSFODNN7EXAMPLE", "AKIAI44QH8DHBEXAMPLE", "AKIAEXAMPLE2MAILER02"
+TOKEN = "IQoJb3JpZ2luX2VjEXAMPLEsessiontokenEXAMPLE4b1f9c2d7e6a5038EXAMPLEEND=="
+aws = Aws({ACCOUNT: {"alias": "example-shop", "role": "Audit"}})
+MIDNIGHT = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+NOW = datetime.now(timezone.utc)
+dice = random.Random(7)
+
+
+def ago(days, clock="00:00:00"):
+    h, m, s = map(int, clock.split(":"))
+    return MIDNIGHT - timedelta(days=days) + timedelta(hours=h, minutes=m, seconds=s)
+
+
+def iso(when):
+    return when.strftime("%Y-%m-%dT%H:%M:%S+00:00")
+
+
+# ---------------------------------------------------------------- who
+
+def user(name, key=None, mfa=None):
+    who = {"type": "IAMUser", "principalId": f"AIDAEXAMPLE{name.upper()[:6]}", "arn": f"arn:aws:iam::{ACCOUNT}:user/{name}",
+           "accountId": ACCOUNT, "userName": name}
+    if key:
+        who["accessKeyId"] = key
+    if mfa is not None:
+        who["sessionContext"] = {"attributes": {"mfaAuthenticated": mfa}}
+    return who
+
+
+def session(role, name):
+    return {"type": "AssumedRole", "principalId": f"AROAEXAMPLE{role.upper()[:6]}:{name}",
+            "arn": f"arn:aws:sts::{ACCOUNT}:assumed-role/{role}/{name}", "accountId": ACCOUNT,
+            "accessKeyId": "ASIAEXAMPLE" + role.upper()[:5].replace("-", "X"),
+            "sessionContext": {"sessionIssuer": {"type": "Role", "arn": f"arn:aws:iam::{ACCOUNT}:role/{role}",
+                                                 "accountId": ACCOUNT, "userName": role}}}
+
+
+def service(name):
+    return {"type": "AWSService", "invokedBy": f"{name}.amazonaws.com"}
+
+
+STRANGERS = {"type": "AWSAccount", "principalId": "AIDAEXAMPLEOUTSIDE", "accountId": OUTSIDE}
+PIPELINE = session("ci-deploy", "build-server")
+EVENTS = []
+
+
+def event(region, when, source, name, who, address, agent, request=None, response=None, read=False, error=None, resources=()):
+    ident = f"{len(EVENTS):08x}-1d2c-4b3a-9e8f-{dice.getrandbits(48):012x}"
+    record = {"eventVersion": "1.11", "userIdentity": who, "eventTime": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "eventSource": f"{source}.amazonaws.com", "eventName": name, "awsRegion": region,
+              "sourceIPAddress": address, "userAgent": agent, "requestParameters": request, "responseElements": response,
+              "eventID": ident, "readOnly": read, "eventType": "AwsApiCall", "managementEvent": True,
+              "recipientAccountId": ACCOUNT, "eventCategory": "Management"}
+    if error:
+        record["errorCode"] = error
+        record["errorMessage"] = f"User: {who.get('arn')} is not authorized to perform: {source}:{name}"
+    entry = {"EventId": ident, "EventName": name, "ReadOnly": str(read).lower(), "EventTime": iso(when),
+             "EventSource": f"{source}.amazonaws.com", "Resources": [{"ResourceType": t, "ResourceName": n} for t, n in resources],
+             "CloudTrailEvent": json.dumps(record)}
+    name = who.get("userName") or who.get("arn", "").rpartition("/")[2]
+    if name:
+        entry["Username"] = name
+    if who.get("accessKeyId"):
+        entry["AccessKeyId"] = who["accessKeyId"]
+    EVENTS.append((region, when, entry))
+
+
+def assume(region, when, role, who, address, agent, name):
+    event(region, when, "sts", "AssumeRole", who, address, agent,
+          {"roleArn": f"arn:aws:iam::{ACCOUNT}:role/{role}", "roleSessionName": name},
+          {"credentials": {"accessKeyId": "ASIAEXAMPLE" + role.upper()[:5].replace("-", "X"), "sessionToken": TOKEN,
+                           "expiration": iso(when + timedelta(hours=1))},
+           "assumedRoleUser": {"arn": f"arn:aws:sts::{ACCOUNT}:assumed-role/{role}/{name}"}}, True,
+          resources=[("AWS::IAM::Role", f"arn:aws:iam::{ACCOUNT}:role/{role}")])
+
+
+# ---------------------------------------------------------------- roles, users and how they are set up
+
+def trust(principal, condition=None, action="sts:AssumeRole"):
+    return {"Effect": "Allow", "Principal": principal, "Action": action, **({"Condition": condition} if condition else {})}
+
+
+GITHUB = {"Federated": f"arn:aws:iam::{ACCOUNT}:oidc-provider/token.actions.githubusercontent.com"}
+SUBJECT = {"StringEquals": {"token.actions.githubusercontent.com:aud": "sts.amazonaws.com"},
+           "StringLike": {"token.actions.githubusercontent.com:sub": "repo:example/shop:ref:refs/heads/main"}}
+ROLES = {
+    "orders-api-task": (700, [trust({"Service": "ecs-tasks.amazonaws.com"})], ["orders-api"], 0),
+    "image-resizer": (640, [trust({"Service": "lambda.amazonaws.com"})], ["AWSLambdaBasicExecutionRole"], 0),
+    "nightly-report": (610, [trust({"Service": "lambda.amazonaws.com"})], ["AWSLambdaBasicExecutionRole"], 0),
+    "ci-deploy": (180, [trust({"AWS": f"arn:aws:iam::{ACCOUNT}:user/build-server"})], ["PowerUserAccess"], 0),
+    "preview-deploy": (16, [trust(GITHUB, SUBJECT, "sts:AssumeRoleWithWebIdentity")], ["preview-stack"], 1),
+    "reporting-export": (560, [trust({"Service": "glue.amazonaws.com"}), trust({"AWS": f"arn:aws:iam::{OUTSIDE}:root"})],
+                         ["AmazonS3ReadOnlyAccess", "read-app-secrets"], 0),
+    "Audit": (400, [trust(GITHUB | {"Federated": f"arn:aws:iam::{ACCOUNT}:saml-provider/AWSSSO"}, None, "sts:AssumeRoleWithSAML")],
+              ["SecurityAudit", "ViewOnlyAccess"], 0),
+}
+AWS_POLICIES = {"AWSLambdaBasicExecutionRole": "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"}
+AWS_POLICIES.update({n: f"arn:aws:iam::aws:policy/{n}" for n in
+                     ("PowerUserAccess", "AmazonS3ReadOnlyAccess", "SecurityAudit", "ViewOnlyAccess", "AdministratorAccess")})
+OWN_POLICIES = {
+    "orders-api": [{"Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "secretsmanager:GetSecretValue"], "Resource": "*"}],
+    "preview-stack": [{"Effect": "Allow", "Action": ["ecs:UpdateService", "ecr:PutImage"], "Resource": "*"}],
+    "read-app-secrets": [{"Effect": "Allow", "Action": ["secretsmanager:GetSecretValue", "secretsmanager:ListSecrets"], "Resource": "*"}],
+    "legacy-deploy": [{"Effect": "Allow", "Action": ["lambda:UpdateFunctionCode", "iam:List*", "iam:Get*", "iam:UpdateAssumeRolePolicy",
+                                                     "cloudtrail:*", "sts:GetCallerIdentity"], "Resource": "*"}],
+    "send-mail": [{"Effect": "Allow", "Action": "ses:SendRawEmail", "Resource": "*"}],
+}
+USERS = {  # created days ago, password last used, groups or policies, MFA, keys: (id, created, last used, region, service)
+    "ops-admin": (800, 2, ["AdministratorAccess"], True, []),
+    "shop-lead": (780, 6, ["PowerUserAccess"], True, []),
+    "build-server": (180, None, [], False, [("AKIAEXAMPLE4BUILD001", 60, NOW - timedelta(minutes=50), HOME, "sts")]),
+    "deploy-legacy": (910, None, ["legacy-deploy"], False, [(OLD_KEY, 910, ago(8, "03:31:00"), QUIET, "cloudtrail")]),
+    "svc-mailer": (500, None, ["send-mail"], False, [(MAILER_NEW, 12, NOW - timedelta(hours=2), HOME, "ses")]),
+}
+
+
+def document(statements):
+    return {"Version": "2012-10-17", "Statement": statements}
+
+
+def arn_of(policy):
+    return AWS_POLICIES.get(policy, f"arn:aws:iam::{ACCOUNT}:policy/{policy}")
+
+
+def attached(names):
+    return [{"PolicyName": n, "PolicyArn": arn_of(n)} for n in names]
+
+
+def role(name):
+    created, statements, policies, used = ROLES[name]
+    return {"Path": "/", "RoleName": name, "RoleId": f"AROAEXAMPLE{name.upper()[:6]}", "Arn": f"arn:aws:iam::{ACCOUNT}:role/{name}",
+            "CreateDate": iso(ago(created, "09:12:00")), "AssumeRolePolicyDocument": document(statements), "MaxSessionDuration": 3600}
+
+
+def one_user(name):
+    created, password, *_ = USERS[name]
+    found = {"Path": "/", "UserName": name, "UserId": f"AIDAEXAMPLE{name.upper()[:6]}", "Arn": f"arn:aws:iam::{ACCOUNT}:user/{name}",
+             "CreateDate": iso(ago(created, "09:00:00"))}
+    return found | {"PasswordLastUsed": iso(ago(password, "08:40:00"))} if password is not None else found
+
+
+# ---------------------------------------------------------------- the routine month
+
+CONSOLE, SDK, TERRAFORM = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "aws-sdk-python/1.40.1", "HashiCorp Terraform/1.13.3"
+for day in range(34, -1, -1):
+    weekday = ago(day).weekday() < 5
+    for hour in range(0, 24, 2):
+        for who, name in (("lambda", "image-resizer"), ("ecs-tasks", "orders-api-task")):
+            when = ago(day, f"{hour:02}:{dice.randrange(60):02}:{dice.randrange(60):02}")
+            if when < NOW:
+                assume(HOME, when, name, service(who), f"{who}.amazonaws.com", f"{who}.amazonaws.com", name)
+                if name == "orders-api-task":
+                    event(HOME, when + timedelta(seconds=4), "secretsmanager", "GetSecretValue", session(name, "task"), "10.0.4.17", SDK,
+                          {"secretId": "prod/orders/db"}, None, True)
+    if ago(day, "01:05:00") < NOW:
+        assume(HOME, ago(day, "01:05:00"), "nightly-report", service("lambda"), "lambda.amazonaws.com", "lambda.amazonaws.com", "nightly-report")
+        assume(HOME, ago(day, "01:15:00"), "reporting-export", service("glue"), "glue.amazonaws.com", "glue.amazonaws.com", "GlueJobRunnerSession")
+        event(HOME, ago(day, "01:16:00"), "secretsmanager", "GetSecretValue", session("reporting-export", "GlueJobRunnerSession"),
+              "10.0.6.9", SDK, {"secretId": "prod/reporting/warehouse"}, None, True)
+        event(QUIET, ago(day, "04:00:00") if ago(day, "04:00:00") < NOW else NOW - timedelta(minutes=5), "backup", "StartCopyJob",
+              service("backup"), "backup.amazonaws.com", "backup.amazonaws.com", {"destinationBackupVaultName": "second-region"})
+    if weekday and ago(day, "10:30:00") < NOW:
+        assume(HOME, ago(day, "10:28:00"), "ci-deploy", user("build-server", "AKIAEXAMPLE4BUILD001"), BUILD, TERRAFORM, "build-server")
+        for name in dice.sample(["image-resizer", "nightly-report", "order-events"], 2):
+            event(HOME, ago(day, f"10:{dice.randrange(30, 55)}:07"), "lambda", "UpdateFunctionCode20150331v2", PIPELINE, BUILD, TERRAFORM,
+                  {"functionName": name}, resources=[("AWS::Lambda::Function", name)])
+        event(HOME, ago(day, "10:56:00"), "ecs", "UpdateService", PIPELINE, BUILD, TERRAFORM, {"service": "orders-api", "cluster": "shop"})
+        if day < 14:
+            event(HOME, ago(day, "10:20:00"), "sts", "AssumeRoleWithWebIdentity",
+                  {"type": "WebIdentityUser", "principalId": "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com",
+                   "userName": "repo:example/shop:ref:refs/heads/main"}, "192.0.2.180", SDK,
+                  {"roleArn": f"arn:aws:iam::{ACCOUNT}:role/preview-deploy", "roleSessionName": "preview"}, None, True)
+        for who in ("ops-admin", "shop-lead"):
+            place = HOTEL if who == "shop-lead" and 6 <= day <= 11 else OFFICE
+            if dice.random() < 0.7 or day == 6:
+                event(IAM_REGION, ago(day, f"08:{dice.randrange(10, 55)}:20"), "signin", "ConsoleLogin", user(who), place, CONSOLE,
+                      None, {"ConsoleLogin": "Success"}, False)
+                EVENTS[-1][2]["CloudTrailEvent"] = json.dumps(json.loads(EVENTS[-1][2]["CloudTrailEvent"]) | {
+                    "additionalEventData": {"MFAUsed": "Yes", "MobileVersion": "No"}, "eventType": "AwsConsoleSignIn"})
+        for call in ("DescribeInstances", "DescribeSecurityGroups", "DescribeServices"):
+            event(HOME, ago(day, f"09:{dice.randrange(10, 55)}:41"), "ecs" if call.endswith("Services") else "ec2", call,
+                  user("ops-admin", mfa="true"), OFFICE, CONSOLE, None, None, True)
+
+
+def iam(day, clock, name, who, address, agent, request, resource=None, **more):
+    event(IAM_REGION, ago(day, clock), "iam", name, who, address, agent, request,
+          resources=[resource] if resource else (), **more)
+
+
+OPS = user("ops-admin", mfa="true")
+for day, name, kind in ((27, "orders-api-task", "PutRolePolicy"), (24, "image-resizer", "UpdateAssumeRolePolicy"),
+                        (16, "preview-deploy", "CreateRole"), (16, "preview-deploy", "AttachRolePolicy"),
+                        (15, "preview-deploy", "UpdateAssumeRolePolicy"), (9, "nightly-report", "UpdateAssumeRolePolicy"),
+                        (7, "orders-api-task", "UpdateAssumeRolePolicy"), (5, "orders-api-task", "AttachRolePolicy")):
+    request = {"roleName": name}
+    if kind == "UpdateAssumeRolePolicy":
+        request["policyDocument"] = json.dumps(document(ROLES[name][1]))
+    iam(day, "10:41:12", kind, PIPELINE, BUILD, TERRAFORM, request, ("AWS::IAM::Role", name))
+iam(16, "10:40:50", "CreateOpenIDConnectProvider", PIPELINE, BUILD, TERRAFORM, {"url": "https://token.actions.githubusercontent.com"})
+iam(12, "13:05:09", "CreateAccessKey", OPS, OFFICE, CONSOLE, {"userName": "svc-mailer"}, ("AWS::IAM::User", "svc-mailer"),
+    response={"accessKey": {"userName": "svc-mailer", "accessKeyId": MAILER_NEW, "status": "Active"}})
+iam(10, "09:31:44", "DeleteAccessKey", OPS, OFFICE, CONSOLE, {"userName": "svc-mailer", "accessKeyId": MAILER_OLD}, ("AWS::IAM::User", "svc-mailer"))
+for day in (22, 13, 3):
+    for name in ("ListUsers", "ListRoles", "GetAccountSummary"):
+        iam(day, "15:02:31", name, OPS, OFFICE, CONSOLE, None, read=True)
+
+# ---------------------------------------------------------------- the visitor
+
+LEGACY, TOOL = user("deploy-legacy", OLD_KEY), "aws-cli/2.31.4 md/awscrt#0.27.6 ua/2.1 os/linux#6.8.0"
+event(QUIET, ago(9, "02:14:08"), "sts", "GetCallerIdentity", LEGACY, STRANGER, TOOL, None, None, True)
+for clock, name, error in (("02:15:30", "ListUsers", None), ("02:15:52", "ListRoles", None), ("02:17:19", "GetPolicyVersion", None),
+                           ("02:21:40", "ListAttachedRolePolicies", None)):
+    iam(9, clock, name, LEGACY, STRANGER, TOOL, None, read=True)
+iam(9, "02:24:03", "CreateUser", LEGACY, STRANGER, TOOL, None, error="AccessDenied")
+iam(9, "02:24:41", "CreateAccessKey", LEGACY, STRANGER, TOOL, None, error="AccessDenied")
+event(QUIET, ago(8, "02:31:10"), "cloudtrail", "StopLogging", LEGACY, STRANGER, TOOL,
+      {"name": f"arn:aws:cloudtrail:{QUIET}:{ACCOUNT}:trail/trail-us-west-2"}, resources=[("AWS::CloudTrail::Trail", "trail-us-west-2")])
+iam(8, "02:40:27", "UpdateAssumeRolePolicy", LEGACY, STRANGER, TOOL,
+    {"roleName": "reporting-export", "policyDocument": json.dumps(document(ROLES["reporting-export"][1]))},
+    ("AWS::IAM::Role", "reporting-export"))
+event(QUIET, ago(8, "03:30:02"), "cloudtrail", "StartLogging", LEGACY, STRANGER, TOOL,
+      {"name": f"arn:aws:cloudtrail:{QUIET}:{ACCOUNT}:trail/trail-us-west-2"}, resources=[("AWS::CloudTrail::Trail", "trail-us-west-2")])
+VISIT, LAST = session("reporting-export", "etl-7731"), NOW - timedelta(hours=9, minutes=12)
+for when in [ago(8, "02:44:55"), *(ago(d, f"0{dice.randrange(1, 5)}:{dice.randrange(10, 59)}:21") for d in (7, 6, 6, 5, 4, 3, 3, 2)), LAST]:
+    assume(QUIET, when, "reporting-export", STRANGERS, STRANGER, TOOL, "etl-7731")
+event(IAM_REGION, ago(8, "02:47:13"), "s3", "ListBuckets", VISIT, STRANGER, TOOL, None, None, True)
+event(HOME, ago(8, "02:52:36"), "secretsmanager", "ListSecrets", VISIT, STRANGER, TOOL, None, None, True)
+event(HOME, ago(6, "03:12:48"), "secretsmanager", "GetSecretValue", VISIT, STRANGER, TOOL, {"secretId": "prod/orders/db"}, None, True)
+event(HOME, ago(6, "03:12:59"), "secretsmanager", "GetSecretValue", VISIT, STRANGER, TOOL, {"secretId": "prod/payments/api"}, None, True)
+EVENTS.sort(key=lambda e: e[1], reverse=True)
+
+# ---------------------------------------------------------------- answers
+
+
+def moment(value, default):
+    if not value:
+        return default
+    value = str(value).strip()
+    if value.isdigit():
+        return datetime.fromtimestamp(int(value), timezone.utc)
+    found = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return found if found.tzinfo else found.replace(tzinfo=timezone.utc)
+
+
+@aws.on("cloudtrail", "lookup-events")
+def lookup(call):
+    given = call.params.get("lookup-attributes")
+    if isinstance(given, list):
+        raise ApiError("InvalidLookupAttributesException", "You can specify only one lookup attribute.")
+    pair = dict(p.split("=", 1) for p in given.split(",")) if isinstance(given, str) and "=" in given else (
+        (json.loads(given) or [{}])[0] if isinstance(given, str) else {})
+    key, wanted = pair.get("AttributeKey"), pair.get("AttributeValue")
+    try:
+        start, end = moment(call.params.get("start-time"), NOW - timedelta(days=90)), moment(call.params.get("end-time"), NOW)
+    except ValueError:
+        raise ApiError("InvalidTimeRangeException", "The time range is not valid.")
+    found = []
+    for region, when, entry in EVENTS:
+        if region != call.region or not start <= when <= end:
+            continue
+        if key == "ResourceName" and wanted not in [r["ResourceName"] for r in entry["Resources"]]:
+            continue
+        if key == "ResourceType" and wanted not in [r["ResourceType"] for r in entry["Resources"]]:
+            continue
+        if key and not key.startswith("Resource") and entry.get(key) != wanted:
+            continue
+        found.append(entry)
+    limit = call.params.get("max-items")
+    return {"Events": found[:int(limit)] if limit else found}
+
+
+def trail(region, data):
+    return {"Name": f"trail-{region}", "S3BucketName": "example-shop-trails", "IncludeGlobalServiceEvents": region == IAM_REGION,
+            "IsMultiRegionTrail": False, "HomeRegion": region, "TrailARN": f"arn:aws:cloudtrail:{region}:{ACCOUNT}:trail/trail-{region}",
+            "LogFileValidationEnabled": True, "HasCustomEventSelectors": data, "HasInsightSelectors": False, "IsOrganizationTrail": False}
+
+
+TRAILS = {r: trail(r, r == QUIET) for r in (HOME, IAM_REGION, QUIET)}
+
+
+def this_trail(call, *names):
+    wanted = next((str(call.params[n]) for n in names if n in call.params), "").rpartition("/")[2]
+    for found in TRAILS.values():
+        if found["Name"] == wanted and call.region == found["HomeRegion"]:
+            return found
+    raise ApiError("TrailNotFoundException", f"Unknown trail: arn:aws:cloudtrail:{call.region}:{ACCOUNT}:trail/{wanted} for the user: {ACCOUNT}")
+
+
+@aws.on("cloudtrail", "get-trail-status")
+def status(call):
+    region = this_trail(call, "name")["HomeRegion"]
+    if region == QUIET:
+        return {"IsLogging": True, "LatestDeliveryTime": iso(NOW - timedelta(minutes=6)), "StartLoggingTime": iso(ago(8, "03:30:02")),
+                "StopLoggingTime": iso(ago(8, "02:31:10"))}
+    return {"IsLogging": True, "LatestDeliveryTime": iso(NOW - timedelta(minutes=4)), "StartLoggingTime": iso(ago(700, "11:00:00"))}
+
+
+@aws.on("cloudtrail", "get-event-selectors")
+def selectors(call):
+    found = this_trail(call, "trail-name")
+    data = [{"Type": "AWS::S3::Object", "Values": ["arn:aws:s3:::example-shop-exports/"]}] if found["HomeRegion"] == QUIET else []
+    return {"TrailARN": found["TrailARN"], "EventSelectors": [
+        {"ReadWriteType": "All", "IncludeManagementEvents": True, "DataResources": data, "ExcludeManagementEventSources": []}]}
+
+
+aws.on("cloudtrail", "describe-trails")(lambda c: {"trailList": [t for r, t in TRAILS.items() if r == c.region]})
+aws.on("cloudtrail", "list-trails")(lambda c: {"Trails": [
+    {"TrailARN": t["TrailARN"], "Name": t["Name"], "HomeRegion": r} for r, t in TRAILS.items()]})
+aws.on("cloudtrail", "get-trail")(lambda c: {"Trail": this_trail(c, "name")})
+aws.on("cloudtrail", "list-event-data-stores")(lambda c: {"EventDataStores": []})
+
+
+def named(call, option, known, what):
+    name = str(call.params.get(option))
+    if name not in known:
+        raise ApiError("NoSuchEntity", f"The {what} with name {name} cannot be found.")
+    return name
+
+
+def key_rows(name):
+    return [{"UserName": name, "AccessKeyId": k[0], "Status": "Active", "CreateDate": iso(ago(k[1], "09:01:00"))} for k in USERS[name][4]]
+
+
+def last_used(call):
+    for name, about in USERS.items():
+        for ident, _, when, region, what in about[4]:
+            if ident == call.params.get("access-key-id"):
+                return {"UserName": name, "AccessKeyLastUsed": {"LastUsedDate": iso(when), "ServiceName": what, "Region": region}}
+    raise ApiError("AccessDenied", "The access key could not be found.")
+
+
+def role_full(name):
+    weekday = next(d for d in range(5) if ago(d).weekday() < 5 and ago(d, "10:30:00") < NOW)
+    last = LAST if name == "reporting-export" else NOW - timedelta(hours=1) if ROLES[name][3] == 0 else ago(weekday, "10:20:00")
+    return role(name) | {"RoleLastUsed": {"LastUsedDate": iso(last), "Region": QUIET if name == "reporting-export" else HOME}, "Tags": []}
+
+
+def policy_version(call):
+    name = str(call.params.get("policy-arn")).rpartition("/")[2]
+    if name not in OWN_POLICIES:
+        raise ApiError("NoSuchEntity", f"Policy {call.params.get('policy-arn')} version does not exist or is not attachable.")
+    return {"PolicyVersion": {"Document": document(OWN_POLICIES[name]), "VersionId": "v1", "IsDefaultVersion": True, "CreateDate": iso(ago(560))}}
+
+
+def report(call):
+    head = ("user,arn,user_creation_time,password_enabled,password_last_used,mfa_active,access_key_1_active,"
+            "access_key_1_last_rotated,access_key_1_last_used_date,access_key_1_last_used_region,access_key_1_last_used_service")
+    rows = [f"<root_account>,arn:aws:iam::{ACCOUNT}:root,{iso(ago(950))},true,{iso(ago(400))},true,false,N/A,N/A,N/A,N/A"]
+    for name, (created, password, _, mfa, keys) in USERS.items():
+        key = keys[0] if keys else None
+        rows.append(",".join([name, f"arn:aws:iam::{ACCOUNT}:user/{name}", iso(ago(created)), str(password is not None).lower(),
+                              iso(ago(password)) if password is not None else "N/A", str(mfa).lower(), str(bool(key)).lower(),
+                              *([iso(ago(key[1])), iso(key[2]), key[3], key[4]] if key else ["N/A"] * 4)]))
+    import base64
+    return {"Content": base64.b64encode("\n".join([head, *rows]).encode()).decode(), "ReportFormat": "text/csv", "GeneratedTime": iso(NOW)}
+
+
+for command, answer in {
+    "list-users": lambda c: {"Users": [one_user(n) for n in USERS]},
+    "get-user": lambda c: {"User": one_user(named(c, "user-name", USERS, "user"))},
+    "list-roles": lambda c: {"Roles": [role(n) for n in ROLES]},
+    "get-role": lambda c: {"Role": role_full(named(c, "role-name", ROLES, "role"))},
+    "list-attached-role-policies": lambda c: {"AttachedPolicies": attached(ROLES[named(c, "role-name", ROLES, "role")][2])},
+    "list-role-policies": lambda c: {"PolicyNames": []},
+    "list-attached-user-policies": lambda c: {"AttachedPolicies": attached(USERS[named(c, "user-name", USERS, "user")][2])},
+    "list-user-policies": lambda c: {"PolicyNames": []},
+    "list-groups": lambda c: {"Groups": []},
+    "list-groups-for-user": lambda c: {"Groups": []},
+    "list-access-keys": lambda c: {"AccessKeyMetadata": key_rows(named(c, "user-name", USERS, "user"))},
+    "get-access-key-last-used": last_used,
+    "list-mfa-devices": lambda c: {"MFADevices": [
+        {"UserName": n, "SerialNumber": f"arn:aws:iam::{ACCOUNT}:mfa/{n}", "EnableDate": iso(ago(700))}
+        for n in [named(c, "user-name", USERS, "user")] if USERS[n][3]]},
+    "list-virtual-mfa-devices": lambda c: {"VirtualMFADevices": [
+        {"SerialNumber": f"arn:aws:iam::{ACCOUNT}:mfa/{n}"} for n, about in USERS.items() if about[3]]},
+    "list-policies": lambda c: {"Policies": [{"PolicyName": n, "Arn": arn_of(n), "DefaultVersionId": "v1", "AttachmentCount": 1,
+                                              "CreateDate": iso(ago(560)), "UpdateDate": iso(ago(560))} for n in OWN_POLICIES]},
+    "get-policy": lambda c: {"Policy": {"Arn": c.params.get("policy-arn"), "DefaultVersionId": "v1",
+                                        "PolicyName": str(c.params.get("policy-arn")).rpartition("/")[2]}},
+    "get-policy-version": policy_version,
+    "list-policy-versions": lambda c: {"Versions": [{"VersionId": "v1", "IsDefaultVersion": True, "CreateDate": iso(ago(560))}]},
+    "list-saml-providers": lambda c: {"SAMLProviderList": [
+        {"Arn": f"arn:aws:iam::{ACCOUNT}:saml-provider/AWSSSO", "CreateDate": iso(ago(400))}]},
+    "list-open-id-connect-providers": lambda c: {"OpenIDConnectProviderList": [{"Arn": GITHUB["Federated"]}]},
+    "get-open-id-connect-provider": lambda c: {"Url": "token.actions.githubusercontent.com", "ClientIDList": ["sts.amazonaws.com"],
+                                               "CreateDate": iso(ago(16, "10:40:50"))},
+    "list-instance-profiles": lambda c: {"InstanceProfiles": []},
+    "get-account-summary": lambda c: {"SummaryMap": {"Users": len(USERS), "Roles": len(ROLES), "AccountMFAEnabled": 1,
+                                                     "AccountAccessKeysPresent": 0, "MFADevices": 2, "Providers": 2, "Groups": 0}},
+    "get-credential-report": report,
+    "generate-credential-report": lambda c: {"State": "COMPLETE"},
+    "get-account-authorization-details": lambda c: {
+        "UserDetailList": [one_user(n) | {"AttachedManagedPolicies": attached(USERS[n][2]), "UserPolicyList": [], "GroupList": []} for n in USERS],
+        "GroupDetailList": [],
+        "RoleDetailList": [role_full(n) | {"AttachedManagedPolicies": attached(ROLES[n][2]), "RolePolicyList": [],
+                                           "InstanceProfileList": []} for n in ROLES],
+        "Policies": [{"PolicyName": n, "Arn": arn_of(n), "PolicyVersionList": [
+            {"Document": document(s), "VersionId": "v1", "IsDefaultVersion": True}]} for n, s in OWN_POLICIES.items()]},
+}.items():
+    aws.on("iam", command)(answer)
+
+
+@aws.on("iam", "get-login-profile")
+def login_profile(call):
+    name = named(call, "user-name", USERS, "user")
+    if USERS[name][1] is None:
+        raise ApiError("NoSuchEntity", f"Login Profile for User {name} cannot be found.")
+    return {"LoginProfile": {"UserName": name, "CreateDate": iso(ago(USERS[name][0]))}}
+
+
+@aws.on("iam", "get-account-password-policy")
+def no_password_policy(call):
+    raise ApiError("NoSuchEntity", f"The Password Policy with domain name {ACCOUNT} cannot be found.")
+
+
+DETECTORS = {HOME: "12abc34d567e8fa901bc2d34e56789f0", IAM_REGION: "22abc34d567e8fa901bc2d34e56789f1"}
+SCAN = {"Id": "5cb1a2c3d4e5f60718293a4b5c6d7e8f", "Type": "Recon:EC2/PortProbeUnprotectedPort", "Severity": 2, "Region": HOME,
+        "AccountId": ACCOUNT, "Title": "An unprotected port on EC2 instance i-0example is being probed.",
+        "CreatedAt": iso(ago(20)), "UpdatedAt": iso(ago(19)), "Service": {"Archived": True, "Count": 4}}
+aws.on("guardduty", "list-detectors")(lambda c: {"DetectorIds": [DETECTORS[c.region]] if c.region in DETECTORS else []})
+aws.on("guardduty", "get-detector")(lambda c: {"Status": "ENABLED", "CreatedAt": iso(ago(600)), "FindingPublishingFrequency": "SIX_HOURS"})
+aws.on("guardduty", "list-findings")(lambda c: {"FindingIds": [SCAN["Id"]] if c.region == HOME and
+                                                '"false"' not in str(c.params.get("finding-criteria", "")) else []})
+aws.on("guardduty", "get-findings")(lambda c: {"Findings": [SCAN] if c.region == HOME else []})
+aws.on("guardduty", "get-findings-statistics")(lambda c: {"FindingStatistics": {"CountBySeverity": {"2.0": 1} if c.region == HOME else {}}})
+aws.on("guardduty", "list-filters")(lambda c: {"FilterNames": []})
+aws.on("guardduty", "list-ip-sets")(lambda c: {"IpSetIds": []})
+aws.on("guardduty", "list-threat-intel-sets")(lambda c: {"ThreatIntelSetIds": []})
+
+
+def off(code, message):
+    def raise_it(call):
+        raise ApiError(code, message)
+    return raise_it
+
+
+aws.on("securityhub", "describe-hub")(off("InvalidAccessException", f"Account {ACCOUNT} is not subscribed to AWS Security Hub"))
+aws.on("securityhub", "get-findings")(off("InvalidAccessException", f"Account {ACCOUNT} is not subscribed to AWS Security Hub"))
+aws.on("organizations", "describe-organization")(off("AWSOrganizationsNotInUseException", "Your account is not a member of an organization."))
+aws.on("macie2", "get-macie-session")(off("AccessDeniedException", "Macie is not enabled."))
+aws.on("account", "get-alternate-contact")(off("ResourceNotFoundException", "No contact of the inputted alternate contact type found."))
+aws.on("accessanalyzer", "list-analyzers")(lambda c: {"analyzers": []})
+aws.on("configservice", "describe-configuration-recorders")(lambda c: {"ConfigurationRecorders": []})
+aws.on("configservice", "describe-configuration-recorder-status")(lambda c: {"ConfigurationRecordersStatus": []})
+aws.on("logs", "describe-log-groups")(lambda c: {"logGroups": [
+    {"logGroupName": "/aws/lambda/image-resizer", "retentionInDays": 30, "storedBytes": 48211}] if c.region == HOME else []})
+SECRETS = {"prod/orders/db": 300, "prod/payments/api": 210, "prod/reporting/warehouse": 180}
+aws.on("secretsmanager", "list-secrets")(lambda c: {"SecretList": [
+    {"Name": n, "ARN": f"arn:aws:secretsmanager:{HOME}:{ACCOUNT}:secret:{n}-AbCdEf", "LastChangedDate": iso(ago(d)),
+     "LastAccessedDate": iso(ago(6 if "payments" in n else 0))} for n, d in SECRETS.items()] if c.region == HOME else []})
+BUCKETS = {"example-shop-assets": 760, "example-shop-exports": 540, "example-shop-trails": 700}
+aws.on("s3api", "list-buckets")(lambda c: {"Buckets": [{"Name": n, "CreationDate": iso(ago(d))} for n, d in BUCKETS.items()]})
+aws.on("s3", "ls")(lambda c: "\n".join(f"{ago(d):%Y-%m-%d %H:%M:%S} {n}" for n, d in BUCKETS.items()) if len(c.words) < 3
+                   else off("AccessDenied", "Access Denied")(c))
+aws.on("s3api", "get-bucket-location")(lambda c: {"LocationConstraint": QUIET if c.params.get("bucket") == "example-shop-exports" else HOME})
+aws.on("ec2", "describe-instances")(lambda c: {"Reservations": []})
+aws.on("ec2", "describe-vpcs")(lambda c: {"Vpcs": [{"VpcId": "vpc-0example", "CidrBlock": "10.0.0.0/16", "IsDefault": False}] if c.region == HOME else []})
+aws.on("ec2", "describe-flow-logs")(lambda c: {"FlowLogs": []})
+aws.on("ec2", "describe-security-groups")(lambda c: {"SecurityGroups": [
+    {"GroupId": "sg-0example", "GroupName": "orders-api", "VpcId": "vpc-0example", "IpPermissions": [
+        {"IpProtocol": "tcp", "FromPort": 443, "ToPort": 443, "IpRanges": [{"CidrIp": "10.0.0.0/16"}]}]}] if c.region == HOME else []})
+aws.on("ec2", "describe-key-pairs")(lambda c: {"KeyPairs": []})
+aws.on("ec2", "describe-snapshots")(lambda c: {"Snapshots": []})
+aws.on("lambda", "list-functions")(lambda c: {"Functions": [
+    {"FunctionName": n, "Runtime": "python3.13", "Role": f"arn:aws:iam::{ACCOUNT}:role/{r}", "LastModified": iso(ago(3, "10:44:07"))}
+    for n, r in (("image-resizer", "image-resizer"), ("nightly-report", "nightly-report"), ("order-events", "image-resizer"))]
+    if c.region == HOME else []})
+aws.on("ecs", "list-clusters")(lambda c: {"clusterArns": [f"arn:aws:ecs:{HOME}:{ACCOUNT}:cluster/shop"] if c.region == HOME else []})
+aws.on("sso-admin", "list-instances")(lambda c: {"Instances": []})
+aws.on("rolesanywhere", "list-trust-anchors")(lambda c: {"trustAnchors": []})
+
+sys.exit(aws.run())

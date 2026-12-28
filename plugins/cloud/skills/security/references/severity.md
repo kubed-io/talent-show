@@ -1,45 +1,47 @@
-# Severity, confidence and verification
+# Severity, confidence, verification
 
 ## Severity
 
 By what it means for the owner, not by a benchmark's label.
 
-| Severity | Hunt lead | Posture gap |
+| Severity | A lead | A gap |
 |---|---|---|
-| Critical | Activity that fits an attack in progress or just finished: an unknown actor with working credentials, logging disabled, data shared outward, compute or spend hijacked | A gap that gives the internet, or any outside account, control or data today, with no other barrier |
-| High | Unexplained change to who can get in or what is logged; a detector finding of high severity not yet dispositioned | One step from critical: needs one more ordinary failure (a leaked key, a phished user) |
-| Medium | Unusual and unexplained, no sign of harm | Weakens defence in depth or would slow a response |
-| Low | Odd, probably benign, worth a line | Hygiene |
-| Info | Explained activity kept for the record | Good practice not followed, no direct risk |
+| Critical | An attack going on or just over: a stranger with working credentials, logging switched off, data shared outward, compute hijacked | The internet or an outside account has control or data today, with nothing else in the way |
+| High | A change nobody can explain to who gets in or what is logged; a high detector finding nobody dealt with | One ordinary failure away from critical, such as a leaked key |
+| Medium | Unusual and unexplained, no sign of harm | Weakens a second line of defence, or would slow the response |
+| Low | Odd, probably benign | Hygiene |
 
-Raise a posture gap one level when the hunt shows it was used, or when it sits on the path of a
-lead. Say so in the finding.
-
-A "versioning off" bucket is ranked by what the bucket holds, not by the scanner's label: some
-need it, some are exceptions, and log buckets need a retention lock instead.
-[bucket-protection.md](bucket-protection.md) decides which.
+Raise a gap one level when the hunt shows it was used, or when it lies on the path of a lead, and say so.
+A bucket without versioning is rated by what it holds: [bucket-protection.md](bucket-protection.md).
 
 ## Confidence
 
-| Confidence | Means |
-|---|---|
-| High | Seen directly in a primary record (the log event, the configuration), re-pulled by the verifier |
-| Medium | Inferred from records that agree, or seen once and not re-pulled |
-| Low | One indirect signal, or a source that may be incomplete |
+Severity says how bad it is if true; confidence says how sure you are. Report both, never folded into one.
 
-Severity says how bad if true. Confidence says how sure. Report both; never fold them into one.
+| Confidence | Means | Say |
+|---|---|---|
+| High | You read it in the primary record: the event, the setting | verified |
+| Medium | You inferred it from records that agree, or could not pull it again | inferred, and from what |
+| Low | One indirect sign, or a source with holes | inferred, and what would settle it |
 
 ## Verification
 
-Every lead and every gap of medium severity or higher is re-checked by someone who did not find
-it, before it reaches the report.
+Every lead, and every gap of medium or above, is checked by someone who did not find it. Try to prove it wrong:
 
-| Step | Detail |
+| Step | Ask |
 |---|---|
-| Re-pull | Run the command again, or a different command that should show the same fact. Save the output |
-| Try to refute | Is there a benign actor that explains it (a pipeline, a platform, a service-linked role)? Is the resource what the finder thought? Is the time zone right? Was the event a failed attempt (`errorCode` set)? |
-| Check the reach | Does the gap really expose anything, or does another control block it? |
-| Decide | `verified`, `downgraded` (say to what and why), `dropped` (say why) or `explained` (becomes a note) |
+| Pull it again | With another command that should show the same fact |
+| Read the record, not the summary | Is the time UTC? Is an error code set, so that it was only an attempt? Is the actor who the finder says? |
+| Look for the innocent reason | A pipeline, the platform, a service's own role, this audit |
+| Check the reach | Does the gap expose anything, or does another control block it? |
+| Decide | `verified`; `downgraded` or `dropped`, with the reason; `explained`, which makes it a note |
 
-A verifier that cannot re-pull the evidence marks the finding medium confidence at most and says
-why. A dropped finding stays in the ledger.
+What you cannot pull again gets medium confidence at most. A dropped finding stays in the ledger.
+
+## Where next
+
+| You want to | Go to |
+|---|---|
+| Write the outcome down | [the lines](evidence.md#the-lines) |
+| Hand the checking to a fresh pair of eyes | [verify](cloud:verify), the brief for a [finding-verifier](cloud:finding-verifier) |
+| Put it in the report | [report.md](report.md) |

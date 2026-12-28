@@ -30,9 +30,9 @@ for d in "$@"; do
     case $s in *.err) echo "  bucket $b: not readable from this account (expected if it lives in a log account)";; esac; done
   for s in "$d"/bucket-size-*.json; do [ -s "$s" ] || continue; b=${s##*/bucket-size-}; b=${b%.json}
     echo "  bucket $b: size=$(jq -r '([.Datapoints[].Maximum]|max // 0)/1e9|.*100|floor/100' "$s") GB versioning=$(v=$(j "bucket-versioning-$b.json" '.Status // empty'); echo "${v:-never enabled}") object-lock=$([ -s "$d/bucket-lock-$b.json" ] && echo on || echo off) lifecycle=$([ -s "$d/bucket-lifecycle-$b.json" ] && j "bucket-lifecycle-$b.json" '[.Rules[]|"\(.Status):\(.Expiration.Days // "-")d"]|join(",")' || echo none)"; done
-  echo "  lake stores: $(j event-data-stores.json '.EventDataStores|length')"
-  echo "logging changes in window: $(cat "$d"/tamper-*.json 2>/dev/null | jq -s '[.[][]]|length')"
-  cat "$d"/tamper-*.json 2>/dev/null | jq -r '.[]|"  \(.t) \(.n) by \(.u) from \(.src|fromjson|.sourceIPAddress)"' | sort
+  echo "changes to logging or detection in the window: $(cat "$d"/tamper/*.tsv 2>/dev/null | wc -l | tr -d ' ')"
+  cat "$d"/tamper/*.tsv 2>/dev/null | sort | awk -F'\t' '{print "  " $1, $3, "in", $2, "by", $4, "from", $6, $7}'
+  grep -h "NOT READ\|CUT OFF" "$d"/tamper/*.err 2>/dev/null | cut -d: -f1,2 | sort -u | sed 's/^/  region /'
   echo "per region (gd=GuardDuty, sh=Security Hub, cfg=Config recording, aa=analyzers, vpc/flow=VPCs/flow logs, insp=Inspector ec2/ecr/lambda, macie):"
   for r in "$d"/regions/*/; do R=$(basename "$r")
     gd=$(cat "$r"/guardduty-detector-*.json 2>/dev/null | jq -r .Status | head -1); gd=${gd:-off}

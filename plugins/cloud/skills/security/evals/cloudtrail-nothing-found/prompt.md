@@ -1,3 +1,10 @@
+---
+tags: [skill-creator]
+max_turns: 30
+timeout_seconds: 600
+allowed_tools: [Read, Glob, Grep, Skill, Bash]
+---
+
 I ran these against our AWS account, all with `--region us-west-2` because that's where our
 workloads are, over the last 6 months:
 

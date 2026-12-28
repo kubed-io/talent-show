@@ -1,27 +1,36 @@
-# Known attacks and the trail each leaves
+# Known attacks, and the trail each leaves
 
-Patterns from published incident write-ups. Use them to recognise a sequence when you see part
-of it, and to know what to look for next. Each names its source; add new ones the same way.
+From published write-ups, all of them **report**. Use them to recognise a sequence when you see a part of it, and to know
+what to look for next.
 
-| Scenario | The sequence | Look next for | Source |
-|---|---|---|---|
-| Stolen long-lived key, first touch | `GetCallerIdentity` from a new address, then discovery of SES, quotas, IAM or Bedrock, often with denials | What the key could do; whether a second principal was created before the key was noticed | Datadog Security Labs, "Following attackers' trail in AWS" |
-| IAM persistence | `CreateUser` and an admin policy attach, `CreateAccessKey` for other users, `CreateLoginProfile` attempts, `GetFederationToken`, sometimes a Lambda function that recreates users | Sessions from `GetFederationToken` outlive the key: check for activity after the key was deleted. Identity Center users and permission sets | Datadog Security Labs, "The attacker doth persist too much" |
-| Cryptomining | Quota checks, `RunInstances` with `DryRun`, new roles, many ECS clusters with a public-registry image, launch templates and auto scaling groups for large or GPU types, `disableApiTermination` set, a function URL with no auth, a new user with SES access. Miners run within minutes | Every region. Auto scaling groups that relaunch what is terminated. The entry key | AWS Security Blog, cryptomining campaign targeting EC2 and ECS (2025) |
-| SES abuse | `GetSendQuota` and `GetAccount`, a burst of `PutAccountDetails` across regions within seconds, a support case by API, policy attach attempts, `CreateEmailIdentity` for outside domains | Sending statistics and new identities per region | Wiz, cloud email abuse campaign |
-| Model abuse (LLMjacking) | A long-lived key calling `ListFoundationModels`, `GetFoundationModelAvailability`, model access and agreement calls, then `InvokeModel` or `Converse` at volume; invocation logging deleted | Models and regions the owner never used; spend on the model service | Permiso, Sysdig and Wiz write-ups on hosted-model abuse |
-| Fast escalation through Lambda | Credentials read from a public bucket, a function's code changed to act as its stronger role, new keys and an admin user, then model calls and GPU instances, all in minutes | Function code changes by principals that never deploy | Sysdig, AI-assisted cloud intrusion |
-| S3 ransom with customer-provided keys | Objects rewritten with `CopyObject` or `PutObject` under a key the attacker holds, then a lifecycle rule that deletes. **Visible only with S3 data events** (`x-amz-server-side-encryption-customer-algorithm` in the request) | Lifecycle changes on buckets (a management event, always visible); whether versioning would allow recovery | Halcyon; AWS Security Blog on unintended S3 encryption |
-| Snapshot exfiltration | `CreateSnapshot`, then `ModifySnapshotAttribute` sharing it with an outside account or everyone; the same for database snapshots and images | Current share settings on all snapshots and images, since the share may predate the window | Stratus Red Team technique list |
-| Role trust backdoor | `UpdateAssumeRolePolicy` adding an outside account, or a new role whose trust names one | `AssumeRole` events from that account afterwards | Stratus Red Team technique list |
-| Harvested environment files | Keys taken from exposed `.env` files, then IAM role creation, Lambda-based scanning and S3 exfiltration | Public web roots and buckets holding configuration | Unit 42, large-scale cloud extortion |
-| Pipeline takeover | A CI role with wide rights that any branch can use: changes made by the pipeline's role that match no merged change | The role's trust conditions; the pipeline's own history | Common in incident reviews; confirm against the repository |
+| Scenario | In the logs | Look next for |
+|---|---|---|
+| A stolen key is tried ([Datadog](https://securitylabs.datadoghq.com/articles/following-attackers-trail-in-aws-methodology-findings-in-the-wild)) | `GetCallerIdentity` from a new address, then SES, quotas, users and buckets within seconds, often denied | What the key may do, and whether another principal was made or opened before anyone noticed |
+| Staying in after the key is gone ([Datadog](https://securitylabs.datadoghq.com/articles/tales-from-the-cloud-trenches-the-attacker-doth-persist-too-much)) | A function behind an API that makes new IAM users on request; new Identity Center users; changed MFA settings; services switched off in the organisation | Functions, URLs and gateways made in the window; users whose creator is a function |
+| Mining ([AWS](https://aws.amazon.com/blogs/security/cryptomining-campaign-targeting-amazon-ec2-and-amazon-ecs)) | `GetServiceQuota`, `RunInstances` as a dry run, then EC2 and ECS at once, running in ten minutes; `ModifyInstanceAttribute` sets `disableApiTermination` | Every region, and the auto scaling groups that start again what is stopped |
+| Mail for phishing ([Wiz](https://www.wiz.io/blog/wiz-discovers-cloud-email-abuse-campaign)) | `GetSendQuota`, `GetAccount`, `PutAccountDetails` in all regions within seconds, `CreateCase` from the API, then new sender domains | Identities and sending statistics per region |
+| Models for resale ([Permiso](https://permiso.io/blog/exploiting-hosted-models)) | A long-lived key calls `GetFoundationModelAvailability`, `PutUseCaseForModelAccess`, `CreateFoundationModelAgreement`, then `InvokeModel` | Models and regions the owner never used; the bill |
+| From a public bucket to admin in minutes ([Sysdig](https://www.sysdig.com/blog/ai-assisted-cloud-intrusion-achieves-admin-access-in-8-minutes)) | Keys found in a bucket; `UpdateFunctionCode…` on a function with a strong role, which makes keys for an admin; then models and a GPU instance | Function changes by a principal that never deploys; new keys for others |
+| Ransom of a bucket ([Halcyon](https://www.halcyon.ai/blog/abusing-aws-native-services-ransomware-encrypting-s3-buckets-with-sse-c)) | Objects rewritten under a key only the attacker has: visible **only** with data events. Then `PutBucketLifecycle`, deleting within seven days: always visible | Whether versions survive; the ransom note among the keys |
+| Keys from exposed `.env` files ([Unit 42](https://unit42.paloaltonetworks.com/large-scale-cloud-extortion-operation)) | `GetCallerIdentity`, `ListUsers`, `ListBuckets`, then SES discovery | Configuration files on public web servers and in public buckets |
+| A role's trust opened to an outside account | `UpdateAssumeRolePolicy`, or `CreateRole` with an outside principal | `AssumeRole` by type `AWSAccount`, in **every** region: the stranger picks the endpoint |
+| A snapshot carried off | `CreateSnapshot`, `ModifySnapshotAttribute` or `ModifyDBSnapshotAttribute`, then `SharedSnapshotCopyInitiated` | Who may read each snapshot now, since the share may be older than the window |
 
-## Ways in worth checking even with no trail
+## The key is off. Is it over?
 
-| Way in | Check |
+Not yet. Switching off a key leaves alive what was made with it ([AWS](https://repost.aws/articles/ARTdf-AQfbTy--wzQmf2JOOg/managing-exposed-aws-access-keys-part-3-recovery-responding-to-an-exposed-aws-access-key)):
+
+| Still open | What the owner does |
 |---|---|
-| Secrets committed to a repository or baked into an image | Outside the account. Ask; and check key last-used addresses |
-| A data store made public "temporarily" | Network and data pages |
-| Secret files served from a web root | Outside the account. Ask |
-| An unpatched internet-facing workload with a strong instance role | Inspector findings joined to instance profiles |
+| Sessions from `AssumeRole` | Revoke the role's sessions |
+| Sessions from `GetSessionToken` and `GetFederationToken`, up to 36 hours | A deny on the user for tokens issued before now. "Revoke sessions" does not reach them |
+| A trust that was opened, a second key, a user, a function with a URL | Close each; pull all the key did to find them |
+| Secrets that were read | Change them where they are used, not only in the store |
+
+## Where next
+
+| You want to | Go to |
+|---|---|
+| Pull everything an actor did | [cloudtrail.md](cloudtrail.md#event-history) |
+| The events of one lane | [hunt-events.md](hunt-events.md) |
+| Put the sequence in order | [correlate](../../references/method.md#correlate) |

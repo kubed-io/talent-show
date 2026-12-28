@@ -2,19 +2,12 @@
 description: Write, or rewrite, the security audit report from an audit's run folder.
 argument-hint: "<run folder>"
 ---
-Write the security audit report for the run in: $ARGUMENTS
+Write the security audit report from this run folder: $ARGUMENTS
 
-Read `references/report.md`, `references/severity.md` and `references/method.md` of the
-security skill (`cloud:security`). Build the
-report only from the run folder: `scope.md`, `findings.jsonl`, `coverage.jsonl`, `commands.jsonl`
-and `evidence/`. Read the ledgers merged (lines for one id merge in time order, later fields
-override; the skill's `scripts/merge-ledger.sh` does it). Run no command against any account or
-platform, not even a read: you work from files only. If something is missing, say so.
+Read, in the skill [security](cloud:security), [report](cloud:security/references/report.md) and the
+[verdicts](cloud:security/references/method.md#verdicts). Work from the files only: `scope.md`, `findings.jsonl`, `coverage.jsonl`,
+`commands.jsonl`, `evidence/`. Call no account, not even to read. `merge-ledger.sh` joins the lines and counts what is still open.
 
-Before writing, check the ledger: any lead, or gap of medium severity or above, still `open` has
-not been verified. Tell me which, and put them under "Unexplained" or hold them, as I say.
+First tell me which leads, and which gaps of medium or above, nobody has verified: they go under "Unexplained" or wait, as I say.
 
-Write `report.md` in the order `report.md` gives, coverage before findings. Merge one pattern
-found in several accounts into one finding with an affected-accounts list. Give a verdict per
-account, from the four in `method.md`. No secret values; mask key ids. Then tell me the verdicts,
-the first things to do, and what the coverage table says was not looked at.
+Then write `report.md`, coverage before findings, and tell me the verdict per account, what to do first, and what was not looked at.

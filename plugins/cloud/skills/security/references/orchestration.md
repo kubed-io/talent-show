@@ -1,126 +1,79 @@
-# Splitting the audit across agents
+# Sharing an audit among agents
 
-The lead is the conversation the human is in. It scopes, runs the preflight, hands out lanes and
-domains, correlates, and writes the report. It keeps the human in the loop for scope and for
-anything urgent.
+The lead is the chat the person is in. It agrees the scope, does the preflight, hands out the work, joins the leads
+and writes the report. For one account and a small question, do it yourself: agents cost more than they save.
 
-## Who does what
-
-| Agent | Takes | Gets in its brief |
+| Agent | Takes | Its brief |
 |---|---|---|
-| `threat-hunter` | one or more hunt lanes of one account | provider, how to reach the account, expected account id, account tag, regions, window, run folder, the lanes, what the preflight found, known-good sources |
-| `posture-auditor` | one or more posture domains of one account | provider, how to reach the account, expected account id, account tag, regions, run folder, the domains, any scanner output already in the run folder |
-| `finding-verifier` | a batch of finding ids | run folder, the ids, how to reach the account, expected account id |
+| [threat-hunter](cloud:threat-hunter) | hunt lanes of one account | [hunt](cloud:hunt) |
+| [posture-auditor](cloud:posture-auditor) | posture domains of one account | [posture](cloud:posture) |
+| [finding-verifier](cloud:finding-verifier) | findings to refute | [verify](cloud:verify) |
 
-Give each account a short tag (`PRD`, `STG`, `LOGS`) in its briefs. Finding ids start with it, so
-agents on different accounts writing to one ledger never collide.
+A server may offer them under a longer name, such as `<plugin>:cloud_threat-hunter`: use the name your list of agents
+shows. Without them, give a general agent the same brief and tell it to read `cloud:security`.
 
 ## Budget
 
-Agree a tier with the human during scope, and say how many agents it means. Agents cost tokens
-in proportion to what they read and run, and a team of them spends quickly.
+Agree a tier with the person, and say how many agents it means.
 
-| Tier | Per account | Agents for 1 / 4 / 8 accounts | When |
-|---|---|---|---|
-| Small | 1 hunter (all lanes) + 2 posture auditors (identity + organisation + data; logging + network + compute + service abuse) | 3 / 12 / 24 | Many accounts, a first pass, a tight budget. Default above two accounts |
-| Medium | 3 hunters (evasion + detections, access, workloads + data + abuse) + 2 or 3 auditors (identity + organisation, logging + data, network + compute + service abuse) | about 6 / 24 / 48 | Production and management accounts, or busy trails |
-| Full | One agent per lane and per domain | 13 / 52 / 104 | One or two accounts that matter most, or an active incident |
+| Tier | Per account | When |
+|---|---|---|
+| Small | 1 hunter for all lanes; 2 auditors (identity, organisation, data; and logging, network, compute, service abuse) | A first pass, or more than two accounts |
+| Medium | 3 hunters (evasion with detections; access; workloads, data and abuse); 2 or 3 auditors | Production, management and busy accounts |
+| Full | One agent per lane and per domain, 13 in all | An incident, or the one account that matters most |
 
-Tiers can mix: medium for the accounts that matter most, small for quiet ones. Plus one verifier
-per batch of findings at the end.
+One auditor with all seven domains read one or two of the pages and did the rest from memory (**tested**, the first
+audit, 2026). Hence two, even in the small tier.
 
-Why two posture auditors even in the small tier: one auditor owning all seven domains, on a
-mid-size model, repeatedly read one or two domain pages and worked the rest from memory. Its
-findings looked fine, but its coverage claims didn't rest on the pages' checks. Three or four
-domains each keeps the page-per-domain rule realistic.
+Run one account first and look at what it used before you start the others. A mid-size model does for posture and
+for quiet accounts; keep the strongest for hunting in busy ones and for checking high and critical findings.
 
-Measure before scaling: start the first account, check usage after its agents finish, then size
-the rest from that.
+## The brief
 
-**Models.** Posture work is checklist work and suits a mid-size model (the auditor's default).
-Hunting is judgement: keep the strongest model for production, management and busy accounts, and
-use the mid-size one for quiet accounts. Verifying is cheap next to hunting: the mid-size model
-suits accounts whose findings are mostly posture gaps; keep the strongest model for verifying
-hunt leads and high or critical findings.
-
-In Claude Code they are `cloud:threat-hunter`, `cloud:posture-auditor` and
-`cloud:finding-verifier`. Served over MCP they appear under the names the server gives them
-(for example `<plugin>:cloud_threat-hunter`).
-Without them, a general-purpose agent given the same brief and told to read this skill will do.
-
-## Briefing with a prompt
-
-This plugin ships a starting brief for each: the prompts `hunt`, `posture` and `verify`.
-
-Where the harness expands prompt URIs for subagents (the `kb-agents` plugin does), make the
-prompt's URI the **first line** of the agent's prompt or message, and put the values on the lines
-after it:
+An agent does not see your conversation: the brief is all it has. Give it every line that applies.
 
 ```text
-prompt://cloud/hunt.md
 provider: aws
 profile: audit-ro   expected account: 111122223333   account tag: PRD
 regions: all enabled
 window: 2026-01-01T00:00Z to 2026-03-31T00:00Z
 run folder: /path/to/run
 lanes: evasion, detections, access
-preflight: trail is multi-region since 2025; GuardDuty off in ap-south-1
+preflight: one multi-region trail since 2025; GuardDuty off in ap-south-1
 known good: CI role ci-deploy from 198.51.100.0/24
+paid reads: none
 ```
 
-The address depends on how the plugin is served (a gateway may prefix it, a library may be named
-differently): use it as the server's prompt listing spells it. Placeholders in the prompt stay as
-written, so every value goes in your lines.
-
-**Paid reads are denied unless the brief lists them.** Name each one allowed (the credential
-report, Logs Insights up to a cap, Athena up to a cap); "not listed" means "not allowed", Cost
-Explorer included.
-
-**Event history belongs to the hunter.** Its rate limit is per account and region and shared by
-every agent on the account. Posture auditors judge "changed recently" from resource creation and
-modification dates and hand anything that needs the event record to the hunter as a lead.
-
-**Each agent keeps its own files.** Helpers and temp files go under `<run folder>/scripts/<tag>/`
-and raw output under `evidence/<tag>/`, where `<tag>` is the account tag plus the agent's role or
-lane. Two agents writing `sweep.sh` to a shared path overwrite each other's work.
-
-A brief inherits the skill's rules **and its exceptions**: reading the trail's own log files is
-allowed (the provider page says so), and so is anything scope explicitly allows. If scope narrows
-an exception (no log-file reads, no billed queries), the brief says so; if it widens one (Athena up
-to a cap), the brief says that too. Agents can't ask; they follow the brief.
-
-This is a convenience, not a rule. You may instead read the prompt yourself and write a brief of
-your own, for example when a lane needs an unusual focus, or when the harness doesn't expand
-prompt URIs. Whatever you send, the agent doesn't see your conversation: the brief is all it has.
+The prompts `hunt`, `posture` and `verify` hold the standing part. Where your harness turns a prompt's address into its
+text for a subagent, put the address on the brief's first line, spelled as the server's own list of prompts spells it:
+a gateway may put something in front. Otherwise read the prompt and paste it, or write your own.
 
 ## Order
 
-1. Lead: scope, then preflight. Don't fan out before the preflight is written to the run folder:
-   every agent needs it.
-2. Hunters, in parallel, at the agreed tier. Start `evasion` and `detections` first if you
-   stagger them: what they find redirects the others. A hunter with several lanes works them in
-   that order.
-3. Posture auditors, in parallel, at the agreed tier. They can run beside the hunters. If a
-   scanner is installed, run it once (lead, or one auditor) and point the others at its parsed
-   output.
-4. Lead: read `findings.jsonl` as reports arrive, correlate, send follow-up questions to the
-   agent that owns a lead rather than starting a fresh agent. A pattern found in one account (a
-   role trusting every repository of a CI provider, a reused key, an unknown source address) goes
-   to every account's hunter.
-5. Verifier: every lead, and every gap of medium or above.
-6. Lead: report.
+1. Scope, then preflight. Nobody starts before its result is in the run folder: every brief quotes it.
+2. Hunters, evasion and detections first if you stagger them, since they redirect the rest. Auditors beside them.
+3. Read `findings.jsonl` while they work, not at the end. Send a follow-up to the agent that owns the lead. A pattern
+   in one account goes to the hunters of all.
+4. Take the questions only the person can answer to them, in one batch: "is this account id yours?"
+5. Verify every lead, and every gap of medium or above. Then [report](report.md).
 
 ## Limits
 
-| Limit | Why |
+| Limit | Because |
 |---|---|
-| One owner per lane or domain per account | Two agents on the same API in the same region hit rate limits and duplicate findings |
-| Two hunters on one account share its event-history rate limit | The limit is per account and region: keep each to one request a second per region, or give the broad sweeps to one of them. Agents on different accounts don't contend |
-| Don't parallelise log lookups within a region | Event-history lookups are rate limited per region |
-| Give each agent one account | A brief that says "all accounts" gets uneven coverage |
-| The human answers "is this actor known?" | Agents can't; route the question through the lead |
+| One account per agent, one owner per lane or domain | Two agents on one job double the findings and leave holes |
+| Only hunters read the event history | Its rate limit is per account and region, and they share it. Auditors use creation and change dates |
+| Paid and generating reads only if the brief names them | An agent cannot ask |
 
-## When an agent reports something urgent
+## Something urgent
 
-Confirm it yourself with one command, then tell the human at once, with the evidence and the
-containment options and their trade-offs. Keep the other lanes running unless told to stop.
+Confirm it with one command of your own. Then tell the person at once: the evidence, how to contain it, and what
+containing it costs. The other lanes go on unless they say stop.
+
+## Where next
+
+| You want to | Go to |
+|---|---|
+| Fix the scope the briefs repeat | [method.md](method.md#scope-before-any-command) |
+| Know what the agents write, and where | [evidence.md](evidence.md) |
+| Do the preflight on AWS | [preflight](../aws/references/preflight.md) |
