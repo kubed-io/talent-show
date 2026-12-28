@@ -66,6 +66,12 @@ A link to one of a skill's files, `[use cases](modeling:uml/references/use-case.
 skill name: the Skill tool doesn't know it. Load the skill, `modeling:uml`, then read the path
 under the skill's folder or its address.
 
+## An agent by its name
+
+A prompt or a skill names an agent `<plugin>:<name>`, as in `drawio:diagrammer`. When no installed
+plugin has it, start the served one: `subagent_type: kb-agents:drawio_diagrammer`, the plugin and
+the name with `_` between them, whichever library serves it.
+
 ## Subagents in the background
 
 A background subagent never gets `ListMcpResourcesTool` or `ReadMcpResourceTool`, whatever its

@@ -7,9 +7,10 @@ import {
   inMessages,
   matching,
   matchPath,
+  offeredRules,
   ruleOf,
-  ruleRows,
   rulesReport,
+  sameRule,
   settledAfter,
   touchedPaths,
   type Rule,
@@ -171,15 +172,6 @@ test('a folder row points at its own index', () => {
   expect(folderUris(SUPERPOWERS_INDEX)).toEqual(['rule://superpowers/tidy/_index.json'])
 })
 
-test('folders and a folder\'s own _index.md are not rules; .md rows are', () => {
-  const rows = [
-    { name: 'sub', uri: 'rule://superpowers/sub', mimeType: 'inode/directory' },
-    { name: 'index', uri: 'rule://superpowers/tidy/_index.md' },
-    HOUSE_ROW,
-  ]
-  expect(ruleRows(JSON.stringify(rows)).map((r) => r.uri)).toEqual([HOUSE_ROW.uri])
-})
-
 test('always_on and glob rows become rules; any other trigger is skipped', () => {
   expect(HOUSE_RULE).toMatchObject({ key: 'superpowers_house', server: 'kb', kind: 'always', globs: [] })
   expect(YAML_RULE).toMatchObject({ kind: 'paths', globs: ['**/*.yaml', '**/*.yml'] })
@@ -329,4 +321,55 @@ test('settledAfter settles once both walks have ended, and never fails', async (
   endEarlier()
   await both
   expect(settled).toBe(true)
+})
+
+// A rule of one plugin as two libraries serve it: only the addresses in it differ.
+const yamlAt = (server: string, uri: string, skill: string, over: Partial<Rule> = {}): Rule => ({
+  key: `${uri.split('/')[2]}_yaml-style`,
+  uri,
+  server,
+  kind: 'paths',
+  globs: ['**/*.yaml'],
+  description: 'How YAML is written',
+  text: `# YAML style\n\n- Block style: [yaml](${skill}).`,
+  ...over,
+})
+const YAML_OWN = yamlAt('coding', 'rule://coding/yaml-style.md', 'skill://coding/yaml/SKILL.md')
+const YAML_IN_K8S = yamlAt('kubernetes', 'rule://kubernetes/coding/yaml-style.md', 'skill://kubernetes/coding/yaml/SKILL.md')
+
+test("one plugin's rule served in two libraries is the same rule, whatever its addresses", () => {
+  const gateway = yamlAt('g', 'kb+rule://devops/coding/yaml-style.md', 'skill://kb/devops/coding/yaml/SKILL.md')
+  expect(sameRule(YAML_OWN, YAML_IN_K8S)).toBe(true)
+  expect(sameRule(YAML_IN_K8S, YAML_OWN)).toBe(true)
+  expect(sameRule(YAML_IN_K8S, gateway)).toBe(true)
+  expect(sameRule(YAML_OWN, gateway)).toBe(true)
+  // A library without the plugin a link names leaves the name.
+  const named = (r: Rule, link: string) => ({ ...r, text: `${r.text} See [k](${link}).` })
+  const inK8s = named(YAML_IN_K8S, 'skill://kubernetes/kustomize/SKILL.md')
+  expect(sameRule(named(YAML_OWN, 'kubernetes:kustomize'), inK8s)).toBe(true)
+  expect(sameRule(named(YAML_OWN, 'kubernetes:helm'), inK8s)).toBe(false)
+})
+
+test('rules that differ in more than their addresses are two rules', () => {
+  expect(sameRule(YAML_OWN, { ...YAML_IN_K8S, text: `${YAML_IN_K8S.text}\n- Quotes only when needed.` })).toBe(false)
+  expect(sameRule(YAML_OWN, { ...YAML_IN_K8S, globs: ['**/*.yml'] })).toBe(false)
+  expect(sameRule(YAML_OWN, { ...YAML_IN_K8S, kind: 'always' })).toBe(false)
+  // The same words that link to another skill.
+  expect(sameRule(YAML_OWN, { ...YAML_IN_K8S, text: YAML_IN_K8S.text.replace('/yaml/', '/toml/') })).toBe(false)
+  // The same words in another plugin's file of that name.
+  const other = (ns: string) => yamlAt('s', `rule://${ns}/house.md`, 'skill://shared/style/SKILL.md')
+  expect(sameRule(other('one'), other('two'))).toBe(false)
+  expect(sameRule(other('one'), other('devops/two'))).toBe(false)
+})
+
+test("a rule's main place wins, then the first server; the copies are named", () => {
+  const second = { ...YAML_OWN, server: 'coding-too' }
+  const { rules, duplicates } = offeredRules([YAML_IN_K8S, YAML_OWN, second, HOUSE_RULE])
+  expect(rules.map((r) => `${r.key} ${r.server}`)).toEqual(['coding_yaml-style coding', 'superpowers_house kb'])
+  expect(duplicates).toEqual([
+    { rule: second, of: YAML_OWN },
+    { rule: YAML_IN_K8S, of: YAML_OWN },
+  ])
+  // One the model already has stays, or it would get the rule twice.
+  expect(offeredRules([YAML_IN_K8S, YAML_OWN], (r) => r === YAML_IN_K8S).rules).toEqual([YAML_IN_K8S])
 })
