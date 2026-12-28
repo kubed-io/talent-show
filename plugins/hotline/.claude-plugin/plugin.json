@@ -2,7 +2,7 @@
   "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
   "name": "hotline",
   "displayName": "Hotline",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Brings Hotline's MCP server under your project's name, says when you've got mail, and ends ListAgents with the agents you can reach there.",
   "author": {
     "name": "kubed-io",

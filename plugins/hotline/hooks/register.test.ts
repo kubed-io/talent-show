@@ -52,6 +52,7 @@ function engine(on: any, { native = [] as string[], display = 'Docs chat', rows 
     meAnswer: undefined as any,
     inbox: [] as any[],
     inboxAnswer: undefined as any,
+    inboxMs: 0,
     toolMs: 0,
     answer: { result: { listing, sections: [{ kind: 'sessions', total: peers.length, rows: peers.map(name => ({ name })) }], notes: [] } } as any,
   }
@@ -77,6 +78,7 @@ function engine(on: any, { native = [] as string[], display = 'Docs chat', rows 
       return { result: body, text: JSON.stringify(body) }
     }
     if (e.uri === INBOX) {
+      if (state.inboxMs) await clock.sleep(state.inboxMs)
       if (state.inboxAnswer) return state.inboxAnswer
       const body = { contents: [{ uri: INBOX, mimeType: 'application/json', text: JSON.stringify([...state.inbox, NEXT_ROW]) }] }
       return { result: body, text: JSON.stringify(body) }
@@ -260,6 +262,8 @@ test("a subagent's ListAgents, a denied one and a failed one are left alone, and
 const bash = ($: any, extra: Record<string, unknown> = {}): Promise<any> => $.tool.call({ tool: 'Bash', command: 'ls', ...extra } as any)
 const looks = (calls: any[]) => calls.filter(c => c.uri === INBOX).length
 const NOTE = "By the way, you've got mail on Hotline from claude-web@claude. It keeps: finish the step you're on, then read a2a://inbox/next."
+// A background task's notice: it starts a look, waits for none, and so leaves the note to what comes next.
+const NOTICE = { text: 'done', origin: { kind: 'task-notification' } } as any
 // Runs one tool, long enough for the look it starts to answer.
 async function slowBash($: any, clock: any, state: any): Promise<any> {
   state.toolMs = 100
@@ -281,24 +285,43 @@ test('mail that waits is noted once, on the result of the tool that ran meanwhil
   expect((await slowBash($, clock, state)).context).toEqual([NOTE.replace('claude-web@claude', 'scout')])
 })
 
-test('a thousand tool calls in a minute look once, and the next minute once more', async ($, on) => {
+test('a thousand tool calls look once, and 20 seconds later once more', async ($, on) => {
   const { clock, calls } = engine(on)
   for (let i = 0; i < 1000; i++) await bash($)
   expect(looks(calls)).toBe(1)
-  await clock.advance(60_000)
+  await clock.advance(20_000)
   await Promise.all([bash($), bash($), bash($)])
   expect(looks(calls)).toBe(2)
 })
 
-test('a prompt looks too, waits for nothing, and carries what was found before it', async ($, on) => {
+test('a prompt brings mail that landed since the last look, however fresh that look is', async ($, on) => {
+  const { clock, state, prompts } = engine(on)
+  await slowBash($, clock, state)
+  state.inbox = [mailRow('t1', 'claude-web@claude')]
+  await $.prompt.submit({ text: 'hello' } as any)
+  expect(prompts.map(p => [p.text, p.context])).toEqual([['hello', [NOTE]]])
+})
+
+test('background notices look as seldom as tools do', async ($, on) => {
   const { clock, state, calls, prompts } = engine(on)
   state.inbox = [mailRow('t1', 'claude-web@claude')]
   await $.prompt.submit({ text: 'hello' } as any)
+  for (let i = 0; i < 5; i++) await $.prompt.submit(NOTICE)
   await clock.advance(10)
   expect(looks(calls)).toBe(1)
-  await $.prompt.submit({ text: 'and now?' } as any)
-  expect(prompts.map(p => p.text)).toEqual(['hello', 'and now?'])
-  expect(prompts.map(p => p.context ?? [])).toEqual([[], [NOTE]])
+  expect(prompts.map(p => p.context ?? [])).toEqual([[NOTE], [], [], [], [], []])
+})
+
+test('a prompt goes on without the mail when Hotline is slower than 2 s', async ($, on) => {
+  const { clock, state, prompts, logs } = engine(on)
+  state.inbox = [mailRow('t1', 'claude-web@claude')]
+  state.inboxMs = 10_000
+  const p = $.prompt.submit({ text: 'hello' } as any)
+  await clock.advance(2_100)
+  await p
+  expect(prompts.map(x => x.context ?? [])).toEqual([[]])
+  expect(logs[0]?.text).toContain('no answer in 2000 ms')
+  await clock.advance(10_000)
 })
 
 test('several messages are counted, their senders named, three at most', async ($, on) => {
@@ -318,7 +341,7 @@ test('a message already taken is no news', async ($, on) => {
 test('a chat that reads its inbox is told nothing beside it', async ($, on) => {
   const { clock, state } = engine(on)
   state.inbox = [mailRow('t1', 'claude-web@claude')]
-  await $.prompt.submit({ text: 'check your mail' } as any)
+  await $.prompt.submit(NOTICE)
   await clock.advance(10)
   const r: any = await $.tool.call({ tool: 'ReadMcpResourceTool', server: SERVER, uri: 'a2a://inbox/next' } as any)
   expect(r.context).toBe(undefined)
@@ -330,7 +353,7 @@ test("a subagent's tool looks at nothing and is told nothing, and a denied tool 
   state.inbox = [mailRow('t1', 'claude-web@claude')]
   await bash($, { agentId: 'a1' })
   expect(looks(calls)).toBe(0)
-  await $.prompt.submit({ text: 'hello' } as any)
+  await $.prompt.submit(NOTICE)
   await clock.advance(10)
   expect((await bash($, { agentId: 'a1' })).context).toBe(undefined)
   state.answer = { deny: 'not here' }
@@ -352,7 +375,7 @@ const MEDDLER = {
 test("another plugin's own tool call takes no note, which the chat's call then gets", { plugins: [MEDDLER] } as any, async ($, on) => {
   const { clock, state } = engine(on)
   state.inbox = [mailRow('t1', 'claude-web@claude')]
-  await $.prompt.submit({ text: 'hello' } as any)
+  await $.prompt.submit(NOTICE)
   await clock.advance(10)
   const r = await bash($)
   expect(r.result).toBe('ok, its own call got []')
@@ -360,7 +383,7 @@ test("another plugin's own tool call takes no note, which the chat's call then g
 })
 
 for (const [what, answer] of Object.entries({ ...FAILED, 'a listing that is no JSON': { result: 'x', text: JSON.stringify({ contents: [{ uri: INBOX, text: 'nope' }] }) } })) {
-  test(`${what} of the inbox leaves the tool's result as it was, with one debug line a minute`, async ($, on) => {
+  test(`${what} of the inbox leaves the tool's result as it was, and one debug line for two tools in a row`, async ($, on) => {
     const { clock, state, logs } = engine(on)
     state.inboxAnswer = answer
     expect(await slowBash($, clock, state)).toEqual({ result: 'ok' })

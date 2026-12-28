@@ -6,8 +6,8 @@ export const INBOX = 'a2a://inbox/_index.json'
 
 export const NEXT = 'a2a://inbox/next'
 
-// Hotline is asked at most this often, however many tools run.
-export const CHECK_EVERY_MS = 60_000
+// Tool calls ask Hotline at most this often, however many run.
+export const CHECK_EVERY_MS = 20_000
 
 export type Waiting = { id: string; from: string }
 

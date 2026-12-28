@@ -3,8 +3,8 @@ import { SERVER, meOf, persistedPath, resourceText, type Me } from './hotline.ts
 import { CHECK_EVERY_MS, INBOX, mailNote, waitingOf, type Waiting } from './mail.ts'
 import { AGENTS_INDEX, AGENTS_ME, agentRows, agentsSection, nativeNames } from './agents.ts'
 
-// `ListAgents` waits this long for Hotline, then answers as it would without the plugin.
-export const AGENTS_WAIT_MS = 2_000
+// `ListAgents` and a prompt wait this long for Hotline, then go on as they would without the plugin.
+export const WAIT_MS = 2_000
 
 // A tool's answer as text, read from its file when it was too long to come back whole.
 async function toolText($: any, r: any): Promise<string> {
@@ -14,7 +14,7 @@ async function toolText($: any, r: any): Promise<string> {
   return path ? await $.fs.read(path) : text
 }
 
-// One of Hotline's resources as text, or a throw when it can't be read in AGENTS_WAIT_MS.
+// One of Hotline's resources as text, or a throw when it can't be read in WAIT_MS.
 async function readResource($: any, uri: string): Promise<string> {
   const stop = new AbortController()
   const timeout = Symbol('timeout')
@@ -22,12 +22,12 @@ async function readResource($: any, uri: string): Promise<string> {
   try {
     read = await Promise.race([
       $.tool.call({ tool: 'ReadMcpResourceTool', server: SERVER, uri }),
-      $.clock.sleep(AGENTS_WAIT_MS, { signal: stop.signal }).then(() => timeout, () => new Promise<never>(() => {})),
+      $.clock.sleep(WAIT_MS, { signal: stop.signal }).then(() => timeout, () => new Promise<never>(() => {})),
     ])
   } finally {
     stop.abort()
   }
-  if (read === timeout) throw new Error(`no answer in ${AGENTS_WAIT_MS} ms`)
+  if (read === timeout) throw new Error(`no answer in ${WAIT_MS} ms`)
   if (read?.deny !== undefined || read?.isError) throw new Error(String(read.deny ?? read.text ?? read.result))
   return resourceText(await toolText($, read), uri)
 }
@@ -43,12 +43,17 @@ async function readMe($: any): Promise<Me | undefined> {
 }
 
 // This chat's mail: what the last look at the inbox found, and what it was already told of.
-type Mailbox = { found: Waiting[]; told: Set<string>; lookedAt: number; looking: boolean }
+type Mailbox = { found: Waiting[]; told: Set<string>; lookedAt: number; looking?: Promise<void> }
 
-// Looks at the inbox when the last look is old enough. Nothing waits for it: it runs beside the work.
-async function look($: any, mail: Mailbox): Promise<void> {
-  if (mail.looking) return
-  mail.looking = true
+// Looks at the inbox when the last look is old enough. A look that is under way is shared.
+function look($: any, mail: Mailbox): Promise<void> {
+  mail.looking ??= readInbox($, mail).finally(() => {
+    mail.looking = undefined
+  })
+  return mail.looking
+}
+
+async function readInbox($: any, mail: Mailbox): Promise<void> {
   try {
     const now = await $.clock.now()
     if (now - mail.lookedAt < CHECK_EVERY_MS) return
@@ -56,8 +61,6 @@ async function look($: any, mail: Mailbox): Promise<void> {
     mail.found = waitingOf(await readResource($, INBOX))
   } catch (err) {
     await $.ui.log(`hotline: ${INBOX} failed: ${(err as Error).message}`, { to: 'debug' })
-  } finally {
-    mail.looking = false
   }
 }
 
@@ -70,16 +73,23 @@ function take(mail: Mailbox): string | undefined {
 }
 
 export const register: Register = on => {
-  const mail: Mailbox = { found: [], told: new Set(), lookedAt: -Infinity, looking: false }
+  const mail: Mailbox = { found: [], told: new Set(), lookedAt: -Infinity }
 
-  // Mail shows up while the chat works: a prompt or a tool call looks at the inbox, and the note
-  // goes with the first prompt or tool result after the look's answer. An idle chat looks at nothing.
+  // A prompt waits for a look of its own, so it brings the mail there is, even to an answer that
+  // runs no tool. A background task's notice comes this way too, often many in a row: it waits for
+  // nothing. An idle chat looks at nothing.
   on('prompt.submit', async ($, e, next) => {
-    void look($, mail)
+    if ((e as any).origin?.kind === 'task-notification') {
+      void look($, mail)
+    } else {
+      mail.lookedAt = -Infinity
+      await look($, mail)
+    }
     const note = take(mail)
     return next(note ? { ...e, context: [...(e.context ?? []), note] } : e)
   })
 
+  // A tool call waits for no look: the note goes with the first result after the look's answer.
   // Only the chat's own calls: a subagent's is not the chat's mail to hear of, and the model never
   // sees what is put on a plugin's call, so a note there would be lost.
   on('tool.call', async ($, e, next) => {
