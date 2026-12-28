@@ -170,6 +170,7 @@ Not in this repository, and each needs Dr K's word:
 
 ## Log
 
+- 2026-12-28: Dr K approved release 1. Releases 2 and 3, and the test document, are still to be decided.
 - 2026-12-28: a light first release, on the suggestion of the workspace that draws in Lucid: the router, the tool pages and the infrastructure advice. What needs a test document waits for the second.
 - 2026-12-28: Dr K: `ultrapowers` brings `modeling` along, prompts lead to agents that use briefs and skills, rules stay small and link, and kb-agents' rules get tested. The design's "Who has to know what" and Task 7b.
 - 2026-12-28: Dr K saw that Lucid embeds skills. Its server serves 11 guides, and its public repository has a Claude plugin with 18 skills. Dr K: point there, keep `modeling` light, and serve none of it ourselves.
