@@ -99,6 +99,11 @@ by what is connected.
   change. A stub skill for each would sit in the listing of every session. *Cost:* a link from outside breaks, so the changelog has the table of old and new.
 - **The draw.io plugin stays, small.** Its library has a gateway of its own beside the live editor, and kb-agents offers only the agents at the
   top of a library. So it keeps a `diagrammer` that loads the same skill, and its prompts under their names.
+- **The vendor's own skills come first.** Lucid publishes a plugin with 18 skills, under the MIT licence
+  ([lucid-mcp-server](https://github.com/lucidsoftware/lucid-mcp-server), read at `696335c`): cloud architecture, BPMN, code, flowcharts, ERDs, keeping a drawing in step
+  with its source, and more. We serve or install it beside ours at a pinned commit, "if the library has it", as `cloud` does with the vendors' cloud skills. So
+  `lucid/` is one page, a bridge: which of their skills for which kind, where the spec ID goes, what to add for the look to match, SysML, and care with other people's documents.
+  *Cost:* their text changes without us, so the pin moves only after somebody has read the difference.
 - **Link to a vendor's guide, never copy it.** Dr K wants the Lucid part light: how to use the real server and learn from it. Lucid's server ships its own guides for layout, flowcharts, swimlanes and cloud shapes, and a check for
   BPMN. Our page says when to read which, and what to add for the look to match.
 - **Research first, and only the difference is written.** For each tool we find out what models know without help, hold it
@@ -117,6 +122,7 @@ by what is connected.
 | Can a Lucid shape hold a spec ID? | It has shape data fields that a script can add, set and read | Lucid's script documentation (`formulas`). **Not tried on a document yet** |
 | Does Lucid have the notations' own symbols? | BPMN with a check of its rules; UML class, use case, state, sequence, component and deployment | The same documentation (`bpmn`, `uml`). SysML is not there |
 | Can a tool take another's text? | Lucid keeps a Mermaid block with its source; draw.io imports Mermaid | Lucid's documentation; the draw.io editor skill |
+| Does Lucid's plugin cover SysML, or IDs that tie a shape to a spec? | No word of SysML in its skills. It keeps a drawing in step with a source by a note on the page with the source's version, not by an ID on each shape | Its files, searched and partly read; not run |
 | Does a library that names `drawio` alone serve `modeling` too? | Yes, with the same addresses | Tried on mcp-kb 0.5.0 |
 | Do sub-skills and their links work when served? | Yes | The same trial, with a rough copy |
 | Do Mermaid and PlantUML comments survive as carriers? | Open | The plan's first task |

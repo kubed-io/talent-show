@@ -71,7 +71,7 @@ Carry IDs and Gaps, in that order.\
 Behavioural · checked.
 
 **RULE-4.** *Vendor First Rule.* Where the tool's vendor serves a guide that says it, a tool skill must link to the
-guide and must not repeat it.\
+guide and must not repeat it. The same holds for a skill that the vendor publishes, named as "if the library has it".\
 Behavioural · reviewed.
 
 **RULE-5.** *Both Ways Rule.* A notation's page must link to `drawing-tools` and must not link to one tool. Each tool skill
