@@ -28,8 +28,8 @@ each job, a kind of service is a page under a provider. One fact, one place.
 - **AGENTS.md's rules for a skill:** the description says when to use it and never how it works;
   `SKILL.md` is short and tabular; heavy material is one topic per file under `references/`.
 - **Paraphrase** the vendors' docs, never paste them.
-- **Links** between files are relative and resolve on disk and at the same path under
-  `skill://cloud/`. A skill named from a prompt or an agent is written `cloud:<skill>`.
+- **Links** follow RULE-10: relative inside a skill, by name everywhere else, never an address. mcp-kb
+  writes the names of skills and their files as addresses in every file it serves.
 - **A failing run first** for each new skill, and the same scenarios again with it. No skill text is
   written before its baseline is recorded.
 - **Every session's context is paid for by everyone.** A `SKILL.md` router stays under 700 words, the

@@ -110,9 +110,12 @@ Behavioural · checked. Enforced by: `check_links.py --strict`.
 **RULE-9.** *Reason Rule.* The row or sentence that holds a link must say when to follow it.\
 Behavioural · reviewed.
 
-**RULE-10.** *Resolves Rule.* Each relative link and anchor must resolve on disk and at the same path
-under `skill://cloud/`.\
-Behavioural · checked. Enforced by: `check_links.py`.
+**RULE-10.** *Link Form Rule.* A link to a file of the same skill must be relative. A link to anything else
+of the plugin must use its name: `cloud:aws`, `cloud:security/aws/references/identity.md`,
+`cloud:audit`. A page must not hold an address of a library, such as one that starts with `skill://`,
+since it is right in one library only. Each link must resolve.\
+Behavioural · checked. Enforced by: `check_links.py`. Refines the repository's own rule,
+`.claude/rules/plugin-links.md`.
 
 ### Rule set: accounts
 
