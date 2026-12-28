@@ -5,8 +5,7 @@ description: "Use when a question or task reaches into an AWS account: what runs
 
 # AWS
 
-What holds for any job in an AWS account: the right account, every region, no secret on the screen.
-All of it only reads.
+For any job in an AWS account. All of it only reads.
 
 ## Before the first read
 
@@ -16,7 +15,6 @@ All of it only reads.
    `aws iam list-account-aliases --profile <name>`: its name proves nothing. Two fit? Ask, with their ids.
    Call nothing through the others: that signs in to accounts nobody asked about.
 2. **Region.** `aws configure list --profile <name>` shows the region in effect and where it came from.
-   `AWS_REGION` beats the profile's own.
 3. **Login expired?** Stop, and give the person the command to run. Never sign in for them, and never
    answer from another profile that still works. [access.md](references/access.md)
 
@@ -25,7 +23,7 @@ All of it only reads.
 | Do | Because |
 |---|---|
 | Put `--profile <name>` and `--region <region>` on each command | An `export` is gone by your next tool call, and the read silently hits the default account |
-| Sweep every enabled region when the question is "any", "all", "which" or "where", or say which one you read | The region you know of may not be the only one |
+| Sweep every enabled region when the question is "any", "all", "which" or "where", or say which one you read | Others may hold more |
 | Name the fields you want with `--query` when describing anything that runs code | Functions, task definitions, builds and templates return their environment **values**. Once printed, a secret is in the transcript |
 | Report "access denied" as denied | It is not "none". Don't look for a stronger role or switch to a profile that can write |
 
@@ -56,16 +54,17 @@ aws ecs describe-task-definition --profile <name> --region <region> --task-defin
 | Describe anything else that runs code, read logs, or make a call you don't know | [read-calls.md](references/read-calls.md): what returns secrets, writes or costs money |
 | Find every one of a kind: databases, caches, queues, APIs | [services.md](references/services.md): what each list call misses |
 | Sort out a login, a region that won't stick, or a read-only role for an agent | [access.md](references/access.md) |
+| Find out why a deployment failed | [diagnose on ECS](cloud:diagnose/references/aws-ecs.md) |
 | Audit the account, or look for an intruder | [security on AWS](cloud:security/aws/SKILL.md); [audit](cloud:audit) starts one |
 
 ## Vendor skills
 
-AWS publishes these. Use one if the library has it. Some go on to change things: asked only to look,
-stop before that.
+Use one if the library has it. Some go on to change things: asked only to look, stop before that.
 
 | Skill | Use it when | Without it |
 |---|---|---|
 | `aws-investigation` | An alarm, an error spike, one failed request across services | `cloudwatch describe-alarms`, `logs filter-log-events` |
+| `aws-containers` | Building or running ECS and EKS | [diagnose on ECS](cloud:diagnose/references/aws-ecs.md) |
 | `aws-iam` | Writing or debugging a policy, a trust or a role. It proposes `uvx iam-policy-autopilot@latest`, an unpinned download: ask first | [identity](cloud:security/aws/references/identity.md) |
 | `aws-security` | Choosing or configuring GuardDuty, Inspector, Security Hub, WAF | [logging](cloud:security/aws/references/logging.md) |
 | `aws-well-architected-review` | A design review against the framework | The framework's own pages |
