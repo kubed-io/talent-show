@@ -73,8 +73,11 @@ checked against its specification.
 - **Check a `.bpmn` file.** It catches what the XML Schema lets through: flows across
   Pools, dangling references, a non-interrupting error. It reports no errors on the
   [OMG interchange test models](https://github.com/bpmn-miwg/bpmn-miwg-test-suite).
-- **Drawn with drawio.** The drawio plugin has the BPMN styles that render, and the
-  skills link to each other.
+- **Drawn in the tool you have.** Ask for a diagram, and
+  [`drawing-tools`](https://github.com/kubed-io/talent-show/tree/main/plugins/modeling/skills/drawing-tools)
+  finds the tool your workspace uses: draw.io, [Lucid](https://lucid.co),
+  [Mermaid](https://mermaid.js.org) or [PlantUML](https://plantuml.com). One set of
+  rules for the model and the look serves them all, for cloud accounts and networks too.
 
 [`plugins/modeling`](https://github.com/kubed-io/talent-show/tree/main/plugins/modeling/skills)
 

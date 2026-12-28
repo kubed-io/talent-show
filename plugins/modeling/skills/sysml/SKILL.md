@@ -99,8 +99,7 @@ reference file lists the ones found).
 - Requirements say what a system must do. Business rules and the vocabulary of the
   business belong to the [sbvr](../sbvr/SKILL.md) skill.
 - Business processes across organisations are better in BPMN (the [bpmn](../bpmn/SKILL.md) skill).
-- To draw: the `drawio` plugin's [diagram-types](drawio:diagram-types) skill, its
-  `references/sysml.md`.
+- To draw: [drawing-tools](modeling:drawing-tools), for the tool, its gaps in SysML and the look.
 - A spec folder written as models, and where each kind of fact lives in it: the
   [model-docs](ultrapowers:model-docs) skill. The SysML shapes it links to are in
   [references/model-to-docs.md](references/model-to-docs.md).

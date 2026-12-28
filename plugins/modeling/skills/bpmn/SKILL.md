@@ -92,10 +92,9 @@ Where a write-up sits in a spec folder, beside the vocabulary, the rules and the
 
 ## Drawing it
 
-To draw BPMN in draw.io, use the `drawio` plugin: its
-[diagram-types](drawio:diagram-types) skill's `references/bpmn.md` has the shape and
-edge styles that render. This skill says what the diagram must mean. The
-drawio plugin says how to get it on the page.
+This skill says what the diagram must mean. [drawing-tools](modeling:drawing-tools) says how
+to get it on the page: which tool to use, which ones have BPMN's symbols, and how the page
+should look.
 
 ## Business rules and vocabulary
 
