@@ -61,6 +61,22 @@ headings, in this order:
 
 A brief then says "open it, change it, look, save", and the sub-skill says how.
 
+## How the tool is chosen
+
+A workspace says it once, in its `AGENTS.md`, and the skills stay neutral:
+
+```markdown
+## Diagrams
+
+- Tool: Lucid
+- MCP server: `claude.ai Lucid`
+- Skill: `modeling:drawing-tools`
+- Changing a document needs a go-ahead.
+```
+
+The router reads the heading and leads on to the tool's sub-skill. Without it, the agent goes by what the drawing is in already, then
+by what is connected.
+
 ## What stays the same, and what may differ
 
 | The same in every tool | May differ, and the tool's page says so |
@@ -88,6 +104,10 @@ A brief then says "open it, change it, look, save", and the sub-skill says how.
 - **Research first, and only the difference is written.** For each tool we find out what models know without help, hold it
   against the vendor's docs and a real render, and write down only what they get wrong or can't know. Mermaid and PlantUML may need one page
   of gaps; Lucid's script calls are new enough that models may know little. *Cost:* a round of runs per tool before any text.
+- **Every tool gives the same list.** A tool's skill says how to save a drawing as a small JSON file: each shape's id, label, spec ID, container and
+  connections. The spec check and the drift report read that one form, so neither has to know Lucid or draw.io. *Cost:* one more file to make before a check.
+- **Telling what is out of date is a job of its own.** Many drawings are read more than they are changed. So `reconcile` has a first half that
+  only reports, and can stop there.
 - **Customers' documents are somebody else's.** The agent changes the page it was given, and never shares, publishes, copies or renames a document on its own.
 
 ## What was checked, and what was not

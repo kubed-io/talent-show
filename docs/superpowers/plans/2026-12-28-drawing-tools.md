@@ -62,7 +62,7 @@ the tool's name, lists the elements and relations. A script compares the list wi
 
 One subagent per tool, one after the other. Each runs the first test above, then reads the vendor's docs for the gaps only.
 
-- [ ] Lucid: the script calls for shapes, lines, containers, data fields, BPMN and UML; what its own guides (`lucid://skills`) say already; what needs a paid feature or a library; what an edit does while a person has the document open. SysML has no shapes of its own: which ones stand in?
+- [ ] Lucid first, since it is wanted first: the script calls for shapes, lines, containers, data fields, BPMN and UML; what its own guides (`lucid://skills`) say already; what needs a paid feature or a library; what an edit does while a person has the document open. SysML has no shapes of its own: which ones stand in?
 - [ ] Mermaid: which kinds it has, which symbols of BPMN, UML and SysML are missing, which kinds are marked experimental, what differs between the renderers people use (GitHub, VS Code, Lucid, draw.io), what breaks a label.
 - [ ] PlantUML: the same, and what needs Graphviz, how to steer its layout, the C4 and cloud icon libraries and whether they load without the internet.
 - [ ] draw.io: only what its skills state today and models know anyway, so that the move can drop it.
@@ -80,7 +80,7 @@ One subagent per tool, one after the other. Each runs the first test above, then
 **Makes true:** RULE-1, RULE-2, RULE-5, SYS-2, SYS-3.
 
 - [ ] Move what holds for every tool out of `drawio:style` into `look.md`, `palettes.md` and `layout.md`. `drawio:style` keeps the style strings and links up. No sentence lives twice.
-- [ ] `kinds.md` from Task 2's table, `infrastructure.md`, `spec-ids.md`, `review.md`.
+- [ ] `kinds.md` from Task 2's table, `spec-ids.md`, `review.md`, and `infrastructure.md`: accounts, networks and services, with the vendors' shapes and nested groups; how much belongs on one page, and what to leave out.
 - [ ] The router: pick the tool, the steps of any drawing, one row per tool. For draw.io it leads to `drawio:editor` for now, "if the drawio plugin is there".
 - [ ] The notations' pages link to `drawing-tools` in place of draw.io.
 
@@ -89,6 +89,7 @@ One subagent per tool, one after the other. Each runs the first test above, then
 **Makes true:** SYS-5, and DRW-7 and DRW-8 for it.
 
 - [ ] The skill under the seven headings, from the research page. Lucid's own guides by name.
+- [ ] How to save the page as a drawing list. The spec's check takes that list as `--diagram`, beside a `.drawio` file (DRW-3 for Lucid).
 - [ ] A case that edits an existing page: add one thing, and everything else must be as it was.
 - [ ] Runs with and without it.
 
@@ -101,10 +102,12 @@ One subagent per tool, one after the other. Each runs the first test above, then
 
 ## Task 7: the agent and its briefs, then the first release
 
-**Makes true:** SYS-8, SYS-9, DRW-1, DRW-2, DRW-4, DRW-6.
+**Makes true:** SYS-8, SYS-9, DRW-1, DRW-2, DRW-4, DRW-6, DRW-9.
 
 - [ ] The briefs without a tool's name: "open, change, look, save", and the tool skill says how. The six keep their names.
 - [ ] `modeling:diagrammer` preloads `drawing-tools`. The draw.io plugin's own agent stays as it is.
+- [ ] `reconcile` in two halves for any tool: report what is out of date (DRW-9), and stop there unless the person says to go on.
+- [ ] The router finds the workspace's tool under `## Diagrams` in its `AGENTS.md` (RULE-14).
 - [ ] A draw and an edit in draw.io, in Lucid and with neither.
 - [ ] The second test again, with the skills. Dr K sees the four drawings of each model side by side.
 - [ ] Served by a local mcp-kb in both libraries, and installed. Then the pull request.
@@ -124,7 +127,7 @@ One subagent per tool, one after the other. Each runs the first test above, then
 
 **Makes true:** DRW-3.
 
-- [ ] `check.py --diagram` takes a Mermaid file, a PlantUML file and a list saved from Lucid, beside `.drawio`.
+- [ ] `check.py --diagram` takes a Mermaid and a PlantUML file, beside `.drawio` and a drawing list.
 - [ ] `reconcile` works from the IDs in any of them.
 
 ## Task 10: what the servers must change
@@ -145,4 +148,7 @@ Not in this repository, and each needs Dr K's word:
 
 ## Log
 
+- 2026-12-28: a workspace that documents a customer's infrastructure in Lucid said what it needs, in this order: a thin Lucid skill, a check from a
+  neutral list, a cloud architecture kind, a drift report, SysML in Lucid. It has no use for BPMN or state machines now. Dr K's idea that a
+  workspace's `AGENTS.md` names its tool came the same way.
 - 2026-12-28: drafted. Dr K added the research step: what is known already against what is not.

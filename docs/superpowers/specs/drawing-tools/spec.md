@@ -37,6 +37,8 @@
 | **replacement** | what is drawn in place of a gap | stand-in | the same |
 | **carrier** | place in a drawing that holds a spec ID | | the heading `Carry IDs` |
 | **research page** | record of what models know about one tool without help, what they get wrong, and what is true | | `plans/…-research-<tool>.md` |
+| **workspace's tool** | tool that the instructions of the workspace name for its drawings | | the heading `Diagrams` in its `AGENTS.md` |
+| **drawing list** | file with each element of a drawing: its shape's id, label, spec ID, container and connections | | `.json`, the same from every tool |
 | **spec ID** | identifier of the statement that an element draws, such as `PROC-3` | | `spec` |
 
 ### Verb concepts
@@ -98,6 +100,9 @@ Behavioural · reviewed.
 tool's carrier.\
 Behavioural · checked.
 
+**RULE-14.** *Workspace's Tool Rule.* An agent must draw in the workspace's tool, unless its task names another.\
+Behavioural · reviewed.
+
 ### Rule set: other people's documents
 
 **RULE-10.** *Named Page Rule.* An agent must change only the document and page it was given.\
@@ -113,7 +118,7 @@ Behavioural · reviewed.
 
 ### Advices
 
-**ADV-1.** An agent may choose the tool when the task names none: the tool that the drawing is already in, else a
+**ADV-1.** An agent may choose the tool when neither the task nor the workspace names one: the tool that the drawing is already in, else a
 tool that is connected, else Mermaid or PlantUML as text.\
 Advice of permission.
 
@@ -147,8 +152,8 @@ library's index in at most three reads.
 **DRW-2.** *(proposed)* *Same reading.* Someone who sees only the drawing must name the same elements and relations
 from each tool's drawing of one model.
 
-**DRW-3.** *(proposed)* *IDs both ways.* A spec ID that was put into a drawing must be read back from it, and the spec
-check must name each ID that the spec does not have, in every tool.
+**DRW-3.** *(proposed)* *IDs both ways.* A spec ID that was put into a drawing must be read back from it. The spec
+check must name each ID that the spec does not have, from a drawing list or from the file itself, for every tool.
 
 **DRW-4.** *(proposed)* *One agent.* The diagrammer must finish a draw and an edit in draw.io and in Lucid when
 one of them is connected, and as text when neither is.
@@ -165,6 +170,9 @@ without it.
 **DRW-8.** *(proposed)* *Left alone.* After an edit, every element that the task did not name must be where it was
 and as it was.
 
+**DRW-9.** *(proposed)* *Drift told.* From a drawing in any tool and the docs it shows, an agent must list what is out of
+date, missing or renamed, with the doc and line of each, and change nothing.
+
 | ID | Requirement | Satisfied by | Verified by | Derived from | Status |
 |---|---|---|---|---|---|
 | [DRW-1](#requirements) | Any tool | SYS-2 | the plugin served by a local mcp-kb (test) | — | *(proposed)* |
@@ -175,3 +183,4 @@ and as it was.
 | [DRW-6](#requirements) | Served anywhere | SYS-1, SYS-10 | both libraries on a local mcp-kb, and an install (test) | RULE-5 | *(proposed)* |
 | [DRW-7](#requirements) | Worth its context | SYS-4 to SYS-7 | runs with and without the skill (test) | RULE-13 | *(proposed)* |
 | [DRW-8](#requirements) | Left alone | SYS-8, SYS-9 | the page read before and after an edit (test) | RULE-10, RULE-11 | *(proposed)* |
+| [DRW-9](#requirements) | Drift told | SYS-9 | a drawing with planted drift, in Lucid and in draw.io (test) | RULE-10 | *(proposed)* |
