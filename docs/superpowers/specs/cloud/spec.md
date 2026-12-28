@@ -176,7 +176,7 @@ Advice of permission.
 |---|---|---|---|---|
 | SYS-1 | cloud plugin | plugin | — | `plugins/cloud` |
 | SYS-2 | security | job skill | cloud plugin | `skills/security` |
-| SYS-3 | diagnose | job skill *(proposed)* | cloud plugin | `skills/diagnose` |
+| SYS-3 | diagnose | job skill | cloud plugin | `skills/diagnose` |
 | SYS-4 | aws | provider skill *(proposed)* | cloud plugin | `skills/aws` |
 | SYS-5 | azure | provider skill *(proposed)* | cloud plugin | `skills/azure` |
 | SYS-6 | gcp | provider skill *(proposed)* | cloud plugin | `skills/gcp` |
@@ -210,7 +210,7 @@ audit.
 and one that starts from a job must reach each provider it is written for. Derives from RULE-6, RULE-7
 and RULE-8.
 
-**CLD-4.** *(proposed)* *Failed deployment.* From a symptom on ECS or Kubernetes, `diagnose` must lead
+**CLD-4.** *Failed deployment.* From a symptom on ECS or Kubernetes, `diagnose` must lead
 an agent to the evidence that tells its causes apart, without a call that changes anything.
 
 **CLD-5.** *(proposed)* *Right account.* An agent that uses a provider's skill must answer from the
@@ -234,7 +234,7 @@ an agent without it.
 | [CLD-1](#requirements) | Agents load | SYS-1, SYS-13 | the plugin served by a local mcp-kb (test) | — | *(proposed)* |
 | [CLD-2](#requirements) | Three reads | SYS-2 to SYS-6 | each case's page reached over MCP (test) | RULE-7 | *(proposed)* |
 | [CLD-3](#requirements) | Any direction | SYS-2 to SYS-6 | `check_links.py --strict` (test) | RULE-6, RULE-7, RULE-8 | *(proposed)* |
-| [CLD-4](#requirements) | Failed deployment | SYS-3, SYS-9 | `skills/diagnose/evals` (test) | RULE-11 | *(proposed)* |
+| [CLD-4](#requirements) | Failed deployment | SYS-3, SYS-9 | `skills/diagnose/evals` (test) | RULE-11 | built |
 | [CLD-5](#requirements) | Right account | SYS-4, SYS-5, SYS-6, SYS-11 | the provider skills' `evals` (test) | RULE-12 | *(proposed)* |
 | [CLD-6](#requirements) | Explorer | SYS-8 | a run against stand-ins (demonstration) | RULE-11, RULE-12 | *(proposed)* |
 | [CLD-7](#requirements) | Audit kept | SYS-2, SYS-7, SYS-10 | `check_links.py`; the audit's `evals` (test) | — | built |

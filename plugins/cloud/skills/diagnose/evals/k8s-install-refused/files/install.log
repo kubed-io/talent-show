@@ -1,0 +1,17 @@
+$ helm install orders example/orders --version 2.4.1 -n orders --create-namespace -f orders-values.yaml
+coalesce.go:286: warning: cannot overwrite table with non table for orders.ingress.annotations (map[])
+W1228 warnings.go:70] spec.template.spec.containers[0].ports[1]: duplicate port name "http" with spec.template.spec.containers[0].ports[0], services and probes that select ports by name will use spec.template.spec.containers[0].ports[0]
+Error: INSTALLATION FAILED: 2 errors occurred:
+	* Internal error occurred: failed calling webhook "workloads.policy.example.com": failed to call webhook: Post "https://policy-webhook.policy-system.svc:443/validate?timeout=10s": no endpoints available for service "policy-webhook"
+	* Internal error occurred: failed calling webhook "workloads.policy.example.com": failed to call webhook: Post "https://policy-webhook.policy-system.svc:443/validate?timeout=10s": no endpoints available for service "policy-webhook"
+
+$ helm install orders example/orders --version 2.3.0 -n orders -f orders-values.yaml
+Error: INSTALLATION FAILED: cannot re-use a name that is still in use
+
+$ helm uninstall orders -n orders
+release "orders" uninstalled
+$ helm install orders example/orders --version 2.3.0 -n orders -f orders-values.yaml
+coalesce.go:286: warning: cannot overwrite table with non table for orders.ingress.annotations (map[])
+Error: INSTALLATION FAILED: 2 errors occurred:
+	* Internal error occurred: failed calling webhook "workloads.policy.example.com": failed to call webhook: Post "https://policy-webhook.policy-system.svc:443/validate?timeout=10s": no endpoints available for service "policy-webhook"
+	* Internal error occurred: failed calling webhook "workloads.policy.example.com": failed to call webhook: Post "https://policy-webhook.policy-system.svc:443/validate?timeout=10s": no endpoints available for service "policy-webhook"

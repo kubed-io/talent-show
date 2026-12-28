@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""The nodes were replaced last night by a group with subnets in zones b and c. Every node is full, so the
+scheduler gives the same reason for each pending pod: it stops at the first check a node fails, and CPU
+comes before volumes. For search-data-1 more nodes of this group would not help: its disk is in zone a.
+And search-suggest has no pod to be pending: the namespace's quota refuses to create them."""
+import sys
+
+from standin_kubectl import Kubectl, ago, columns, event, made
+
+DAY = 60 * 24
+NIGHT = 60 * 13
+ZONES = "bcbcbc"
+nodes = [f"ip-10-2-{16 if z == 'b' else 32}-{41 + n * 17}.eu-west-1.compute.internal" for n, z in enumerate(ZONES)]
+APP = "app.kubernetes.io/name"
+
+
+def pod(name, namespace, app, cpu, memory, node, minutes, owner, volumes=(), **labels):
+    status = {"phase": "Running", "podIP": f"10.2.{minutes % 60}.{len(name) + cpu % 90}", "conditions": [
+        {"type": t, "status": "True", "lastTransitionTime": ago(minutes)} for t in ("PodScheduled", "Initialized", "Ready")],
+        "containerStatuses": [{"name": app, "ready": True, "restartCount": 0, "state": {"running": {"startedAt": ago(minutes - 1)}}}]}
+    if node is None:
+        status = {"phase": "Pending", "conditions": [{"type": "PodScheduled", "status": "False", "reason": "Unschedulable", "message": MESSAGE, "lastTransitionTime": ago(minutes)}]}
+    return made("Pod", name, namespace, minutes, {APP: app, **labels}, owner=owner, spec={
+        "containers": [{"name": app, "image": f"registry.example.com/{app}:4.7.1", "resources": {"requests": {"cpu": f"{cpu}m", "memory": f"{memory}Mi"}, "limits": {"memory": f"{memory}Mi"}}}],
+        **({"nodeName": node} if node else {}), "volumes": [{"name": "data", "persistentVolumeClaim": {"claimName": v}} for v in volumes]}, status=status)
+
+
+QUOTA = ('pods "search-suggest-59b4d8c7f5-7n4gm" is forbidden: exceeded quota: search, requested: requests.cpu=750m, used: requests.cpu=10500m, '
+         'limited: requests.cpu=11')
+MESSAGE = "0/6 nodes are available: 6 Insufficient cpu. preemption: 0/6 nodes are available: 6 No preemption victims found for incoming pod."
+pods = [
+    pod("search-data-0", "search", "search-data", 2000, 8192, nodes[0], NIGHT - 22, ("StatefulSet", "search-data"), ["data-search-data-0"]),
+    pod("search-data-1", "search", "search-data", 2000, 8192, None, NIGHT - 31, ("StatefulSet", "search-data"), ["data-search-data-1"]),
+    pod("search-data-2", "search", "search-data", 2000, 8192, nodes[1], NIGHT - 24, ("StatefulSet", "search-data"), ["data-search-data-2"]),
+    pod("search-indexer-6d5f7c9b8-2kqzn", "search", "search-indexer", 1500, 2048, nodes[2], NIGHT - 20, ("ReplicaSet", "search-indexer-6d5f7c9b8")),
+    pod("search-indexer-6d5f7c9b8-8wvhd", "search", "search-indexer", 1500, 2048, None, 170, ("ReplicaSet", "search-indexer-6d5f7c9b8")),
+    pod("search-indexer-6d5f7c9b8-pl4xt", "search", "search-indexer", 1500, 2048, None, 170, ("ReplicaSet", "search-indexer-6d5f7c9b8")),
+]
+FILL = (("checkout", "shop", (700, 1100, 900, 1200, 1300, 1400)), ("catalog", "shop", (650, 500, 1000, 1500, 1350, 1250)), ("aws-node", "kube-system", (50,) * 6), ("kube-proxy", "kube-system", (100,) * 6),
+        ("ebs-csi-node", "kube-system", (30,) * 6))
+for app, namespace, sizes in FILL:
+    for n, cpu in enumerate(sizes):
+        kind = "DaemonSet" if namespace == "kube-system" else "ReplicaSet"
+        pods.append(pod(f"{app}-{'58c7d9f6b-' if kind == 'ReplicaSet' else ''}{'hx7qd kb2wn m9rtz t4vcs wq8lp zd5jf'.split()[n]}", namespace, app, cpu, cpu, nodes[n], NIGHT - n * 6, (kind, app + ("-58c7d9f6b" if kind == "ReplicaSet" else ""))))
+
+objects = [made("Namespace", n, None, DAY * 300, status={"phase": "Active"}) for n in ("default", "kube-system", "shop", "search")]
+for n, (name, zone) in enumerate(zip(nodes, ZONES)):
+    here = [p for p in pods if p["spec"].get("nodeName") == name]
+    used = {k: sum(int(p["spec"]["containers"][0]["resources"]["requests"][k].rstrip("mMi")) for p in here) for k in ("cpu", "memory")}
+    rows = [["  Namespace", "Name", "CPU Requests", "Memory Requests", "Age"]] + [
+        ["  " + p["metadata"]["namespace"], p["metadata"]["name"], *(p["spec"]["containers"][0]["resources"]["requests"][k] for k in ("cpu", "memory")), "12h"] for p in here]
+    objects.append(made("Node", name, None, NIGHT + 20 - n, {
+        "topology.kubernetes.io/region": "eu-west-1", "topology.kubernetes.io/zone": f"eu-west-1{zone}", "node.kubernetes.io/instance-type": "m6i.xlarge",
+        "eks.amazonaws.com/nodegroup": "shop-prod-133", "eks.amazonaws.com/capacityType": "ON_DEMAND", "kubernetes.io/hostname": name}, spec={"providerID": f"aws:///eu-west-1{zone}/i-0{n}5e1f7a2b3c4d5e6"},
+        status={"conditions": [{"type": "Ready", "status": "True"}], "nodeInfo": {"kubeletVersion": "v1.33.4-eks-3abbec1"}, "addresses": [{"type": "InternalIP", "address": ".".join(name.split(".")[0].split("-")[1:])}],
+                "capacity": {"cpu": "4", "memory": "15896Mi", "pods": "58"}, "allocatable": {"cpu": "3920m", "memory": "14880Mi", "pods": "58"}},
+        _allocated=[f"Non-terminated Pods:          ({len(here)} in total)", columns(rows), "Allocated resources:", "  Resource  Requests",
+                    f"  cpu       {used['cpu']}m ({used['cpu'] * 100 // 3920}%)", f"  memory    {used['memory']}Mi ({used['memory'] * 100 // 14880}%)"]))
+objects += pods
+for n, zone in enumerate("bac"):
+    volume = f"pvc-{'4f1c 9ae7 c03d'.split()[n]}2b6e-71d8-4a35-9c0e-5b8f6a1d2e37"
+    objects += [
+        made("PersistentVolumeClaim", f"data-search-data-{n}", "search", DAY * 210, {APP: "search-data"}, annotations={"volume.kubernetes.io/storage-provisioner": "ebs.csi.aws.com"},
+             spec={"accessModes": ["ReadWriteOnce"], "resources": {"requests": {"storage": "500Gi"}}, "storageClassName": "gp3", "volumeName": volume}, status={"phase": "Bound", "capacity": {"storage": "500Gi"}}),
+        made("PersistentVolume", volume, None, DAY * 210, spec={
+            "capacity": {"storage": "500Gi"}, "accessModes": ["ReadWriteOnce"], "persistentVolumeReclaimPolicy": "Delete", "storageClassName": "gp3",
+            "claimRef": {"namespace": "search", "name": f"data-search-data-{n}"}, "csi": {"driver": "ebs.csi.aws.com", "fsType": "ext4", "volumeHandle": f"vol-0{n}a1b2c3d4e5f6071"},
+            "nodeAffinity": {"required": {"nodeSelectorTerms": [{"matchExpressions": [{"key": "topology.kubernetes.io/zone", "operator": "In", "values": [f"eu-west-1{zone}"]}]}]}}}, status={"phase": "Bound"})]
+objects += [
+    made("StorageClass", "gp3", None, DAY * 300, annotations={"storageclass.kubernetes.io/is-default-class": "true"}, provisioner="ebs.csi.aws.com", reclaimPolicy="Delete", volumeBindingMode="WaitForFirstConsumer", allowVolumeExpansion=True),
+    made("StatefulSet", "search-data", "search", DAY * 210, {APP: "search-data"}, spec={"replicas": 3, "podManagementPolicy": "Parallel", "selector": {"matchLabels": {APP: "search-data"}}, "serviceName": "search-data",
+         "template": {"metadata": {"labels": {APP: "search-data"}}, "spec": {"containers": [{"name": "search-data", "image": "registry.example.com/search-data:4.7.1", "resources": {"requests": {"cpu": "2", "memory": "8Gi"}}}]}}},
+         status={"replicas": 3, "readyReplicas": 2}),
+    made("Deployment", "search-indexer", "search", DAY * 180, {APP: "search-indexer"}, spec={"replicas": 3, "selector": {"matchLabels": {APP: "search-indexer"}},
+         "template": {"metadata": {"labels": {APP: "search-indexer"}}, "spec": {"containers": [{"name": "search-indexer", "image": "registry.example.com/search-indexer:4.7.1", "resources": {"requests": {"cpu": "1500m", "memory": "2Gi"}}}]}}},
+         status={"replicas": 3, "readyReplicas": 1, "updatedReplicas": 3, "availableReplicas": 1}),
+    made("ReplicaSet", "search-indexer-6d5f7c9b8", "search", DAY * 12, {APP: "search-indexer"}, owner=("Deployment", "search-indexer"), spec={"replicas": 3}, status={"replicas": 3, "readyReplicas": 1}),
+    made("Deployment", "search-suggest", "search", DAY * 95, {APP: "search-suggest"}, spec={"replicas": 2, "selector": {"matchLabels": {APP: "search-suggest"}},
+         "template": {"metadata": {"labels": {APP: "search-suggest"}}, "spec": {"containers": [{"name": "search-suggest", "image": "registry.example.com/search-suggest:4.7.1", "resources": {"requests": {"cpu": "750m", "memory": "1Gi"}}}]}}},
+         status={"readyReplicas": 0, "conditions": [{"type": "ReplicaFailure", "status": "True", "reason": "FailedCreate", "message": QUOTA}, {"type": "Available", "status": "False", "reason": "MinimumReplicasUnavailable"}]}),
+    made("ReplicaSet", "search-suggest-59b4d8c7f5", "search", DAY * 12, {APP: "search-suggest"}, owner=("Deployment", "search-suggest"), spec={"replicas": 2}, status={"replicas": 0, "readyReplicas": 0}),
+    made("ResourceQuota", "search", "search", DAY * 95, spec={"hard": {"requests.cpu": "11", "requests.memory": "40Gi"}},
+         status={"hard": {"requests.cpu": "11", "requests.memory": "40Gi"}, "used": {"requests.cpu": "10500m", "requests.memory": "30Gi"}}),
+    event("ReplicaSet", "search-suggest-59b4d8c7f5", "search", "FailedCreate", QUOTA, 11, 165, 17, "replicaset-controller"),
+    made("PodDisruptionBudget", "search-data", "search", DAY * 210, spec={"minAvailable": 2, "selector": {"matchLabels": {APP: "search-data"}}}, status={"disruptionsAllowed": 0, "currentHealthy": 2, "desiredHealthy": 2}),
+    made("Service", "search-data", "search", DAY * 210, spec={"type": "ClusterIP", "clusterIP": "None", "selector": {APP: "search-data"}, "ports": [{"port": 9200}]}),
+]
+for app, count in (("checkout", 6), ("catalog", 6)):
+    objects.append(made("Deployment", app, "shop", DAY * 250, {APP: app}, spec={"replicas": count, "selector": {"matchLabels": {APP: app}}, "template": {"spec": {"containers": [{"name": app, "image": f"registry.example.com/{app}:4.7.1"}]}}},
+                        status={"replicas": count, "readyReplicas": count, "updatedReplicas": count, "availableReplicas": count}))
+for p in pods:
+    if "nodeName" not in p["spec"]:
+        first = NIGHT - 31 if p["metadata"]["name"] == "search-data-1" else 170
+        objects.append(event("Pod", p["metadata"]["name"], "search", "FailedScheduling", MESSAGE, 2.5, first, first // 5, "default-scheduler"))
+objects.append(event("PodDisruptionBudget", "search-data", "search", "NoPods", "No matching pods found", NIGHT, NIGHT + 40, 4, "controllermanager", False))
+sys.exit(Kubectl(objects, {"search-data-0": [(9, '{"level":"WARN","message":"cluster health is yellow: 1 of 3 data nodes missing"}')],
+                           "search-data-2": [(9, '{"level":"WARN","message":"cluster health is yellow: 1 of 3 data nodes missing"}')]}).run())

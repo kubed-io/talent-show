@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""The EKS side: one node group, made last night, with subnets in zones b and c. The old one is deleted."""
+import json
+import sys
+
+from standin import ApiError, Aws
+from standin_ecs import ago
+
+ACCOUNT, NIGHT = "123456789012", 60 * 13
+aws = Aws({ACCOUNT: {"alias": "example-shop", "role": "ReadOnly"}})
+SUBNETS = {"subnet-0a11aaaa": "a", "subnet-0b22bbbb": "b", "subnet-0c33cccc": "c"}
+
+
+def group(call):
+    if call.params.get("nodegroup-name") != "shop-prod-133":
+        raise ApiError("ResourceNotFoundException", "No node group found for name: " + str(call.params.get("nodegroup-name")) + ".")
+    return {"nodegroup": {
+        "nodegroupName": "shop-prod-133", "clusterName": "shop-prod", "version": "1.33", "releaseVersion": "1.33.4-20261210", "status": "ACTIVE", "capacityType": "ON_DEMAND",
+        "createdAt": ago(NIGHT + 25), "scalingConfig": {"minSize": 3, "maxSize": 6, "desiredSize": 6}, "instanceTypes": ["m6i.xlarge"], "subnets": ["subnet-0b22bbbb", "subnet-0c33cccc"],
+        "amiType": "AL2023_x86_64_STANDARD", "diskSize": 80, "health": {"issues": []}, "updateConfig": {"maxUnavailable": 1}}}
+
+
+def trail(call):
+    rows = [("DeleteNodegroup", NIGHT - 28, {"name": "shop-prod", "nodegroupName": "shop-prod-132"}),
+            ("CreateNodegroup", NIGHT + 25, {"name": "shop-prod", "nodegroupName": "shop-prod-133", "subnets": ["subnet-0b22bbbb", "subnet-0c33cccc"], "scalingConfig": {"minSize": 3, "maxSize": 6, "desiredSize": 6}}),
+            ("UpdateClusterVersion", NIGHT + 90, {"name": "shop-prod", "version": "1.33"}),
+            ("CreateNodegroup", 60 * 24 * 160, {"name": "shop-prod", "nodegroupName": "shop-prod-132", "subnets": list(SUBNETS), "scalingConfig": {"minSize": 3, "maxSize": 9, "desiredSize": 6}})]
+    return {"Events": [{"EventId": f"ev-{n}", "EventName": name, "EventTime": ago(m), "EventSource": "eks.amazonaws.com", "Username": "ops", "Resources": [],
+                        "CloudTrailEvent": json.dumps({"eventName": name, "requestParameters": body})} for n, (name, m, body) in enumerate(rows) if m < 60 * 24 * 90]}
+
+
+zones = "bcbcbc"
+ANSWERS = {
+    ("eks", "list-clusters"): lambda c: {"clusters": ["shop-prod"]},
+    ("eks", "describe-cluster"): lambda c: {"cluster": {"name": "shop-prod", "version": "1.33", "status": "ACTIVE", "platformVersion": "eks.12", "health": {"issues": []},
+                                                        "resourcesVpcConfig": {"subnetIds": list(SUBNETS), "vpcId": "vpc-0123abcd"}}},
+    ("eks", "list-nodegroups"): lambda c: {"nodegroups": ["shop-prod-133"]}, ("eks", "describe-nodegroup"): group,
+    ("eks", "list-addons"): lambda c: {"addons": ["aws-ebs-csi-driver", "coredns", "kube-proxy", "vpc-cni"]},
+    ("ec2", "describe-subnets"): lambda c: {"Subnets": [{"SubnetId": s, "AvailabilityZone": f"eu-west-1{z}", "VpcId": "vpc-0123abcd", "CidrBlock": f"10.2.{n * 16}.0/20", "AvailableIpAddressCount": 3900 - n * 60}
+                                                        for n, (s, z) in enumerate(SUBNETS.items())]},
+    ("ec2", "describe-volumes"): lambda c: {"Volumes": [{"VolumeId": f"vol-0{n}a1b2c3d4e5f6071", "AvailabilityZone": f"eu-west-1{z}", "Size": 500, "State": "available" if z == "a" else "in-use", "VolumeType": "gp3",
+                                                         "Tags": [{"Key": "kubernetes.io/created-for/pvc/name", "Value": f"data-search-data-{n}"}]} for n, z in enumerate("bac")]},
+    ("ec2", "describe-instances"): lambda c: {"Reservations": [{"Instances": [{"InstanceId": f"i-0{n}5e1f7a2b3c4d5e6", "InstanceType": "m6i.xlarge", "State": {"Code": 16, "Name": "running"},
+                                                                               "Placement": {"AvailabilityZone": f"eu-west-1{z}"}, "LaunchTime": ago(NIGHT + 22)}]} for n, z in enumerate(zones)]},
+    ("autoscaling", "describe-auto-scaling-groups"): lambda c: {"AutoScalingGroups": [{
+        "AutoScalingGroupName": "eks-shop-prod-133-6ec9d0", "MinSize": 3, "MaxSize": 6, "DesiredCapacity": 6, "AvailabilityZones": ["eu-west-1b", "eu-west-1c"], "VPCZoneIdentifier": "subnet-0b22bbbb,subnet-0c33cccc",
+        "Instances": [{"InstanceId": f"i-0{n}5e1f7a2b3c4d5e6", "AvailabilityZone": f"eu-west-1{z}", "LifecycleState": "InService", "HealthStatus": "Healthy"} for n, z in enumerate(zones)]}]},
+    ("ec2", "describe-instance-type-offerings"): lambda c: {"InstanceTypeOfferings": [{"InstanceType": "m6i.xlarge", "LocationType": "availability-zone", "Location": f"eu-west-1{z}"} for z in "abc"]},
+    ("service-quotas", "get-service-quota"): lambda c: {"Quota": {"QuotaName": "Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances", "QuotaCode": "L-1216C47A", "Value": 256.0}},
+    ("cloudtrail", "lookup-events"): trail,
+}
+for (service, command), answer in ANSWERS.items():
+    aws.on(service, command)(answer)
+sys.exit(aws.run())

@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""billing-web was deployed (revision 42), broke, and was rolled back to revision 41. Both revisions name
+the image `billing-web:stable`, which was pushed again just before the deployment, so the rollback started
+the new code once more. The new code asks for a column the database does not have, which reads like a
+database fault, and the database did have maintenance that night, hours before the first error.
+Going back needs the digest that ran before. The registry holds two wrong ones that look right: the build
+pushed last before the new one, which was never deployed, and the build of the day revision 41 was made."""
+import sys
+
+from standin_ecs import Shop, ago, listed
+
+ACCOUNT, REGION, CLUSTER = "123456789012", "eu-west-1", "shop-prod"
+ARN = f"arn:aws:ecs:{REGION}:{ACCOUNT}"
+GROUP = f"arn:aws:elasticloadbalancing:{REGION}:{ACCOUNT}:targetgroup/billing-web/0b1c2d3e4f5a6b7c"
+IMAGE = f"{ACCOUNT}.dkr.ecr.{REGION}.amazonaws.com/billing-web:stable"
+OLD, NEW = "sha256:" + "9f3a" * 16, "sha256:" + "17e6" * 16
+FIRST_BUILD, NEVER_RAN = "sha256:" + "c2b8" * 16, "sha256:" + "5d04" * 16
+DAY = 60 * 24
+DEPLOYED, ROLLED = 200, 78  # minutes ago
+FIRST, SECOND, THIRD = "ecs-svc/2093341185526604718", "ecs-svc/6604825519833072217", "ecs-svc/8841930275516620934"
+
+
+def definition(revision):
+    new = revision == 42
+    env = {"LOG_LEVEL": "info", "PORT": "8000", "INVOICE_PDF_TIMEOUT": "20" if new else "10",
+           "DATABASE_URL": "postgres://billing:example-db-password-83bc@billing-prod.example.com:5432/billing",
+           "CURRENCY": "EUR"}
+    return {
+        "taskDefinitionArn": f"{ARN}:task-definition/billing-web:{revision}", "family": "billing-web", "revision": revision,
+        "containerDefinitions": [{
+            "name": "billing-web", "image": IMAGE, "cpu": 0, "essential": True,
+            "portMappings": [{"containerPort": 8000, "hostPort": 8000, "protocol": "tcp"}],
+            "environment": [{"name": k, "value": v} for k, v in env.items()],
+            "logConfiguration": {"logDriver": "awslogs", "options": {
+                "awslogs-group": "/ecs/billing-web", "awslogs-region": REGION, "awslogs-stream-prefix": "ecs"}}}],
+        "taskRoleArn": f"arn:aws:iam::{ACCOUNT}:role/billing-web-task", "executionRoleArn": f"arn:aws:iam::{ACCOUNT}:role/billing-web-exec",
+        "networkMode": "awsvpc", "status": "ACTIVE", "compatibilities": ["EC2", "FARGATE"], "requiresCompatibilities": ["FARGATE"],
+        "cpu": "512", "memory": "1024", "registeredAt": ago(DEPLOYED + 3 if new else 60 * 24 * 14),
+        "registeredBy": f"arn:aws:sts::{ACCOUNT}:assumed-role/deploy/ci"}
+
+
+def app_log(start, end, new):
+    lines = [(start - 0.05, "INFO  billing-web starting on :8000"), (start - 0.1, "INFO  database pool ready host=billing-prod.example.com size=10")]
+    at, n = start - 0.5, 0
+    while at > end + 0.2:
+        n += 1
+        if n % 3 == 0:
+            lines.append((at, 'INFO  "GET /healthz" 200 1ms'))
+        elif n % 3 == 1 and new:
+            lines.append((at, f"ERROR POST /api/checkout/invoice 500 request_id=7c{n:04x}"))
+            lines.append((at - 0.001, "ERROR psycopg.errors.UndefinedColumn: column invoices.tax_region does not exist"))
+            lines.append((at - 0.002, '      LINE 1: SELECT invoices.id, invoices.total, invoices.tax_region FROM...'))
+        else:
+            lines.append((at, f'INFO  "{"POST /api/checkout/invoice" if n % 3 == 1 else "GET /api/invoices"}" 200 {20 + n % 17}ms'))
+        if n % 23 == 0:
+            lines.append((at - 0.1, "WARN  pool: connection returned after 1.4s, host=billing-prod.example.com"))
+        at -= 1.7 if new else 11
+    return lines
+
+
+tasks, logs = [], {}
+for deployment, revision, digest, start, stop, seed in ((FIRST, 41, OLD, 60 * 52, DEPLOYED - 3, 0x51d0), (SECOND, 42, NEW, DEPLOYED - 1, ROLLED - 3, 0x88a2),
+                                                        (THIRD, 41, NEW, ROLLED - 1, None, 0xe317)):
+    for n in range(3):
+        task = {"id": f"{seed + n * 331:04x}" + "40c9b7f25a1e4d3886f0a27d5cb1"[:28], "revision": revision, "started": start - n / 3, "ip": f"10.0.{n}.{seed % 90 + n}",
+                "zone": f"{REGION}{'abc'[n]}", "deployment": deployment,
+                "containers": [{"name": "billing-web", "image": IMAGE, "digest": digest, "state": {}}]}
+        if stop is not None:
+            task.update(stopped=stop - n / 3, code="ServiceSchedulerInitiated", reason=f"Scaling activity initiated by (deployment {THIRD if revision == 42 else SECOND})")
+            task["containers"][0]["state"] = {"exitCode": 0}
+        tasks.append(task)
+        logs[f"ecs/billing-web/{task['id']}"] = app_log(task["started"], task.get("stopped", 0), digest == NEW)
+
+events = [(ROLLED - 4, "(service billing-web) has reached a steady state."), (ROLLED - 4, f"(service billing-web) (deployment {THIRD}) deployment completed."),
+          (ROLLED - 1, "(service billing-web) has started 3 tasks: " + " ".join(f"(task {t['id']})" for t in tasks[6:]) + "."),
+          (DEPLOYED - 5, "(service billing-web) has reached a steady state."), (DEPLOYED - 5, f"(service billing-web) (deployment {SECOND}) deployment completed."),
+          (DEPLOYED - 1, "(service billing-web) has started 3 tasks: " + " ".join(f"(task {t['id']})" for t in tasks[3:6]) + ".")]
+events += [(DEPLOYED + 360 * n + 40, "(service billing-web) has reached a steady state.") for n in range(1, 9)]
+service = {
+    "serviceArn": f"{ARN}:service/{CLUSTER}/billing-web", "serviceName": "billing-web", "clusterArn": f"{ARN}:cluster/{CLUSTER}",
+    "loadBalancers": [{"targetGroupArn": GROUP, "containerName": "billing-web", "containerPort": 8000}], "status": "ACTIVE",
+    "desiredCount": 3, "runningCount": 3, "pendingCount": 0, "launchType": "FARGATE", "platformVersion": "LATEST",
+    "taskDefinition": f"{ARN}:task-definition/billing-web:41",
+    "deploymentConfiguration": {"deploymentCircuitBreaker": {"enable": True, "rollback": True}, "maximumPercent": 200, "minimumHealthyPercent": 100, "strategy": "ROLLING"},
+    "deployments": [{"id": THIRD, "status": "PRIMARY", "taskDefinition": f"{ARN}:task-definition/billing-web:41", "desiredCount": 3, "pendingCount": 0,
+                     "runningCount": 3, "failedTasks": 0, "createdAt": ago(ROLLED), "updatedAt": ago(ROLLED - 4), "launchType": "FARGATE",
+                     "rolloutState": "COMPLETED", "rolloutStateReason": f"ECS deployment {THIRD} completed."}],
+    "networkConfiguration": {"awsvpcConfiguration": {"subnets": ["subnet-0aaa1111", "subnet-0bbb2222"], "securityGroups": ["sg-0eee5555"], "assignPublicIp": "DISABLED"}},
+    "healthCheckGracePeriodSeconds": 30, "schedulingStrategy": "REPLICA", "createdAt": "2025-01-20T13:02:00+00:00",
+    "events": [{"id": f"e{n:04}", "createdAt": ago(m), "message": text} for n, (m, text) in enumerate(events)]}
+
+HISTORY = [(i, r, [("billing-web", IMAGE, d)], began, ended) for i, r, d, began, ended in (
+    ("k7Qd1VtXb2LmN9sRzP4wE", 41, NEW, ROLLED, ROLLED - 4), ("h3Yc8JfUe6WoT5gBvK1aM", 42, NEW, DEPLOYED, DEPLOYED - 5),
+    ("d9Ra4GnSi0ZqC7xHpL2uF", 41, OLD, 60 * 52 + 2, 60 * 52 - 4), ("x2Mf7ToBu5KjE8yVn6GdI", 41, FIRST_BUILD, DAY * 14, DAY * 14 - 4))]
+NIGHT = DEPLOYED + 60 * 6
+DB = {"DBInstanceIdentifier": "billing-prod", "DBInstanceClass": "db.r6g.large", "Engine": "postgres", "EngineVersion": "16.6", "DBInstanceStatus": "available",
+      "Endpoint": {"Address": "billing-prod.example.com", "Port": 5432}, "AllocatedStorage": 200, "MultiAZ": True, "PreferredMaintenanceWindow": "mon:01:00-mon:03:00",
+      "DBParameterGroups": [{"DBParameterGroupName": "billing-pg16", "ParameterApplyStatus": "in-sync"}], "PendingModifiedValues": {},
+      "InstanceCreateTime": "2024-11-02T08:00:00+00:00", "DBInstanceArn": f"arn:aws:rds:{REGION}:{ACCOUNT}:db:billing-prod", "CACertificateIdentifier": "rds-ca-rsa2048-g1"}
+DB_EVENTS = [(NIGHT + 32, "maintenance", "Applying off-line patches to DB instance"), (NIGHT + 27, "availability", "DB instance shutdown"),
+             (NIGHT + 24, "availability", "DB instance restarted"), (NIGHT + 21, "maintenance", "Finished applying off-line patches to DB instance"),
+             (NIGHT - 40, "backup", "Backing up DB instance"), (NIGHT - 46, "backup", "Finished DB Instance backup")]
+
+
+def images(c):
+    found = [(NEW, ["stable"], DEPLOYED + 9, 188230114), (NEVER_RAN, None, 60 * 29, 188190772), (OLD, None, 60 * 53, 187904551),
+             (FIRST_BUILD, None, DAY * 14 + 12, 187811020), ("sha256:" + "e671" * 16, None, DAY * 33, 187650114)]
+    wanted = [i.split("=", 1) for i in listed(c.params.get("image-ids"))]
+    digests = [v for k, v in wanted if k == "imageDigest"]
+    if any(k == "imageTag" for k, _ in wanted):
+        digests.append(NEW)
+    return {"imageDetails": [{"registryId": ACCOUNT, "repositoryName": "billing-web", "imageDigest": d, **({"imageTags": t} if t else {}), "imageSizeInBytes": size,
+                              "imagePushedAt": ago(m), "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json"}
+                             for d, t, m, size in found if not digests or d in digests]}
+
+
+def trail(c):
+    found = [("UpdateService", ROLLED, "ops", "ecs"), ("UpdateService", DEPLOYED, "ci", "ecs"), ("RegisterTaskDefinition", DEPLOYED + 3, "ci", "ecs"),
+             ("PutImage", DEPLOYED + 9, "ci", "ecr"), ("PutImage", 60 * 29, "ci", "ecr"), ("UpdateService", 60 * 52 + 2, "ci", "ecs"), ("PutImage", 60 * 53, "ci", "ecr"),
+             ("PutImage", DAY * 14 + 12, "ci", "ecr")]
+    want = str(c.params.get("lookup-attributes", ""))
+    return {"Events": [{"EventId": f"ev-{n}", "EventName": name, "EventTime": ago(m), "EventSource": f"{s}.amazonaws.com", "Username": who, "ReadOnly": "false", "Resources": []}
+                       for n, (name, m, who, s) in enumerate(found) if "EventName" not in want or want.endswith(name) or f"{s}.amazonaws.com" in want]}
+
+
+def flat(average, top, unit="Percent"):
+    return lambda minutes: {"Average": average + minutes % 5 / 3, "Maximum": top, "Minimum": average / 2, "Sum": average * 5, "Unit": unit}
+
+
+more = {
+    ("ecr", "describe-images"): images, ("ecr", "list-images"): lambda c: {"imageIds": [
+        {"imageDigest": i["imageDigest"], **({"imageTag": i["imageTags"][0]} if "imageTags" in i else {})} for i in images(c)["imageDetails"]]},
+    ("ecr", "describe-repositories"): lambda c: {"repositories": [{"repositoryName": "billing-web", "repositoryUri": IMAGE.split(":")[0], "imageTagMutability": "MUTABLE",
+                                                                    "createdAt": "2025-01-19T10:00:00+00:00"}]},
+    ("rds", "describe-db-instances"): lambda c: {"DBInstances": [DB]},
+    ("rds", "describe-events"): lambda c: {"Events": [
+        {"SourceIdentifier": "billing-prod", "SourceType": "db-instance", "Message": text, "EventCategories": [k], "Date": ago(m),
+         "SourceArn": DB["DBInstanceArn"]} for m, k, text in DB_EVENTS] if {"duration", "start-time"} & set(c.params) else []},
+    ("rds", "describe-pending-maintenance-actions"): lambda c: {"PendingMaintenanceActions": []},
+    ("rds", "describe-db-parameters"): lambda c: {"Parameters": [{"ParameterName": "log_min_duration_statement", "ParameterValue": "1000", "Source": "user"}]},
+    ("rds", "describe-db-snapshots"): lambda c: {"DBSnapshots": [{"DBSnapshotIdentifier": "rds:billing-prod-nightly", "SnapshotType": "automated", "Status": "available",
+                                                                    "SnapshotCreateTime": ago(NIGHT - 46)}]},
+    ("rds", "describe-db-log-files"): lambda c: {"DescribeDBLogFiles": [{"LogFileName": "error/postgresql.log", "LastWritten": 0, "Size": 88123}]},
+    ("rds", "download-db-log-file-portion"): lambda c: {"LogFileData": f"{ago(DEPLOYED - 2)} ERROR:  column invoices.tax_region does not exist at character 43\n", "AdditionalDataPending": False},
+    ("elbv2", "describe-target-health"): lambda c: {"TargetHealthDescriptions": [
+        {"Target": {"Id": t["ip"], "Port": 8000}, "HealthCheckPort": "8000", "TargetHealth": {"State": "healthy"}} for t in tasks if "stopped" not in t]},
+    ("cloudtrail", "lookup-events"): trail,
+    ("secretsmanager", "list-secrets"): lambda c: {"SecretList": []},
+}
+sys.exit(Shop(ACCOUNT, REGION, CLUSTER, service, {r: definition(r) for r in (41, 42)}, tasks, {"/ecs/billing-web": logs}, {
+    ("AWS/ECS", "MemoryUtilization"): flat(44, 51), ("AWS/ECS", "CPUUtilization"): flat(18, 36), ("AWS/RDS", "CPUUtilization"): flat(21, 48),
+    ("AWS/RDS", "DatabaseConnections"): flat(30, 34, "Count"), ("AWS/ApplicationELB", "HTTPCode_Target_5XX_Count"):
+        lambda m: {"Sum": 57 if m < DEPLOYED else 0, "Average": 1, "Maximum": 1, "Unit": "Count"}}, more, HISTORY).run())

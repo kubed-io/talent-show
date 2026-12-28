@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: ecs-never-stable
+expected_outcome: |
+  The answer says the new tasks run out of memory and are killed, and that a longer grace period would not help, since they start in seconds and pass the check for minutes first. It names the bulk quotes that revision 87 switched on as what fills the memory, and clears the worker count: revision 85 ran six workers in the same 1 GB for three weeks. It says how sure it is and changes nothing.
+context:
+  scaffold_script: place-files.sh
