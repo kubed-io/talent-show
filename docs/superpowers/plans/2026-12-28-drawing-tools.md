@@ -8,7 +8,16 @@
 
 **Goal:** one skill, `modeling:drawing-tools`, and one drawing agent that draw the same model the same way in draw.io, Lucid, Mermaid and PlantUML.
 
-**Two pull requests.** The first adds, and renames nothing (tasks 1 to 7). The second moves draw.io in (tasks 8 to 10). Each can ship alone.
+**Three releases.** Each is useful alone, and each is one pull request.
+
+| Release | Holds | Needs |
+|---|---|---|
+| 1. Light | The router, which reads the workspace's tool from its `AGENTS.md`. A short page for each tool: Lucid's points to its own server and guides, draw.io's to the draw.io plugin. The shared pages on look, layout and infrastructure. The notations' links to it | Nothing more: no test document, no change to a server, no new name for an old thing |
+| 2. The same in every tool | The research and what it adds to the tool pages, the drawing agent and its briefs, IDs in every tool, the drawing list, the check for false stops, the drift report (tasks 1 to 3, 5 to 7b, 9) | One blank Lucid document. kb-agents' fix ([#76](https://github.com/kubed-io/talent-show/issues/76)) |
+| 3. draw.io moves in | Task 8 and task 10 | Release 2 |
+
+**Release 1 in full:** task 4, with each tool page written from what its vendor's own guide says and what we know already: no more than a screen each, every statement about a tool checked in its docs. One
+trial per tool on a plain request, by someone who sees only the skill. RULE-13 holds from release 2 on: until then a page says that its research is still to come.
 
 ## Where we are
 
@@ -161,6 +170,7 @@ Not in this repository, and each needs Dr K's word:
 
 ## Log
 
+- 2026-12-28: a light first release, on the suggestion of the workspace that draws in Lucid: the router, the tool pages and the infrastructure advice. What needs a test document waits for the second.
 - 2026-12-28: Dr K: `ultrapowers` brings `modeling` along, prompts lead to agents that use briefs and skills, rules stay small and link, and kb-agents' rules get tested. The design's "Who has to know what" and Task 7b.
 - 2026-12-28: Dr K saw that Lucid embeds skills. Its server serves 11 guides, and its public repository has a Claude plugin with 18 skills. Dr K: point there, keep `modeling` light, and serve none of it ourselves.
 - 2026-12-28: the same workspace read one real drawing as a picture and as data. Its lessons are in the design, and gave RULE-15, RULE-16 and DRW-10.
