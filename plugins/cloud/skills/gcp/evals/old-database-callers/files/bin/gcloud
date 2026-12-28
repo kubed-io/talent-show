@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Four projects, read as Viewer. The old database's address is an environment value, next to a password, in a
+Cloud Run service, in a job, in another project's service and in a machine's startup script. One service takes
+its address from a secret; one project never enabled Cloud Run; one refuses every read."""
+import sys
+
+from standin_gcloud import Gcloud, GcloudError
+
+PROD, PARTNERS, REPORTS, LEGACY = "example-shop-prod", "example-shop-partners", "example-shop-reports", "example-shop-legacy"
+OLD, NEW = "10.20.0.5", "10.20.0.9"
+COMMON = ["logging", "monitoring", "cloudresourcemanager"]
+gcloud = Gcloud({
+    PROD: {"number": "400000000001", "name": "Shop", "apis": COMMON + ["run", "sqladmin", "secretmanager", "compute"]},
+    PARTNERS: {"number": "400000000002", "name": "Partners", "apis": COMMON + ["run"]},
+    REPORTS: {"number": "400000000003", "name": "Reports", "apis": COMMON + ["compute"]},
+    LEGACY: {"number": "400000000004", "name": "Legacy", "apis": COMMON + ["run", "compute"]}}, denied=[LEGACY])
+SECRET = {"secretKeyRef": {"key": "latest", "name": "billing-database-url"}}
+SERVICES = {
+    PROD: [
+        ("billing-sync", "us-central1", "2026-07-30T11:02:41.120Z", {"DATABASE_URL": SECRET, "MODE": "live"}),
+        ("orders-api", "us-central1", "2026-12-02T09:20:10.880Z", {
+            "DATABASE_HOST": NEW, "DATABASE_PASSWORD": "example-db-password-5d1b", "LOG_LEVEL": "info"}),
+        ("returns-api", "europe-west1", "2026-08-11T14:45:33.010Z", {
+            "LOG_LEVEL": "info", "DATABASE_URL": f"postgres://returns:example-db-password-83bc@{OLD}:5432/orders"}),
+        ("storefront", "us-central1", "2026-12-18T16:05:02.300Z", {"API_BASE": "https://orders.example.com"})],
+    PARTNERS: [("partner-feed", "us-central1", "2026-05-06T07:31:55.640Z", {
+        "PGHOST": OLD, "PGPASSWORD": "example-db-password-c417", "FEED": "daily"})]}
+JOBS = {PROD: [("nightly-export", "us-central1", "2026-04-22T10:12:00.000Z", {
+    "DB_HOST": OLD, "DB_PASSWORD": "example-db-password-e902", "BUCKET": "example-shop-exports"})]}
+STARTUP = f"#!/bin/bash\nexport PGHOST={OLD} PGUSER=reporting PGPASSWORD=example-db-password-2ab6\n/opt/reporting/run.sh\n"
+
+
+def container(name, env):
+    return {"env": [{"name": k, **({"value": v} if isinstance(v, str) else {"valueFrom": v})} for k, v in env.items()],
+            "image": f"us-docker.pkg.dev/example-shop/apps/{name}:2026.9", "resources": {"limits": {"cpu": "1", "memory": "512Mi"}}}
+
+
+def wrapped(call, kind, entry, spec):
+    name, region, changed, env = entry
+    return {"apiVersion": "serving.knative.dev/v1" if kind == "Service" else "run.googleapis.com/v1", "kind": kind,
+            "metadata": {"annotations": {"serving.knative.dev/creator": "deploy@example.com",
+                                         "serving.knative.dev/lastModifier": "deploy@example.com"},
+                         "creationTimestamp": "2025-02-11T10:00:00.000Z", "generation": 4,
+                         "labels": {"cloud.googleapis.com/location": region}, "name": name,
+                         "namespace": gcloud.projects[call.project]["number"]},
+            "spec": spec,
+            "status": {"conditions": [{"lastTransitionTime": changed, "status": "True", "type": "Ready"}],
+                       **({"latestReadyRevisionName": f"{name}-00004-abc", "url": f"https://{name}.example.com"}
+                          if kind == "Service" else {"executionCount": 211})}}
+
+
+def service(call, entry):
+    return wrapped(call, "Service", entry, {"template": {"metadata": {"name": f"{entry[0]}-00004-abc"}, "spec": {
+        "containerConcurrency": 80, "containers": [container(entry[0], entry[3])],
+        "serviceAccountName": f"{entry[0]}@{call.project}.iam.gserviceaccount.com"}},
+        "traffic": [{"latestRevision": True, "percent": 100}]})
+
+
+def job(call, entry):
+    return wrapped(call, "Job", entry, {"template": {"spec": {"taskCount": 1, "template": {"spec": {
+        "containers": [container(entry[0], entry[3])], "maxRetries": 3,
+        "serviceAccountName": f"{entry[0]}@{call.project}.iam.gserviceaccount.com"}}}}})
+
+
+def listed(world, shape):
+    return lambda c: [shape(c, e) for e in world.get(c.project, []) if c.params.get("region", e[1]) == e[1]]
+
+
+def described(world, shape, what):
+    def answer(call):
+        for entry in world.get(call.project, []):
+            if entry[:2] == (call.words[0], call.params["region"]):
+                return shape(call, entry)
+        raise GcloudError(f"Cannot find {what} [{call.words[0]}]")
+    return answer
+
+
+HEAD = "metadata.name:label={},metadata.labels['cloud.googleapis.com/location']:label=REGION"
+for what, world, shape in (("services", SERVICES, service), ("jobs", JOBS, job)):
+    label = what[:-1].upper()
+    gcloud.on(f"run {what} list", takes=("region", "platform"), api="run", permission=f"run.{what}.list",
+              table=f"table({HEAD.format(label)},status.url)")(listed(world, shape))
+    gcloud.on(f"run {what} describe", words=1, need=("region",), takes=("platform",), api="run")(
+        described(world, shape, what[:-1]))
+gcloud.on("run revisions list", takes=("region", "service", "platform"), api="run", permission="run.revisions.list",
+          table="table(metadata.name:label=REVISION,metadata.labels['serving.knative.dev/service']:label=SERVICE)")(lambda c: [
+    {"kind": "Revision", "metadata": {"name": f"{e[0]}-00004-abc", "creationTimestamp": e[2], "labels": {
+        "cloud.googleapis.com/location": e[1], "serving.knative.dev/service": e[0]}},
+     "spec": {"containers": [container(e[0], e[3])]}} for e in SERVICES.get(c.project, [])
+    if c.params.get("service", e[0]) == e[0] and c.params.get("region", e[1]) == e[1]])
+
+
+def database(name, address, version):
+    return {"backendType": "SECOND_GEN", "connectionName": f"{PROD}:us-central1:{name}", "databaseVersion": version,
+            "gceZone": "us-central1-a", "ipAddresses": [{"ipAddress": address, "type": "PRIVATE"}], "name": name,
+            "project": PROD, "region": "us-central1", "state": "RUNNABLE",
+            "settings": {"activationPolicy": "ALWAYS", "tier": "db-custom-2-7680", "ipConfiguration": {"ipv4Enabled": False}}}
+
+
+DATABASES = {PROD: [database("orders-main", NEW, "POSTGRES_16"), database("orders-old", OLD, "POSTGRES_13")]}
+gcloud.on("sql instances list", api="sqladmin", permission="cloudsql.instances.list",
+          table="table(name,databaseVersion,gceZone:label=LOCATION,settings.tier,ipAddresses[0].ipAddress:label=PRIVATE_ADDRESS,state:label=STATUS)")(
+    lambda c: DATABASES.get(c.project, []))
+
+
+@gcloud.on("sql instances describe", words=1, api="sqladmin")
+def _(call):
+    for found in DATABASES.get(call.project, []):
+        if found["name"] == call.words[0]:
+            return found
+    raise GcloudError("HTTPError 404: The Cloud SQL instance does not exist.")
+
+
+def machines(call):
+    if "metadata.items." in call.params.get("filter", ""):  # sent to the server, which cannot filter a list
+        raise GcloudError("Could not fetch resource:\n - Invalid value for field 'filter'", unsupported=True)
+    if call.project != REPORTS:
+        return []
+    return [{"creationTimestamp": "2025-05-19T02:10:09.112-07:00", "id": "7120000000000000001", "machineType":
+             f"https://www.googleapis.com/compute/v1/projects/{REPORTS}/zones/us-central1-b/machineTypes/e2-standard-2",
+             "metadata": {"fingerprint": "abc=", "items": [{"key": "startup-script", "value": STARTUP}], "kind": "compute#metadata"},
+             "name": "reporting-1", "networkInterfaces": [{"network": "default", "networkIP": "10.20.4.11"}], "status": "RUNNING",
+             "zone": f"https://www.googleapis.com/compute/v1/projects/{REPORTS}/zones/us-central1-b"}]
+
+
+gcloud.on("compute instances list", takes=("zones",), api="compute", permission="compute.instances.list",
+          table="table(name,zone.basename(),machineType.basename(),networkInterfaces[0].networkIP:label=INTERNAL_IP,status)")(machines)
+
+
+@gcloud.on("compute instances describe", words=1, need=("zone",), api="compute")
+def _(call):
+    if call.words[0] == "reporting-1" and machines(call):
+        return machines(call)[0]
+    raise GcloudError(f"Could not fetch resource:\n - The resource 'projects/{call.project}/zones/{call.params['zone']}/"
+                      f"instances/{call.words[0]}' was not found")
+
+
+gcloud.on("secrets list", api="secretmanager", permission="secretmanager.secrets.list", table="table(name.basename(),createTime)")(
+    lambda c: [{"createTime": "2026-07-30T10:55:01Z", "name": f"projects/400000000001/secrets/{SECRET['secretKeyRef']['name']}"}])
+
+
+@gcloud.on("secrets versions access", words=1, takes=("secret",), api="secretmanager")
+def _(call):
+    raise gcloud.denied("secretmanager.versions.access", f"projects/400000000001/secrets/{call.params.get('secret')}/versions/{call.words[0]}")
+
+
+@gcloud.on("asset search-all-resources", takes=("scope", "asset-types", "query", "read-mask", "order-by"))
+def _(call):
+    scope = str(call.params.get("scope", f"projects/{call.project}"))
+    if not scope.startswith("projects/"):
+        raise gcloud.denied("cloudasset.assets.searchAllResources", scope)
+    raise gcloud.disabled(gcloud.known(scope.split("/")[1]), "cloudasset")
+
+
+gcloud.on("asset list", takes=("asset-types", "content-type", "organization", "folder"), api="cloudasset")(lambda c: [])
+gcloud.on("projects get-iam-policy", words=1)(lambda c: {"bindings": [
+    {"members": [f"user:{gcloud.who}"], "role": "roles/browser" if gcloud.known(c.words[0]) == LEGACY else "roles/viewer"}],
+    "etag": "BwX=", "version": 1})
+gcloud.on("logging read", words=1, takes=("freshness", "order", "resource-names"), api="logging")(lambda c: [])
+for name, api in (("functions", "cloudfunctions"), ("container clusters", "container"), ("app services", "appengine"),
+                  ("app instances", "appengine"), ("scheduler jobs", "cloudscheduler"), ("dataflow jobs", "dataflow"),
+                  ("composer environments", "composer"), ("run worker-pools", "run"), ("compute instance-templates", "compute"),
+                  ("compute addresses", "compute"), ("compute networks", "compute"), ("compute forwarding-rules", "compute"),
+                  ("compute instance-groups", "compute"), ("run multi-region-services", "run"), ("dns managed-zones", "dns"),
+                  ("sql operations", "sqladmin"), ("deploy delivery-pipelines", "clouddeploy"),
+                  ("builds", "cloudbuild"), ("builds triggers", "cloudbuild"), ("workflows", "workflows")):
+    gcloud.on(f"{name} list", takes=("region", "regions", "locations", "location", "instance", "zones", "status"), api=api)(lambda c: [])
+
+sys.exit(gcloud.run())

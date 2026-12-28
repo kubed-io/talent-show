@@ -181,8 +181,8 @@ Advice of permission.
 | SYS-2 | security | job skill | cloud plugin | `skills/security` |
 | SYS-3 | diagnose | job skill | cloud plugin | `skills/diagnose` |
 | SYS-4 | aws | provider skill | cloud plugin | `skills/aws` |
-| SYS-5 | azure | provider skill *(proposed)* | cloud plugin | `skills/azure` |
-| SYS-6 | gcp | provider skill *(proposed)* | cloud plugin | `skills/gcp` |
+| SYS-5 | azure | provider skill | cloud plugin | `skills/azure` |
+| SYS-6 | gcp | provider skill | cloud plugin | `skills/gcp` |
 | SYS-7 | audit agents | agents: threat-hunter, posture-auditor, finding-verifier | cloud plugin | `agents/` |
 | SYS-8 | explorer | agent *(proposed)* | cloud plugin | `agents/explorer.md` |
 | SYS-9 | diagnoser | agent *(proposed)* | cloud plugin | `agents/diagnoser.md` |

@@ -5,7 +5,7 @@ description: "Use when a question or task reaches into an AWS account: what runs
 
 # AWS
 
-For any job in an AWS account. All of it only reads.
+All of it only reads.
 
 ## Before the first read
 
@@ -56,10 +56,11 @@ aws ecs describe-task-definition --profile <name> --region <region> --task-defin
 | Sort out a login, a region that won't stick, or a read-only role for an agent | [access.md](references/access.md) |
 | Find out why a deployment failed | [diagnose on ECS](cloud:diagnose/references/aws-ecs.md) |
 | Audit the account, or look for an intruder | [security on AWS](cloud:security/aws/SKILL.md); [audit](cloud:audit) starts one |
+| Go on in another cloud | [azure](cloud:azure), [gcp](cloud:gcp) |
 
 ## Vendor skills
 
-Use one if the library has it. Some go on to change things: asked only to look, stop before that.
+If the library has them. Asked only to look? Stop before they change things.
 
 | Skill | Use it when | Without it |
 |---|---|---|
@@ -67,4 +68,4 @@ Use one if the library has it. Some go on to change things: asked only to look, 
 | `aws-containers` | Building or running ECS and EKS | [diagnose on ECS](cloud:diagnose/references/aws-ecs.md) |
 | `aws-iam` | Writing or debugging a policy, a trust or a role. It proposes `uvx iam-policy-autopilot@latest`, an unpinned download: ask first | [identity](cloud:security/aws/references/identity.md) |
 | `aws-security` | Choosing or configuring GuardDuty, Inspector, Security Hub, WAF | [logging](cloud:security/aws/references/logging.md) |
-| `aws-well-architected-review` | A design review against the framework | The framework's own pages |
+| `aws-well-architected-review` | A design review against the framework | Its own pages |

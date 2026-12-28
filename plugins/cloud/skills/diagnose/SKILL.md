@@ -27,7 +27,7 @@ description: "Use when a deployment, rollout, rollback, install or plan went wro
 | Terraform wants to change things nobody touched | Look for the var-file before reading the plan. Only `terraform.tfvars` and `*.auto.tfvars` (and their `.json` forms) load by themselves; without `-var-file` for any other, defaults apply unannounced |
 | "There is nothing there" | The region in effect: an environment variable beats the profile. [access.md](cloud:aws/references/access.md#which-region-and-credentials-a-call-uses) |
 | A replication task will not resume | Was its source rebuilt since the checkpoint? DMS: [services.md](cloud:aws/references/services.md) |
-| Another AWS service | The method, with the read calls in [aws](cloud:aws) |
+| Another service | The method, with the read calls in [aws](cloud:aws), [azure](cloud:azure) or [gcp](cloud:gcp) |
 | Signs of an intruder | [security](cloud:security) |
 
 ## Rules
