@@ -60,7 +60,8 @@ need a draw.io editor connected through the MCP, with the page the case names.
 The `cloud` cases with a `files/bin/` are the exception: they ask a run to look into an account, and
 `claude plugin eval` would let it find your real `aws`. Run them only where the case's `bin/` is first
 on `PATH` and no real credentials can be read. `place-files.sh` refuses until the runner says so. What the
-stand-ins share is `scripts/standins/standin.py`, tested by `python3 -m pytest scripts/standins`.
+stand-ins share is `scripts/standins/standin.py`. `python3 -m pytest scripts/standins` tests it, and the
+audit's scripts on an account that refuses, breaks off or answers nonsense.
 
 The keys that kubed-runner's task schemas share, and which of them an output must have, are written
 in `plugins/kubed-runner/envelope.json` alone: edit it, then run

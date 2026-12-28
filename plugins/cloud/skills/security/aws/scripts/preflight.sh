@@ -6,13 +6,22 @@
 #
 # Writes evidence/preflight/<profile>/ and one commands.jsonl line per call. Then read the
 # result with preflight-summary.sh. Needs aws CLI v2 and jq. The window is at most 90 days: that is
-# all event history holds.
+# all event history holds. A refused call does not stop it: the summary says NOT READ.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -u
 P=${1:?profile}; EXP=${2:?expected account id}; RUN=${3:?run folder}; DAYS=${4:-90}
+case $DAYS in *[!0-9]*) DAYS=0 ;; esac
+if [ "$DAYS" -lt 1 ] || [ "$DAYS" -gt 90 ]; then
+  echo "preflight.sh: the window is 1 to 90 days, all that event history holds. Nothing was read." >&2; exit 2
+fi
 # lib.sh checks the identity for this profile and stops on a mismatch; run adds --profile itself.
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh" "$RUN" "$P" "$EXP" "lead/preflight" || exit 2
 D=preflight/$P
+# An earlier preflight is kept, but aside: its files must not pass for this one's.
+if [ -e "$RUN/evidence/$D" ]; then
+  mkdir -p "$RUN/evidence/preflight-earlier" && mv "$RUN/evidence/$D" "$RUN/evidence/preflight-earlier/$P-$(date -u +%Y%m%dT%H%M%SZ)-$$" || exit 1
+fi
 
 run "$D/identity" global aws sts get-caller-identity || { echo "$P: identity failed" >&2; exit 1; }
 GOT=$(jq -r .Account "$RUN/evidence/$D/identity.json")
@@ -27,10 +36,11 @@ run "$D/password-policy"  global aws iam get-account-password-policy
 run "$D/account-summary"  global aws iam get-account-summary
 
 # Trails, asked for in every region: a single-region trail shows only in its own.
-REGIONS=$(jq -r '.Regions[].RegionName' "$RUN/evidence/$D/regions.json")
+REGIONS=$(jq -r '.Regions[].RegionName' "$RUN/evidence/$D/regions.json" 2>/dev/null)
+[ -n "$REGIONS" ] || { echo "$P: no list of regions, so nothing per region was read: $(tr '\n' ' ' <"$RUN/evidence/$D/regions.json.err" 2>/dev/null)" >&2; exit 1; }
 for r in $REGIONS; do run "$D/trails-in/$r" "$r" aws cloudtrail describe-trails --region "$r" & done; wait
 T=$RUN/evidence/$D/trails.json
-jq -s '{trailList: (map(.trailList // []) | add | unique_by(.TrailARN))}' "$RUN/evidence/$D"/trails-in/*.json >"$T"
+jq -s '{trailList: (map(.trailList // []) | add // [] | unique_by(.TrailARN))}' "$RUN/evidence/$D"/trails-in/*.json >"$T"
 for arn in $(jq -r '.trailList[].TrailARN' "$T" 2>/dev/null); do
   n=${arn##*/}; hr=$(jq -r --arg a "$arn" '.trailList[]|select(.TrailARN==$a).HomeRegion' "$T")
   n=${n}_$hr
@@ -56,10 +66,14 @@ for b in $(jq -r '.trailList[].S3BucketName' "$T" 2>/dev/null | sort -u); do
 done
 
 # Did anyone touch logging or detection in the window? Every region: a deleted trail is in no list.
-for e in StopLogging DeleteTrail UpdateTrail PutEventSelectors DeleteEventDataStore DeleteDetector UpdateDetector \
-  CreateFilter StopConfigurationRecorder DeleteFlowLogs; do
+# The names are saved first, so that the summary knows of a lookup that never ran.
+TAMPER="StopLogging DeleteTrail UpdateTrail PutEventSelectors DeleteEventDataStore StopEventDataStoreIngestion DeleteDetector
+  UpdateDetector CreateFilter StopConfigurationRecorder DeleteFlowLogs"
+mkdir -p "$RUN/evidence/$D/tamper"; printf '%s\n' $TAMPER >"$RUN/evidence/$D/tamper/names"
+for e in $TAMPER; do
+  # Through bash: a copied or served file may have lost its execute bit.
   # shellcheck disable=SC2086
-  run "$D/tamper/$e.tsv" all "$(dirname "$0")/events.sh" "$P" "$DAYS" "EventName=$e" $REGIONS
+  run "$D/tamper/$e.tsv" all bash "$AUDIT_SCRIPTS/events.sh" "$P" "$DAYS" "EventName=$e" $REGIONS
 done
 
 # Detectors and recorders, per enabled region
@@ -81,5 +95,5 @@ region() {
   run "$R/macie"     "$r" aws macie2 get-macie-session --region "$r"
 }
 for r in $REGIONS; do region "$r" & done; wait
-run "$D/securityhub-aggregators" us-east-1 aws securityhub list-finding-aggregators --region us-east-1
-echo "$P: done"
+date -u +%FT%TZ >"$RUN/evidence/$D/finished"
+echo "$P: done. Calls that failed show in the summary as NOT READ, or as the setting their error means"

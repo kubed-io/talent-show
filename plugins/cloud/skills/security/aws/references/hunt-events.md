@@ -13,12 +13,12 @@ Outside a known change, any one of these is a lead by itself, from any address. 
 
 | Service | Events |
 |---|---|
-| `cloudtrail` | `StopLogging`, `DeleteTrail`, `UpdateTrail`, `PutEventSelectors`, `DeleteEventDataStore` |
+| `cloudtrail` | `StopLogging`, `DeleteTrail`, `UpdateTrail`, `PutEventSelectors`, `DeleteEventDataStore`, `StopEventDataStoreIngestion` |
 | `s3`, on the log bucket | `PutBucketLifecycle`, `PutBucketPolicy`, `DeleteBucket` |
-| `guardduty` | `DeleteDetector`, `UpdateDetector`, `CreateFilter`, `UpdateFilter`, `CreateIPSet`, `UpdateIPSet`, `DeletePublishingDestination`, `DisassociateFromMasterAccount`, `DisassociateMembers`, `StopMonitoringMembers`, `DeleteMembers` |
-| `config`, `securityhub`, `access-analyzer`, `macie2` | `StopConfigurationRecorder`, `DeleteConfigurationRecorder`, `DeleteDeliveryChannel`, `DisableSecurityHub`, `BatchDisableStandards`, `DeleteAnalyzer`, `DisableMacie` |
+| `guardduty` | `DeleteDetector`, `UpdateDetector`, `CreateFilter`, `UpdateFilter`, `CreateIPSet`, `UpdateIPSet`, `DeletePublishingDestination`, `DisassociateFromAdministratorAccount` (once `DisassociateFromMasterAccount`), `DisassociateMembers`, `StopMonitoringMembers`, `DeleteMembers` |
+| `config`, `securityhub`, `access-analyzer`, `macie2` | `StopConfigurationRecorder`, `DeleteConfigurationRecorder`, `DeleteDeliveryChannel`, `DisableSecurityHub`, `BatchDisableStandards`, `DeleteAnalyzer`, `DisableMacie`; Security Hub and Macie have `DisassociateFromAdministratorAccount` too |
 | `ec2`, `route53resolver`, `logs` | `DeleteFlowLogs`, `DeleteResolverQueryLogConfig`, `DeleteLogGroup`, `DeleteLogStream`, `PutRetentionPolicy` |
-| `organizations`, `account` | `LeaveOrganization`, `DisableAWSServiceAccess`, `DetachPolicy`, `DeletePolicy`, `DeregisterDelegatedAdministrator`; `EnableRegion`, which opens a region nobody watches |
+| `organizations`, `account` | `LeaveOrganization`, `DisableAWSServiceAccess`, `DetachPolicy`, `DeletePolicy`, `DeregisterDelegatedAdministrator`; `EnableRegion`, which opens a region nobody watches, and `DisableRegion`: a region switched off again is in no sweep |
 
 A GuardDuty filter that archives by itself, or a trusted address list, blinds it quietly: read what each one matches. Posture:
 [logging.md](logging.md).
@@ -42,7 +42,7 @@ Posture: [identity.md](identity.md).
 | Service | Events | A lead when |
 |---|---|---|
 | `ec2`, `autoscaling` | `RunInstances`, `StartInstances`, `ModifyInstanceAttribute`, `CreateLaunchTemplate`, `CreateAutoScalingGroup`, `CreateKeyPair`, `ImportKeyPair`, `AssociateIamInstanceProfile`, `ReplaceIamInstanceProfileAssociation` | An unused region; GPU or very large types; user data changed between a stop and a start; termination protection switched on; a stronger profile swapped in |
-| `lambda` | `CreateFunction20150331`, `UpdateFunctionCode20150331v2`, `UpdateFunctionConfiguration20150331v2`, `AddPermission20150331v2`, `CreateFunctionUrlConfig`, `CreateEventSourceMapping20150331` | Code changed outside the pipeline; a URL with `authType` `NONE`; permission for `*` or an outside account |
+| `lambda` | `CreateFunction20150331`, `UpdateFunctionCode20150331v2`, `UpdateFunctionConfiguration20150331v2`, `AddPermission20150331v2`, `CreateFunctionUrlConfig`, `UpdateFunctionUrlConfig`, `PublishLayerVersion20181031`, `CreateEventSourceMapping20150331` | Code changed outside the pipeline, or slipped in by a layer; a URL with `authType` `NONE`; permission for `*` or an outside account |
 | `ecs`, `cloudformation`, `codebuild`, `glue`, `sagemaker` | `CreateCluster`, `RegisterTaskDefinition`, `CreateService`, `RunTask`, `CreateStack`, `StartBuild`, `CreateJob`, `UpdateNotebookInstance` | Images from a public registry; many at once; a strong role handed to them |
 | `ssm`, `ec2-instance-connect` | `SendCommand`, `StartSession`, `CreateDocument`; `SendSSHPublicKey`, `SendSerialConsoleSSHPublicKey` | Many instances in a short time; a principal that never did it |
 | `events`, `scheduler` | `PutRule`, `PutTargets`, `CreateSchedule` | It starts something again after you remove it |
@@ -55,7 +55,7 @@ Posture: [compute.md](compute.md), [network.md](network.md).
 | Service | Events | A lead when |
 |---|---|---|
 | `ec2`, `rds`: copies going out | `ModifySnapshotAttribute`, `ModifyImageAttribute`, `SharedSnapshotCopyInitiated`, `SharedSnapshotVolumeCreated`, `CreateInstanceExportTask`; `ModifyDBSnapshotAttribute`, `ModifyDBClusterSnapshotAttribute`, `StartExportTask`, `ModifyDBInstance` | Shared with another account or `all`; a database made public, or its master password reset |
-| `s3`: opened | `PutBucketPolicy`, `PutBucketAcl`, `PutBucketReplication`, `DeleteBucketPublicAccessBlock`, `DeleteAccountPublicAccessBlock` | It names an outside principal or `*`; replication to an unknown account |
+| `s3`: opened | `PutBucketPolicy`, `PutBucketAcl`, `PutBucketReplication`, `PutBucketPublicAccessBlock`, `PutAccountPublicAccessBlock`, `DeleteBucketPublicAccessBlock`, `DeleteAccountPublicAccessBlock` | It names an outside principal or `*`; a block written with `false`; replication to an unknown account |
 | `s3`: damaged | `DeleteBucket`, `PutBucketLifecycle`, `PutBucketVersioning`, `PutBucketEncryption` | A rule that deletes, on a bucket that holds data |
 | `ram`, `ecr` | `AssociateResourceShare`, `SetRepositoryPolicy` | Shared outward |
 | `kms`, `rds`, `ec2`, `backup` | `ScheduleKeyDeletion`, `DisableKey`; `DeleteDBInstance`, `DeleteDBSnapshot`, `DeleteSnapshot`, `DeregisterImage`, `TerminateInstances`, `DeleteRecoveryPoint`, `DeleteBackupVault` | Backups go before or after other damage |

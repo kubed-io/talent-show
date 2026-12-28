@@ -18,6 +18,7 @@ aws iam list-roles --profile <name> --query 'Roles[].{r:RoleName,t:AssumeRolePol
 | `*`, with no condition | critical |
 | An account id that isn't the owner's | A lead until somebody can name it. Known, but with no `sts:ExternalId`: medium |
 | A CI provider (`token.actions.githubusercontent.com` and the like) with no condition on `sub`, or a wide one | high: any repository there can take the role |
+| `null` | A `NotPrincipal`. With `Allow` it lets in nearly everybody: critical |
 | A `Service` principal, `AWSServiceRoleFor…` | Normal |
 
 ## Collect
@@ -30,7 +31,7 @@ aws iam list-roles --profile <name> --query 'Roles[].{r:RoleName,t:AssumeRolePol
 | Policies, users and roles in one dump | `iam get-account-authorization-details` | Large. Into `evidence/`, and query it with `jq` |
 | Identity providers | `iam list-saml-providers`, `list-open-id-connect-providers`; per region `rolesanywhere list-trust-anchors` | |
 | Identity Center | `sso-admin list-instances`, then `list-permission-sets` | One region, often in the management account |
-| When a key was last used | `iam get-access-key-last-used --access-key-id <id>` | Region and service too, not the address |
+| When a key was last used | `iam get-access-key-last-used --access-key-id <id>` | The latest use only: region and service, not the address. A normal last use does not rule out an odd one before it. Empty can also mean before 22 April 2015 |
 
 ## Check
 

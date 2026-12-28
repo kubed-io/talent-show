@@ -18,7 +18,7 @@ audit add what starts things: `events list-rules`, `scheduler list-schedules`, `
 | Termination protection on something nobody knows | `ec2 describe-instance-attribute --attribute disableApiTermination` | lead |
 | Old metadata service still answers | `ec2 describe-instances --query 'Reservations[].Instances[].{id:InstanceId,tokens:MetadataOptions.HttpTokens}'`: `optional` | medium; high with a public address and a strong role |
 | A strong role on something reachable | instance profile, function role, task role: [identity.md](identity.md) | high |
-| Secrets in user data | `ec2 describe-instance-attribute --instance-id <i> --attribute userData --query UserData.Value --output text \| base64 -d \| grep -ciE 'password\|secret\|aws_access_key\|token'` counts without printing | high |
+| Secrets in user data | `ec2 describe-instance-attribute --instance-id <i> --attribute userData --query UserData.Value --output text \| base64 -d \| grep -ciE 'password\|secret\|aws_access_key\|token'` counts without printing. Compressed data counts 0: check with `file -` in place of `grep` | high |
 | Secrets in the environment | Variable **names**, by the safe forms | medium |
 | Functions open to anyone | `lambda get-function-url-config` (`AuthType` `NONE`), `get-policy` for `*` or an outside account | high unless meant |
 | Images from a public registry, privileged containers | Task definitions, by the safe form, plus `privileged` | An unknown image is a lead |

@@ -5,14 +5,25 @@ description: "Use when auditing an AWS account's security or hunting for an intr
 
 # Auditing AWS
 
-The AWS half of the [security skill](../SKILL.md), which has the method and the rules. What holds for any job in an
-account is in [aws](cloud:aws): the right profile, every region, the calls that print secrets. Have you read neither? Read that
-one first; its [list of unsafe calls](cloud:aws/references/read-calls.md) before you describe anything that runs code.
+The AWS half of the [security skill](../SKILL.md), which has the method and the rules. Name the profile on every call.
+Read [aws](cloud:aws) only if you don't know which profile is right, and its
+[list of unsafe calls](cloud:aws/references/read-calls.md) before you describe anything that runs code.
 
 ## Has somebody been in?
 
-1. `scripts/events.sh <profile> <days> ReadOnly=false` lists every change in every enabled region, one line each.
-   Then pull each odd actor by key, by name and by address: [cloudtrail.md](references/cloudtrail.md).
+1. Sweep, then pull each odd actor. No need to read the script: one line per event, from every enabled region, and it names what
+   it could not read.
+
+   ```bash
+   scripts/events.sh <profile> 45 ReadOnly=false > changes.tsv               # every change
+   scripts/events.sh <profile> 45 EventName=AssumeRole > roles.tsv           # taking a role is not a change
+   scripts/events.sh <profile> 45 EventName=GetSecretValue > secrets.tsv     # nor is reading a secret
+   cut -f3,4,6,7 changes.tsv | sort | uniq -c | sort -rn                     # event, who, address, outcome
+   scripts/events.sh <profile> 90 AccessKeyId=<id>                           # all one key did
+   scripts/events.sh <profile> 90 Username=<user or session name>            # all one name did
+   ```
+
+   There is no filter on an address: `grep` the files. An odd answer, or an empty one? [The traps](references/cloudtrail.md#things-that-bite)
 2. Per region: is GuardDuty on, and what does it hold, archived findings too?
    [hunt-detections.md](references/hunt-detections.md)
 3. Who outside the account is trusted? One command: [identity.md](references/identity.md#who-is-trusted).
@@ -45,11 +56,12 @@ the library has them: [when to use each](cloud:aws/SKILL.md#vendor-skills).
 
 ## Scripts
 
-In `scripts/` beside this file. They need the CLI and `jq`, and only read.
+In `scripts/` beside this file. They need the CLI and `jq`, and only read. Served over MCP? Save all four into one folder first and
+start them with `bash`: `preflight.sh` calls the others.
 
 | Script | For |
 |---|---|
-| [events.sh](scripts/events.sh) | Event history over all regions, without the session tokens it holds. Any job |
+| [events.sh](scripts/events.sh) | Event history over all regions, without the tokens and secrets it holds. Any job |
 | [preflight.sh](scripts/preflight.sh), then [preflight-summary.sh](scripts/preflight-summary.sh) | An audit's first step, for one account |
 | [lib.sh](scripts/lib.sh) | An audit's command log. At the top of **each** Bash call: `source lib.sh <run folder> <profile> <account id> <agent> \|\| exit 2`. Then `run <evidence name> <region> <command>` |
 

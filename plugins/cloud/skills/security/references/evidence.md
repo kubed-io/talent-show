@@ -43,7 +43,7 @@ The provider's helper writes `commands.jsonl` for you and redacts what it saves:
 Never change a line, yours or another's. To update a finding, append a line with the same `id`, a later `t` and only
 the fields that change: a verifier adds `status`, `confidence` and `verify`, which says what decided it. Later
 fields win. [merge-ledger.sh](../scripts/merge-ledger.sh), given the run folder, merges both files and counts what is still
-open; the last line of an id is not the whole finding.
+open; the last line of an id is not the whole finding. A line that starts with `CHECK` names what it lost: put that right before you write the report.
 
 ## Secrets
 
@@ -70,7 +70,7 @@ It is a result, like the findings.
 | A cut or sampled list | Record the total, or say what was sampled |
 | The log is younger than the window | Record its first event. The claim starts there |
 
-Times are UTC.
+Times are UTC. When the run ends, write a checksum of every file in `evidence/` to `SHA256SUMS`: it shows later that nothing was changed.
 
 ## Where next
 

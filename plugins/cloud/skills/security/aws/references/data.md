@@ -18,6 +18,12 @@ cannot read is **not checked**, whatever its other settings say.
 | About to be emptied? | `get-bucket-lifecycle-configuration` | A new rule that deletes, on a data bucket, is a sign of ransom |
 | Encryption, TLS only, access logs | `get-bucket-encryption`, the policy, `get-bucket-logging` | low |
 
+**When is it closed?** The public access block has four settings, and S3 applies the strictest mix of access point, bucket and account. Only
+`IgnorePublicAcls` and `RestrictPublicBuckets` close what is open already; `BlockPublicAcls` and `BlockPublicPolicy` refuse new grants and
+leave old ones working ([docs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)). Say "blocked" only when
+the first two are on. `get-bucket-policy-status` judges the policy alone: ACLs, on single objects too, and access points
+(`s3control list-access-points --account-id <id>`) grant on their own.
+
 **Object Lock**: only compliance mode stops everybody, root included. In governance mode, whoever has
 `s3:BypassGovernanceRetention` can still delete ([docs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html)): read `Mode`. It works on
 versions, so it needs versioning.

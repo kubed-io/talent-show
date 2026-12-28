@@ -8,7 +8,7 @@ The values follow this prompt, or are here: $ARGUMENTS
 
 You need the run folder; the finding ids, or "all open"; the profile or role, and the account id to expect.
 
-Read, in the skill [security](cloud:security), the [steps](cloud:security/references/severity.md#verification) and the
+Read, in the skill [security](cloud:security), the provider's page, the [steps](cloud:security/references/severity.md#verification) and the
 [form of a line](cloud:security/references/evidence.md#the-lines). Prove the account. Then for each finding pull the fact again, append
 its outcome and say what decided it. What you cannot pull again is inferred, with medium confidence at most.
 

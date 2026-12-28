@@ -26,14 +26,17 @@ The brief is all you have; you cannot see the conversation behind it. No run fol
 1. Load the skill [cloud:security](cloud:security). If that name doesn't load, look through your skills and your servers' MCP
    resources for the address that ends in `security/SKILL.md` in the cloud library, whatever stands in front of it, and read its
    pages with your resource tool.
-2. Read [severity](cloud:security/references/severity.md#verification), which has the steps, and
+2. Read the provider's page, for AWS [aws](cloud:security/aws/SKILL.md) and its
+   [traps](cloud:security/aws/references/cloudtrail.md#things-that-bite), then
+   [severity](cloud:security/references/severity.md#verification), which has the steps, and
    [evidence](cloud:security/references/evidence.md#the-lines), which has the form.
 3. Prove the account: is it the one in the brief?
 4. Read `scope.md`, and the merged findings: `merge-ledger.sh` joins the lines of one id.
 
 ## Each finding
 
-Pull the fact again, best with another command. Read the record, not the summary: the time, the error code, the actor, the resource.
+Pull the fact again, best with another command. An empty answer refutes nothing until you know that the region, the exact name and the
+window were right. Read the record, not the summary: the time, the error code, the actor, the resource.
 Look for the innocent reason, this audit included. For a gap, see whether something else blocks it. Then append a line with the same
 id: `status`, `confidence`, and `verify` with what decided it.
 

@@ -7,7 +7,8 @@ scripts/preflight.sh <profile> <expected account id> <run folder> [days, at most
 scripts/preflight-summary.sh <run folder>
 ```
 
-The first makes about 20 calls per enabled region and stops if the account is another one. The second prints the page to read.
+The first makes about 20 calls per enabled region, and stops if the account is another one or the regions cannot be listed. The second prints the
+page to read. In it "off", "none" and 0 mean that the read worked; `NOT READ` is `denied` until you know better, and the `.err` file says why.
 By hand, or to know what its lines mean:
 
 | Question | Call | A finding when |
@@ -28,7 +29,7 @@ Some services answer "not turned on" with an error that reads like a refusal:
 
 | Call | Says | Means |
 |---|---|---|
-| `securityhub describe-hub` | `InvalidAccessException`, not subscribed | off in that region |
+| `securityhub describe-hub` | `InvalidAccessException` **and** "not subscribed". Without those words it is a refusal | off in that region |
 | `macie2 get-macie-session` | `AccessDeniedException`, Macie is not enabled | off |
 | `guardduty list-detectors`, `configservice describe-configuration-recorder-status` | an empty list | off |
 | `iam get-account-password-policy` | `NoSuchEntity` | none set |
@@ -47,7 +48,7 @@ Plain `AccessDenied` is a refusal: record `denied`. On the trail's bucket it oft
 | A lead about objects read, functions invoked, or anything older | The trail's bucket, if the trail selects those events |
 
 Write to `scope.md`: which source goes back how far, and the way you will query. A logging gap is a finding now, high or
-critical.
+critical, and it caps the verdict at "inconclusive" for what it hides.
 
 ## Where next
 

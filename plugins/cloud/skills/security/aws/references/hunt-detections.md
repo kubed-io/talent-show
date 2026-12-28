@@ -13,7 +13,9 @@ it hold? Off is a gap, not a clean result.
 | Worst first | `list-findings --sort-criteria '{"AttributeName":"severity","OrderBy":"DESC"}'` |
 
 Severity: critical from 9.0, high from 7.0, medium from 4.0, low below. A finding is kept 90 days at most
-([docs](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_limits.html)).
+([docs](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_limits.html)). It reads S3 object calls only with S3 Protection on, and never those
+made without credentials ([docs](https://docs.aws.amazon.com/guardduty/latest/ug/s3-protection.html)): no finding says nothing about strangers reading
+a public bucket.
 
 | Type starts with, or contains | Read as |
 |---|---|
@@ -30,7 +32,7 @@ Severity: critical from 9.0, high from 7.0, medium from 4.0, low below. A findin
 | Service | Calls | Holds |
 |---|---|---|
 | Security Hub | `securityhub describe-hub`; `get-findings` with `--filters` on `SeverityLabel` and `RecordState`, and again with `WorkflowStatus` `SUPPRESSED` | What GuardDuty, Inspector, Macie and Access Analyzer send it, and failed controls. An aggregation region has all regions: `list-finding-aggregators` |
-| Access Analyzer | `accessanalyzer list-analyzers`; `list-findings-v2 --analyzer-arn <arn>`; `list-archive-rules --analyzer-name <name>` for what is hidden | Buckets, roles, keys, functions, queues, secrets, topics, repositories, file systems, EBS and RDS snapshots, DynamoDB tables that an outsider can reach. **Not machine images** ([docs](https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-resources.html)). Per region |
+| Access Analyzer | `accessanalyzer list-analyzers` (read `type`: only `ACCOUNT` and `ORGANIZATION` report outside access, and the second not what is shared inside the organisation); `list-findings-v2 --analyzer-arn <arn>`; `list-archive-rules --analyzer-name <name>` for what is hidden | Buckets, roles, keys, functions, queues, secrets, topics, repositories, file systems, EBS and RDS snapshots, DynamoDB tables that an outsider can reach. **Not machine images** ([docs](https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-resources.html)). Per region |
 | Inspector | `inspector2 batch-get-account-status`, `list-findings` | Vulnerabilities. One that is critical, on an instance the internet reaches, is a likely way in |
 | Macie | `macie2 get-macie-session`, `list-findings`, `get-findings` | Buckets with sensitive data, and how open they are |
 

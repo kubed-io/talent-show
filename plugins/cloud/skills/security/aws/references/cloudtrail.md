@@ -14,17 +14,9 @@ once it is older than 90 days.
 
 ## Event history
 
-```bash
-scripts/events.sh <profile> 45 ReadOnly=false                > changes.tsv    # every change, all regions
-scripts/events.sh <profile> 90 AccessKeyId=<key id>                           # all one key did
-scripts/events.sh <profile> 90 Username=<user or session name>                # all one user or session did
-scripts/events.sh <profile> 90 EventName=AssumeRole | grep 'account '         # roles taken from other accounts
-cut -f3,4,6,7 changes.tsv | sort | uniq -c | sort -rn                         # the shape of the window
-```
-
-One line per event: time, region, event, who, key id, address, outcome, request. It names the regions it could not read.
-Other keys: `EventSource`, `ResourceName`, `ResourceType`, `EventId`. There is no filter on the address: pull by time or by
-name, then `grep`.
+The sweeps are in [aws](../SKILL.md#has-somebody-been-in). `events.sh` prints time, region, event, who, key id, address, outcome and
+request; `grep 'account '` in the `AssumeRole` sweep finds roles taken from other accounts. Other keys: `EventSource`, `ResourceName`,
+`ResourceType`, `EventId`. It says `NOT READ` for a region that failed and `CUT OFF` where there was more: neither is "nothing".
 
 By hand, take fields from `CloudTrailEvent` with `jq 'fromjson | {…}'` and leave `responseElements` out: for `AssumeRole` and the
 like it holds a session token.
@@ -45,9 +37,11 @@ evidence folder, and read them with `gunzip -c` and `jq '.Records[]'`.
 | Lambda | `CreateFunction20150331`, `UpdateFunctionCode20150331v2`, `UpdateFunctionConfiguration20150331v2`, `AddPermission20150331v2`, `CreateEventSourceMapping20150331`; but plain `CreateFunctionUrlConfig`. The environment is left out of the record ([docs](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)) |
 | S3 | Its names differ from the API's: `PutBucketLifecycle`, `DeleteBucketPublicAccessBlock`, `DeleteAccountPublicAccessBlock` ([docs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)) |
 | Data events | `GetObject`, `ListObjects`, `HeadBucket`, `PutObject`, `DeleteObject`, Lambda's `Invoke`: never in event history, and in a trail only if it selects them |
-| Bedrock | `InvokeModel` and `Converse`, streaming too, are management events, so model abuse shows. `InvokeAgent` is a data event ([docs](https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html)) |
+| Bedrock | `InvokeModel`, `InvokeModelWithResponseStream`, `Converse` and `ConverseStream` are management events. **Data events, so not in event history**: `InvokeModelWithBidirectionalStream`, `StartAsyncInvoke`, `InvokeAgent`. The `bedrock-mantle` endpoint is logged separately ([docs](https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html)). No calls found? Compare with the bill |
 | `iam:PassRole` | A permission, not a call. It never appears |
 | A denied call is an event too | `errorCode` is set. It was an attempt, not a success |
+| `ReadOnly=false` is not everything | `AssumeRole*` is recorded as a read ([docs](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)), and so is every look at a secret: ask for them by name |
+| The last minutes | An event is delivered some 5 minutes after the call, on average and without a promise ([docs](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/how-cloudtrail-works.html)). An empty answer about the last quarter of an hour proves nothing: ask again |
 
 ## Fields to pivot on
 
