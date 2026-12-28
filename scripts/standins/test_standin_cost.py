@@ -128,16 +128,25 @@ def test_what_cannot_be_summed_is_not_summed(tmp_path, reply):
     assert status == 1 and "NOT SUMMED" in out and "ALL" not in out
 
 
-def test_the_page_s_loop_finds_the_payer_and_the_script_doubts_a_member(aws, folder, tmp_path):
+def test_the_page_s_call_tells_the_payer_and_the_script_doubts_a_member(aws, folder, tmp_path):
     page = (CASE.parents[1] / "references/aws.md").read_text()
-    script = next(b for b in re.findall(r"```bash\n(.*?)```", page, re.S) if "list-profiles" in b)
+    script = next(b for b in re.findall(r"```bash\n(.*?)```", page, re.S) if "Key=LINKED_ACCOUNT \\" in b and "--profile <name>" in b)
     script = script.replace("<yyyy-mm-01>", "2026-10-01").replace("<today>", "2026-12-28")
-    out = subprocess.run(["bash", "-c", script], cwd=folder / "work", env=environment(folder), capture_output=True, text=True).stdout
-    listed = {part.split()[0]: set(re.findall(r"^\d{12}", part, re.M)) for part in out.split("== ")[1:]}
+    listed = {}
+    for profile in ("default", "org"):
+        out = subprocess.run(["bash", "-c", script.replace("<name>", profile)], cwd=folder / "work", env=environment(folder), capture_output=True, text=True).stdout
+        listed[profile] = set(re.findall(r"^\s*(\d{12})", out, re.M))
     assert listed == {"default": {"111122223333"}, "org": {"111122223333", "123456789012"}}
     period = "Start=2026-10-01,End=2026-12-28"
     alone, both = (changes(tmp_path, costs(aws, *by("LINKED_ACCOUNT"), period=period, profile=p))[1] for p in ("default", "org"))
     assert "one account only" in alone and "one account only" not in both
+
+
+def test_no_page_runs_a_call_through_every_login():
+    """A person's logins can belong to several companies, and a cost request is billed to whoever it asks."""
+    for page in (CASE.parents[3]).rglob("*.md"):
+        for script in re.findall(r"```bash\n(.*?)```", page.read_text(), re.S):
+            assert not re.search(r"\bin\s+\$\(aws configure list-profiles", script), page
 
 
 def test_the_page_s_daily_filter_gives_the_day_it_began(aws):

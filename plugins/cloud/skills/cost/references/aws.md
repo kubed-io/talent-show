@@ -8,14 +8,14 @@ A member account sees its own costs only. The management account sees all.
 
 1. `aws organizations describe-organization --profile <name> --query Organization.MasterAccountId --output text` names it, from
    any account.
-2. Refused? See which login lists more than one account. Each try is one billed request:
+2. Refused? List the logins with `aws configure list-profiles`, and pick those that belong to this organization, by name or because the
+   person said so. **Never try them all**: another one may be another company's, and each try is a request on its bill. Unsure? Ask.
+   Then one at a time, until one lists more than one account:
 
    ```bash
-   for p in $(aws configure list-profiles); do   # leave out those of another company
-     echo "== $p"; aws ce get-cost-and-usage --profile $p --region us-east-1 --granularity MONTHLY --metrics UnblendedCost \
-       --time-period Start=<yyyy-mm-01>,End=<today> --group-by Type=DIMENSION,Key=LINKED_ACCOUNT \
-       --query 'ResultsByTime[].Groups[].[Keys[0],Metrics.UnblendedCost.Amount]' --output text
-   done
+   aws ce get-cost-and-usage --profile <name> --region us-east-1 --granularity MONTHLY --metrics UnblendedCost \
+     --time-period Start=<yyyy-mm-01>,End=<today> --group-by Type=DIMENSION,Key=LINKED_ACCOUNT \
+     --query 'ResultsByTime[].Groups[].[Keys[0],Metrics.UnblendedCost.Amount]' --output text
    ```
 3. None does? Then you may have read one member only: say so first in the answer, and ask for the payer's.
 

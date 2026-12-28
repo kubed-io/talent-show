@@ -11,7 +11,7 @@ All of it only reads. Open the provider's page [below](#where-to-go) before the 
 
 1. **Whose bill?** One account pays for many. The payer sees every charge; a member account, a subscription or a
    project sees its own, and never says that there is more. The default login is often a member. The payer's
-   is the one whose bill lists other accounts too: try the person's logins for this organization.
+   is the one whose bill lists other accounts too. Try only logins that you know are this organization's.
 2. **Whole periods.** Run `date`. Compare the last finished month with the one before it. Months differ in
    length, so compare per day too. This month is not over: take its rate from whole days, without the
    newest two, still filling up. Say so.
