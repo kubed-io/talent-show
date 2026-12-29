@@ -23,6 +23,16 @@ Lucid teaches its own tool, and this page only points there. Its server serves g
 
 The link or the ID you were given, and the page in it. Lucid's readme says to search when there is none: ask instead, by [our rule](../SKILL.md#other-peoples-documents). `getPages()` gives the page's ID. Don't count pages from the link.
 
+## A new document
+
+Only where [the workspace or the user says](../SKILL.md#where-a-new-one-goes). `lucid_create_blank_document` takes a name and no folder, so the document starts in the root of the account. Know the folder before you make it:
+
+1. The folder's number is in its line or link. Only a name? `lucid_list_folder_contents` from the root finds it. Not there, or there twice: ask.
+2. Create the document, then move that one with `lucid_update_document_metadata`, `parent` set to the folder's number.
+3. `lucid_get_document_metadata` shows whether it is there. If the move failed, say that the document is in the root, with its link.
+
+Never move, rename or tag a document that you didn't just make. A new document may be visible to everybody who can see its folder. Nobody here has tried these steps yet: say what differed.
+
 ## Read
 
 To read or [review](../references/review.md), three calls are enough: `fetch` for the shapes and lines, `lucid_export_document_as_PNG` for the picture, and `lucid_get_document_metadata` for the date of the last change. Leave the comments alone unless you are asked about them. For a big page, `lucid://skills/reading-documents` first: it has a form in parts. In a script, `summarizeDocTex` for the whole and `readDocTex` for some shapes.

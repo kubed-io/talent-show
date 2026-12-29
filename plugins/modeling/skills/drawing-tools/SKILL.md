@@ -26,7 +26,7 @@ What the heading holds, for a workspace that wants to set it:
 - Skill: `modeling:drawing-tools`
 - Changing a document needs a go-ahead.
 - Ours: the documents in the folder `Team docs`. Every other one is somebody else's.
-- New drawings go in: the folder `Team docs`.
+- New drawings go in: the folder `Team docs` (12345), named `<project>: <what it shows>`.
 ```
 
 An agent's tool list may expect [the server's usual name](kubed-harness:providers/claude/references/mcp.md#the-names-our-servers-go-by).
@@ -76,6 +76,14 @@ Bringing a drawing back in line with its docs rewrites what it says, so do it on
 - **The user's own:** they say so, or the workspace's `## Diagrams` lists it as ours, or the tool names them as the owner, or they made it (`git log --follow --format='%an' -- <file> | tail -1`, against `git config user.name`). Being able to edit it, having it open, or finding it in a shared folder or repository proves nothing.
 - **Belongs to the docs:** it lives beside them, or one names the other.
 
-Can't tell? Ask. If it is somebody else's, or shows something other than these docs, leave it as it is. [Review](references/review.md) it, tell the user what differs, and offer to **make our own beside it**: a new drawing that answers what the user needs and the other one doesn't, saved where `## Diagrams` says new ones go, or where the user says. Link to theirs, and don't copy it.
+Can't tell? Ask. If it is somebody else's, or shows something other than these docs, leave it as it is. [Review](references/review.md) it, tell the user what differs, and offer to **make our own beside it**: a new drawing that answers what the user needs and the other one doesn't, [where new ones go](#where-a-new-one-goes). Link to theirs, and don't copy it.
+
+### Where a new one goes
+
+That is not yours to choose. The workspace says where new drawings go and what they are called, in the `New drawings go in` line of `## Diagrams` or a page that it links to: follow it to the letter. No such line, and the task doesn't say? Ask before you make one, and offer the line for next time. A subagent can't ask: it makes nothing, and hands the question back with the name it would give the drawing.
+
+Only a file may go beside the docs that it shows without asking. Say where you put it.
+
+### Bringing one back in line
 
 For draw.io, [reconcile-diagram](drawio:reconcile-diagram) does the work. When the docs are stale too, start from [reconcile-docs](ultrapowers:reconcile-docs).
