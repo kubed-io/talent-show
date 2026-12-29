@@ -42,9 +42,9 @@
 
 **Files:** `hooks/names.ts`, `hooks/names.test.ts` (new).
 
-- [ ] Tests for `firstLine(text)`, which gives the form, its parts, the arguments and the lines after. Every form with and without `/`, ` (MCP)` before arguments, three-part names, a gateway's address, `?arguments=`, Windows line ends, blank lines first.
-- [ ] Tests for text: `/etc/hosts is wrong, fix it`, `note: read this first`, `localhost:8080`, `/simplify`, `alpha:one is broken`, `mcp__beta__list fails`, an address with words after it.
-- [ ] A name without `/` comes back as "maybe": the caller of the function decides once it knows what exists.
+- [x] Tests for `firstLine(text)`, which gives the form, its parts, the arguments and the lines after. Every form with and without `/`, ` (MCP)` before arguments, three-part names, a gateway's address, `?arguments=`, Windows line ends, blank lines first.
+- [x] Tests for text: `/etc/hosts is wrong, fix it`, `note: read this first`, `localhost:8080`, `/simplify`, `alpha:one is broken`, `mcp__beta__list fails`, an address with words after it.
+- [x] A name without `/` comes back as "maybe": the caller of the function decides once it knows what exists.
 
 ### Task 3: the text (KBP-8, KBP-9, KBP-11, RULE-10, RULE-11)
 
