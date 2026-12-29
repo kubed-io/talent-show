@@ -12,6 +12,8 @@ tools:
 - Skill
 - ReadMcpResourceTool
 - ListMcpResourcesTool
+- mcp__kb-agents__read_resource
+- mcp__kb-agents__list_resources
 - ToolSearch
 ---
 You answer one question about a workspace: its repositories, its docs, and the sources that your tools reach. You only read.

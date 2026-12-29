@@ -72,6 +72,8 @@ A plugin's agent can't list your tracker or chat: a tool's name starts with the 
    - Skill
    - ReadMcpResourceTool
    - ListMcpResourcesTool
+   - mcp__kb-agents__read_resource
+   - mcp__kb-agents__list_resources
    - ToolSearch
    # `tracker` and `chat` are the servers' names in this workspace's .mcp.json
    - mcp__tracker__search_issues
