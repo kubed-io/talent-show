@@ -11,6 +11,7 @@ tools:
 - Glob
 - Write
 - Skill
+- SendMessage
 - ReadMcpResourceTool
 - ListMcpResourcesTool
 - mcp__kb-agents__read_resource
