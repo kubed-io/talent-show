@@ -1791,3 +1791,44 @@ test("a fault of the mod's own starts no agent on a name, and leaves text alone"
   expect(unchecked(ONE)).toBe(`kb-agents failed before it had checked ${ONE}, so it handed nothing over.`)
   expect(unchecked('Go.')).toBeUndefined()
 })
+
+const asSkill = ($: any, skill: string, args?: string) => $.tool.call({ tool: 'Skill', skill, ...(args === undefined ? {} : { args }) } as any) as Promise<any>
+
+test('an unknown skill that a server has as a prompt is answered with it, its arguments put in', OPTIONS, async ($, on) => {
+  await routes($, on, {}, { served: PROMPTS })
+  const one = await asSkill($, 'alpha:one', 'docs/x')
+  expect(one.result).toEqual({ success: true, commandName: 'alpha:one', status: 'inline', fromMcpServer: true })
+  expect(one.context).toEqual([`${from('alpha:one', 'stand', ONE)}\n\nWork on [docs/x].`])
+  expect((await asSkill($, 'alpha:one')).context).toEqual([`${from('alpha:one', 'stand', ONE)}\n\nWork on [].`])
+  expect((await asSkill($, 'gamma:one')).context[0]).toContain('Behind a gateway.')
+})
+
+test('in the place of the Skill tool a served skill wins over a prompt of its name', OPTIONS, async ($, on) => {
+  await routes($, on, {}, { served: PROMPTS })
+  const both = (await asSkill($, 'alpha:both')).context.join()
+  expect(both).toContain('The skill both.')
+  expect(both).not.toContain('The prompt both.')
+})
+
+test("a menu name, a tool-style name and a name that nothing has stay Claude Code's to answer", OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: PROMPTS })
+  for (const name of ['stand:alpha_one', 'stand:alpha_one (MCP)', 'mcp__stand__alpha_one', 'alpha:nothing', 'nope:nothing']) {
+    expect((await asSkill($, name)).text).toBe(`<tool_use_error>Unknown skill: ${name}</tool_use_error>`)
+  }
+  expect(r.reads.filter(x => x.endsWith(ONE))).toEqual([])
+})
+
+for (const rule of ['Skill(alpha:one)', 'Skill(stand:alpha_one)', 'Skill(mcp__stand__alpha_one)', 'Skill(mcp__stand__*)', 'mcp__stand', 'ReadMcpResourceTool', 'ListMcpResourcesTool']) {
+  test(`${rule} denied: the Skill answer has no prompt`, OPTIONS, async ($, on) => {
+    const r = await routes($, on, { deny: [rule] }, { served: PROMPTS })
+    expect((await asSkill($, 'alpha:one')).deny).toBe(`kb-agents didn't load alpha:one: the permission rule ${rule} denies it`)
+    expect(r.reads.filter(x => x.endsWith(ONE))).toEqual([])
+  })
+}
+
+test('a rule that asks, and a prompt kept for a person: the Skill answer refuses', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: PROMPTS })
+  expect((await asSkill($, 'alpha:shut')).deny).toBe("kb-agents didn't load alpha:shut: its disable-model-invocation keeps it for a person")
+  r.session.rules = { ask: ['Skill(stand:alpha_one)'] }
+  expect((await asSkill($, 'alpha:one')).deny).toContain("Skill(stand:alpha_one) asks first, and kb-agents can't ask here")
+})

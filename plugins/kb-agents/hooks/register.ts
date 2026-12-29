@@ -77,7 +77,7 @@ import {
   settledAfter,
   touchedPaths,
 } from './rules.ts'
-import { qualified, type Served, servedSkill, skillAnswer, unknownSkill } from './skills.ts'
+import { pluginName, qualified, type Served, servedSkill, skillAnswer, unknownSkill } from './skills.ts'
 
 // Agents come only through the session's own MCP connections, with the resource built-ins: each
 // server's sign-in is Claude Code's, and no URL is ever configured here.
@@ -785,10 +785,11 @@ async function serversThat($: any, lists: (rows: Listed[]) => boolean): Promise<
 }
 
 // The briefs that servers have under a name, best first, and the servers asked. Only a server that
-// lists the plugin, or that a menu or tool-style name begins with, is asked.
+// lists the plugin, or that a menu or tool-style name begins with, is asked. Without `byMenu`, a name
+// is a plugin's alone.
 type ServedAs = { briefs: (Served & { closed?: boolean })[]; asked: string[]; refused?: Prompts['refused'] }
 
-async function servedAs($: any, line: PluginName | PromptName): Promise<ServedAs> {
+async function servedAs($: any, line: PluginName | PromptName, byMenu = true): Promise<ServedAs> {
   const found: ServedAs = { briefs: [], asked: [] }
   const rowsOf = async (server: string) => {
     if (!found.asked.includes(server)) found.asked.push(server)
@@ -803,7 +804,7 @@ async function servedAs($: any, line: PluginName | PromptName): Promise<ServedAs
     // On a first line a plugin's prompt wins over its skill of that name, as an installed one does.
     if (path.length === 1) found.briefs.push(...servedSkill(listed(), { plugin, skill: path[0]! }))
   }
-  for (const { server, prompt } of found.briefs.length ? [] : atServers(line, servers())) {
+  for (const { server, prompt } of found.briefs.length || !byMenu ? [] : atServers(line, servers())) {
     if (!listings.has(server)) await serversThat($, () => false) // it may have listed since
     found.briefs.push(...(await rowsOf(server)).filter(row => mcpNames(row).includes(prompt)))
   }
@@ -940,9 +941,9 @@ async function byName($: any, line: PluginName | PromptName): Promise<Handed> {
   const here = line.form === 'plugin' && commands.some(c => c.source === 'plugin' && c.name.startsWith(`${line.plugin}:`))
   if (line.maybe && !asked.length && !here) return undefined
   if (briefs.length) return { refused: `kb-agents couldn't read ${name} from ${asked.join(', ')}.` }
-  const stop = refused ?? (await listingRefused($))
-  if (stop instanceof Refused) throw stop
-  if (stop) throw new RefusedBrief(stop.err.refusal, stop.server, stop.index)
+  if (refused) throw new RefusedBrief(refused.err.refusal, refused.server, refused.index)
+  const unlistable = await listingRefused($)
+  if (unlistable) throw unlistable
   const unaddressed = commands.filter(c => c.source === 'mcp').map(c => c.name.replace(/ \(MCP\)$/, ''))
   const owner = atServers(line, servers()).find(({ server, prompt }) => unaddressed.includes(`${server}:${prompt}`))
   if (owner) {
@@ -1156,21 +1157,27 @@ export const register: Register = (on, options) => {
     return addPathRules($, o, e, next, told)
   })
 
-  // A skill linked by name (`[style](drawio:style)`) that no installed plugin has: Claude Code says
-  // "Unknown skill", and the mod answers with the SKILL.md a connected server serves under that
-  // plugin's name, unless a rule stands against it: "Unknown skill" comes before Claude Code looks at
-  // the rules. Listed again first when the start's listings don't have it.
+  // A skill or a prompt linked by name (`[style](drawio:style)`) that no installed plugin has: Claude
+  // Code says "Unknown skill", and the mod answers with the SKILL.md a connected server serves under
+  // that plugin's name, else with its prompt, unless a rule stands against it: "Unknown skill" comes
+  // before Claude Code looks at the rules. Listed again first when the start's listings don't have it.
   on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
     const r: any = await next(e)
     const name = (e as any).skill
+    const line = pluginName(name)
+    if (!line || !unknownSkill(r, name)) return r
     const q = qualified(name)
-    if (!q || !unknownSkill(r, name)) return r
     const args = (e as any).args
     const refuse = (refusal: Refusal) => ({ deny: refusedLine(`load ${name}`, refusal) })
+    // The Skill tool's result has a shape Claude Code checks; the brief's text rides as context.
+    const answer = (text: string) => ({
+      result: { success: true, commandName: name, status: 'inline', fromMcpServer: true },
+      context: [text],
+    })
     try {
       await allowedSkill($, [name.trim()], args)
-      let found = servedSkill(listings, q)
-      if (!found.length) {
+      let found = q ? servedSkill(listed(), q) : []
+      if (q && !found.length) {
         for (const server of await knownServers($, o)) {
           try {
             heard(server, await listServer($, server))
@@ -1179,24 +1186,23 @@ export const register: Register = (on, options) => {
             // a server that lists nothing serves no skill
           }
         }
-        found = servedSkill(listings, q)
+        found = servedSkill(listed(), q)
       }
       for (const served of found) {
         try {
-          await allowedSkill($, [name.trim()], args, served.server)
-          const text = await readResource($, served.server, served.uri)
-          if (closedToModel(text)) return { deny: `kb-agents didn't load ${name}: ${CLOSED}` }
+          const text = await readBrief($, served.server, served.uri, { name: name.trim(), args })
           $.ui.log(`kb-agents: ${name} from ${served.server} at ${served.uri}`, { to: 'debug' })
-          // The Skill tool's result has a shape Claude Code checks; the skill's text rides as context.
-          return {
-            result: { success: true, commandName: name, status: 'inline', fromMcpServer: true },
-            context: [skillAnswer(name, served, text, args)],
-          }
+          return answer(skillAnswer(name, served, text, args))
         } catch (err) {
           if (err instanceof Refused) return refuse(err.refusal)
           $.ui.log(`kb-agents: ${served.uri}: ${(err as Error).message}`, { to: 'debug' })
         }
       }
+      const { briefs, refused } = await servedAs($, line, false)
+      const text = await firstServed($, briefs, { name: line.name, args: typeof args === 'string' ? args : '', rest: '' })
+      if (text !== undefined) return answer(text)
+      const stop = refused?.err ?? (await listingRefused($))
+      if (stop) return refuse(stop.refusal)
     } catch (err) {
       if (err instanceof Refused) return refuse(err.refusal)
       throw err

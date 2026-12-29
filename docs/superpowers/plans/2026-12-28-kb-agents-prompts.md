@@ -84,7 +84,7 @@
 
 **Files:** `hooks/skills.ts`, `hooks/register.ts` and their tests.
 
-- [ ] Tests: a served prompt answers when no served skill has the name, a skill wins when both exist, arguments go in, a menu name and a tool-style name stay "Unknown skill".
+- [x] Tests: a served prompt answers when no served skill has the name, a skill wins when both exist, arguments go in, a menu name and a tool-style name stay "Unknown skill".
 
 ### Task 8: a reader that can't follow (KBP-17)
 

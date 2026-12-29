@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import type { Listed } from './agents.ts'
-import { qualified, servedSkill, skillAnswer, unknownSkill } from './skills.ts'
+import { pluginName, qualified, servedSkill, skillAnswer, unknownSkill } from './skills.ts'
 
 test('a qualified name is plugin and skill; anything else is not one', () => {
   expect(qualified('drawio:style')).toEqual({ plugin: 'drawio', skill: 'style' })
@@ -9,6 +9,14 @@ test('a qualified name is plugin and skill; anything else is not one', () => {
   expect(qualified('drawio:xml/scripts/check.py')).toBeUndefined()
   expect(qualified('mcp:server:skill')).toBeUndefined()
   expect(qualified(undefined)).toBeUndefined()
+})
+
+test("a plugin's name for a prompt may have folders and any letters; a menu name with (MCP) or a tool-style name is none", () => {
+  expect(pluginName('selenium-flow:build_flow')).toMatchObject({ form: 'plugin', plugin: 'selenium-flow', path: ['build_flow'] })
+  expect(pluginName(' alpha:db:migrate ')).toMatchObject({ name: 'alpha:db:migrate', path: ['db', 'migrate'] })
+  for (const name of ['style', 'stand:alpha_one (MCP)', 'mcp__stand__alpha_one', 'alpha:one two', 'alpha:one\nx', undefined]) {
+    expect(pluginName(name)).toBeUndefined()
+  }
 })
 
 test('only Claude Code\'s own "Unknown skill" for that name counts', () => {
