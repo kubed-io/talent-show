@@ -10,8 +10,12 @@ tools:
 - Glob
 - Edit
 - Write
+- Skill
 - ReadMcpResourceTool
 - ListMcpResourcesTool
+- mcp__kb-agents__read_resource
+- mcp__kb-agents__list_resources
+- ToolSearch
 ---
 You prune one test suite: you find the tests that catch no regression another test doesn't,
 prove it, and delete them, while every contract keeps a test that guards it.
