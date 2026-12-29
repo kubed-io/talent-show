@@ -42,4 +42,4 @@ Look at the finished picture at the size its reader gets:
 
 Fix and look again, two or three times at most. Then report what is left.
 
-Next: [look](look.md) for colour, key and labels, and [infrastructure](infrastructure.md) for accounts and networks.
+Only looking at somebody's drawing? [Review](review.md). Next: [look](look.md) for colour, key and labels, and [infrastructure](infrastructure.md) for accounts and networks.

@@ -46,7 +46,7 @@ Another tool: ask of it what those pages answer (open, read, draw, look, save, c
 4. **Look at it as a picture**, not as its source: most of what reads badly shows only there. Go through the list in [layout](references/layout.md#look-at-it), fix, and look again. If you can't make a picture, say so in your answer: never call an unseen drawing done.
 5. **Say what was left out**: what you didn't draw, each symbol the tool lacks and what stands in for it, and what you assumed.
 
-Only reading or reviewing? Do steps 1 and 2 from the drawing, compare them with what it should say, and change nothing.
+**Only reading or reviewing?** Change nothing, and go by [review](references/review.md) in place of these steps.
 
 | It shows | What it must mean |
 |---|---|
