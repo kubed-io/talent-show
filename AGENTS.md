@@ -22,6 +22,8 @@ plugins/<plugin>/
     evals/<case>/                   test cases in the `claude plugin eval` layout
 ```
 
+An agent's `tools` names MCP tools by server: [the names our servers go by](plugins/kubed-harness/skills/providers/claude/references/mcp.md#the-names-our-servers-go-by).
+
 ## Writing a skill
 
 - Start from a failing run, not from what seems useful: run the task without the skill, see what

@@ -33,8 +33,8 @@ From the docs page, 2026-11. Only `name` and `description` are required.
 |---|---|
 | `name` | Unique id, at most 256 characters, no `:` (reserved for `plugin:agent`). Needn't match the filename |
 | `description` | When to delegate. The main agent sees only this, so it is the routing rule |
-| `tools` | Allowlist, a string `Read, Bash` or a YAML list. Omitted: everything subagents get. `mcp__server__*` patterns work. **Doesn't filter the agent's own `mcpServers`** (below) |
-| `disallowedTools` | Denylist, applied before `tools`. `Bash(git push *)` still removes all of Bash. **Does** remove the agent's own servers' tools |
+| `tools` | Allowlist, a string `Read, Bash` or a YAML list. Omitted: everything subagents get. For a whole server, `mcp__server__*` or bare `mcp__server`; `mcp__server__get_*` matches nothing. A server that isn't connected is ignored, but with nothing left the agent doesn't start, and `[]` means no tools (tested 2.1.358). **Doesn't filter the agent's own `mcpServers`** (below). [The names our servers go by](mcp.md#the-names-our-servers-go-by) |
+| `disallowedTools` | Denylist, applied before `tools`. `Bash(git push *)` still removes all of Bash. A partial pattern, a bare tool name or a wrong spelling forbids nothing and says nothing (tested 2.1.358). **Does** remove the agent's own servers' tools |
 | `model` | `sonnet`, `opus`, `haiku`, `fable`, a full id, or `inherit` |
 | `permissionMode` | `default`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`, `plan`, `manual` |
 | `maxTurns` | Stops after N turns; the output comes back marked partial and can be resumed |
@@ -63,14 +63,18 @@ whole conversation, system prompt and tools.
 
 Subagents inherit the session's built-in and MCP tools, then two filters apply (docs):
 
-1. **Every subagent loses** `AskUserQuestion`, `EnterPlanMode`, `ExitPlanMode`
-   (unless `permissionMode: plan`), `ScheduleWakeup`, `Workflow`, and `Agent` at
-   the depth limit.
+1. **Every subagent loses** `AskUserQuestion`, `CodeHost`, `EndConversation`,
+   `EnterPlanMode`, `ExitPlanMode` (unless `permissionMode: plan`), `propose_skills`,
+   `ScheduleWakeup`, `WaitForMcpServers`, `Workflow`, and `Agent` at the depth limit.
 2. **A background subagent**, which is the default from the main conversation,
    keeps every MCP tool but only these built-ins: `Read`, `Grep`, `Glob`, `LSP`,
    `Bash`, `PowerShell`, `Edit`, `Write`, `NotebookEdit`, `WebFetch`,
    `WebSearch`, `TodoWrite`, `Skill`, `ToolSearch`, `EnterWorktree`,
-   `ExitWorktree`, `Monitor`, `TaskStop`, `SendMessage`, `Artifact`.
+   `ExitWorktree`, `Monitor`, `TaskStop`, `SendMessage`, `Artifact`, `ListPlugins`,
+   `ListSkills`, `SearchPlugins`, `SearchSkills`, `REPL`.
+
+On macOS, Linux and WSL, `Grep` and `Glob` don't arrive when `Bash` is listed: `grep` and `find`
+run in Bash (tested 2.1.358).
 
 So a background subagent has **no `ReadMcpResourceTool` or
 `ListMcpResourcesTool`**. Tested 2.1.316: it could see the MCP server's
@@ -189,4 +193,4 @@ same file runs as a background subagent.
 | No built-ins at all | `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1` | Headless and SDK only |
 | Limit nesting | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` (default 3; `1` = none) | Session |
 
-All docs. With `tools:` set, every other tool the agent needs must be listed too.
+All docs; the `Agent(…)` row also tested 2.1.358. With `tools:` set, every other tool the agent needs must be listed too.

@@ -132,8 +132,10 @@ lists the events it hooks and every `$` call it makes; read that first.
   agent runs, and its inline server never connects. A file agent's inline servers
   do connect under strict (agents.md). **tested** 2.1.316
 - `$.agent.register` takes effect from the next turn, so a `/command` can load
-  agents again mid-session. A type can't be unregistered: hide a stale one with
-  an `agent.offer` hook returning `{ isOffered: false }`.
+  agents again mid-session. Registering again also reached the next Agent call of the same
+  command, but inside an `agent.spawn` hook it comes one spawn too late (**tested** 2.1.358).
+  Its answer has `dispose()` (the 2.1.358 types; not run); an `agent.offer` hook returning
+  `{ isOffered: false }` hides a type too.
 - **A mod agent's own servers sign in** with static `headers` or a `headersHelper`
   (an absolute path; `$.plugin.root` is the mod's folder). A settings `env` value
   reaches `$.env.get`, so a mod can fetch a token itself and re-register its
@@ -154,7 +156,7 @@ lists the events it hooks and every `$` call it makes; read that first.
   tool named …"). A gateway's listing may still be empty there: poll it. **tested** 2.1.332
 - **`mcp.connect` fires once per server** the engine joins, `e.server` its /mcp name; `await
   next(e)` gives `{ value: { isConnected, server } }`, `true` even for a claude.ai connector that
-  needs sign-in. Under `-p` it fires before the session is bound: there `$.tool.call` and
+  needs sign-in, and also for a server that then fails: it comes before the dial (**tested** 2.1.358). Under `-p` it fires before the session is bound: there `$.tool.call` and
   `$.agent.register` throw "no session is bound in this process", so note the server and act in
   `session.start`. A plugin installed or reloaded mid-session hears none (docs, the type file):
   find servers from `ListMcpResourcesTool`'s rows (`server`) instead. **tested** 2.1.332
@@ -208,7 +210,7 @@ lists the events it hooks and every `$` call it makes; read that first.
   the server's name with anything but letters, digits, `_` and `-` as `_`. It still lists a tool that
   `tool.offer` hides from the model (`mcp__jina__primer` came back `true`). A tool not listed throws
   (`no tool named "<name>" in this session`, as for `ListMcpResourcesTool` above): check first.
-  **tested** 2.1.332
+  **tested** 2.1.332. In `tool.offer`, `provider` names a tool's server, `mcp:<server>` (**tested** 2.1.358)
 - A mod has no scratchpad API, but the folder is `/tmp/claude-<uid>/<cwd with / as ->/<session
   id>/scratchpad` (`$.session.id()`); a mod's files there run like any other. Under `-p` the
   folder may not exist yet: the project's folder does. Seen, not documented. `$.fs.list` kinds
@@ -348,7 +350,7 @@ lists the events it hooks and every `$` call it makes; read that first.
   the stricter of `next(e)` and `$.tool.check(<the routed inner call>)`. Arguments not in a tool's
   schema pass through to the MCP server. Neither `$.tool.call` nor `$.mcp.call(server, tool, args)`
   reaches an MCP tool the server didn't list (`$.mcp.call: no connected MCP tool "<tool>" on a
-  server named "<server>"`). **tested** 2.1.341
+  server named "<server>"`). **tested** 2.1.341. It refuses `Agent` and `AskUserQuestion` (**tested** 2.1.358)
 - **`$.tool.check` doesn't show every rule.** For a skill Claude Code doesn't know it reports `Skill`,
   `Skill(<name>)` and a rule for exactly `mcp__<server>__<prompt>`, but not `Skill(mcp__<server>__*)` or
   `mcp__<server>`: read those with `$.settings.read({ key: 'permissions' })`, which lacks what
