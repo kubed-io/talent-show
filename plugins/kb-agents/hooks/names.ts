@@ -95,17 +95,21 @@ export function mcpNames({ uri, name }: PromptRow): string[] {
 const pathOf = (uri: string) => addressParts(uri).join('/').replace(/\.md$/, '')
 
 // The rows that are a plugin's prompt, best first: in its own library, in a folder of another, then
-// by an MCP name alone, `<library>_<name>`, or `<library>_<name>@<plugin>` where that was taken.
+// by an MCP name alone, `<library>_<name>`, or `<library>_<name>@<plugin>` where that was taken. A
+// server may keep the plugin's own `prompts` or `commands` folder in the address: it is no part of
+// the name, and the same address without it comes first.
 export function promptsNamed(rows: readonly PromptRow[], { plugin, path }: { plugin: string; path: string[] }): PromptRow[] {
-  const at = [plugin, ...path].join('/')
+  const places = [[], ['prompts'], ['commands']].map(folder => [plugin, ...folder, ...path].join('/'))
   const name = path.join('_')
   const rank = (row: PromptRow) => {
     const own = pathOf(row.uri)
-    if (own === at) return 0
-    if (own.endsWith(`/${at}`)) return 1
-    return row.name === `${plugin}_${name}` || row.name.endsWith(`_${name}@${plugin}`) ? 2 : 3
+    const main = places.indexOf(own)
+    if (main >= 0) return main
+    const within = places.findIndex(at => own.endsWith(`/${at}`))
+    if (within >= 0) return places.length + within
+    return row.name === `${plugin}_${name}` || row.name.endsWith(`_${name}@${plugin}`) ? 6 : 7
   }
-  return [0, 1, 2].flatMap(n => rows.filter(row => rank(row) === n))
+  return [0, 1, 2, 3, 4, 5, 6].flatMap(n => rows.filter(row => rank(row) === n))
 }
 
 // The rows at an address, in whatever spelling.

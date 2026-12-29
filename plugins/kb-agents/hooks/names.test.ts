@@ -145,6 +145,26 @@ test("a plugin's prompt is found by its address, in its own library before anoth
   expect(promptsNamed(rows, { plugin: 'alpha', path: ['two'] })).toEqual([])
 })
 
+test('the folder that a plugin keeps its prompts in is no part of their names', () => {
+  // As mcp-kb serves a plugin that a library brings along.
+  const rows = [
+    row('kb', 'prompt://beta/alpha/prompts/one.md', 'beta_one'),
+    row('kb', 'prompt://beta/alpha/two.md', 'beta_two'),
+    row('kb', 'prompt://alpha/commands/db/three.md', 'alpha_db_three'),
+    row('kb', 'prompt://beta/prompts/one.md', 'beta_one'),
+    row('kb', 'prompt://beta/alpha/notes/four.md', 'beta_four'),
+  ]
+  const named = (...path: string[]) => uris(promptsNamed(rows, { plugin: 'alpha', path }))
+  expect(named('one')).toEqual(['kb prompt://beta/alpha/prompts/one.md'])
+  expect(named('two')).toEqual(['kb prompt://beta/alpha/two.md'])
+  expect(named('db', 'three')).toEqual(['kb prompt://alpha/commands/db/three.md'])
+  expect(named('three')).toEqual([])
+  expect(named('four')).toEqual([])
+  // One without the folder comes first.
+  const both = [row('kb', 'prompt://alpha/prompts/one.md', 'alpha_one'), row('kb', 'prompt://alpha/one.md', 'alpha_one')]
+  expect(uris(promptsNamed(both, { plugin: 'alpha', path: ['one'] }))).toEqual(['kb prompt://alpha/one.md', 'kb prompt://alpha/prompts/one.md'])
+})
+
 test("a name that a server had to change still names its plugin's prompt", () => {
   const rows = [row('stand', 'prompt://beta/x/one.md', 'beta_one@alpha'), row('stand', 'prompt://alpha/sub/two.md', 'alpha_two')]
   expect(uris(promptsNamed(rows, { plugin: 'alpha', path: ['one'] }))).toEqual(['stand prompt://beta/x/one.md'])

@@ -1713,7 +1713,7 @@ test('a plugin that is switched off is not there: the served one is read', OPTIO
 test("a name that its installed plugin lacks is refused; one whose plugin nobody has is text", OPTIONS, async ($, on) => {
   const r = await routes($, on, {}, INSTALLED)
   for (const line of ['/ours:nothing', 'ours:nothing']) {
-    expect(await r.first(line)).toBe('kb-agents found nothing named ours:nothing: no installed plugin has it, and no connected server lists its plugin.')
+    expect(await r.first(line)).toBe('kb-agents found nothing named ours:nothing: the installed plugin ours has no such command or skill, and no connected server lists its plugin.')
   }
   expect(await r.first('note:this\nGo.')).toMatch(/^note:this\nGo\./)
   expect(await r.first('mcp__gone__list\nGo.')).toMatch(/^mcp__gone__list\nGo\./)

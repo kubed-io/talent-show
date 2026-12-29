@@ -949,10 +949,11 @@ async function byName($: any, line: PluginName | PromptName): Promise<Handed> {
   if (owner) {
     return { refused: `kb-agents couldn't read ${name}: the ${owner.server} server gives it no address, and a mod can't ask for a prompt by its name.` }
   }
+  const none = here && line.form === 'plugin' ? `the installed plugin ${line.plugin} has no such command or skill` : 'no installed plugin has it'
   const why = asked.length
-    ? `no installed plugin has it, and neither does ${asked.join(', ')}`
+    ? `${none}, and neither does ${asked.join(', ')}`
     : line.form === 'plugin'
-      ? 'no installed plugin has it, and no connected server lists its plugin'
+      ? `${none}, and no connected server lists its plugin`
       : 'no connected server has that name'
   return { refused: `kb-agents found nothing named ${name}: ${why}.` }
 }

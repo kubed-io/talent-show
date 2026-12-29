@@ -250,7 +250,7 @@ that rule.
 `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PROJECT_DIR}` and `${CLAUDE_SESSION_ID}` are filled in, and other variables stay as written.
 
 **KBP-6.** *Served by name.* A plugin name that is only served, a menu name and a tool-style name must find their brief through the prompt indexes, by the
-row's MCP name or address. A prompt of a server that gives it no address must be refused with that reason: a mod can't call `prompts/get`.
+row's MCP name or address. A `prompts` or `commands` folder after the plugin's in an address is no part of the name. A prompt of a server that gives it no address must be refused with that reason: a mod can't call `prompts/get`.
 
 **KBP-7.** *Installed by address.* `prompt://<plugin>/<path>.md` must find `commands/<path>.md` of that installed plugin if no server has the address.
 
