@@ -108,7 +108,7 @@ most once per diagram (BPMN 2.0.2 §12.2.1, [p. 398][b-398]). UML DI does the sa
 `modelElement` (UML 2.5.1 B.2.2, [p. 730][u-730]).
 
 Hand the drawing to the [diagrammer](modeling:diagrammer), which works in the tool your workspace uses. Its
-briefs [draw](modeling:draw) and [edit-drawing](modeling:edit-drawing) put in the IDs that the task gives, and
+briefs [new-drawing](modeling:new-drawing) and [edit-drawing](modeling:edit-drawing) put in the IDs that the task gives, and
 [reconcile-diagram](modeling:reconcile-diagram) finds drift by them before it falls back to labels.
 
 ## The living plan

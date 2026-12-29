@@ -116,7 +116,7 @@ whole, and the question becomes what a model still gets wrong *with* them. Then 
 
 **Makes true:** SYS-8, SYS-9, DRW-1, DRW-2, DRW-4, DRW-6, DRW-9.
 
-- [x] The briefs without a tool's name: "open, change, look, save", and the tool skill says how. Each is named for its object: `draw`, `edit-drawing`, `tidy-drawing`, `style-drawing`, `review-drawing`. The last, `reconcile-diagram`, moves here from the drawio plugin with its name.
+- [x] The briefs without a tool's name: "open, change, look, save", and the tool skill says how. Each is named for its object: `new-drawing`, `edit-drawing`, `tidy-drawing`, `style-drawing`, `review-drawing`. The last, `reconcile-diagram`, moves here from the drawio plugin with its name.
 - [x] `modeling:diagrammer` preloads `drawing-tools`. The draw.io plugin's own agent goes back to draw.io alone.
 - [x] `reconcile-diagram` in two halves for any tool: report what is out of date (DRW-9), and stop there unless the person says to go on. Only the user's own drawing, tied to its docs, gets the second half; for somebody else's, offer one of our own beside it.
 - [x] The router finds the workspace's tool under `## Diagrams` in its `AGENTS.md` (RULE-14).

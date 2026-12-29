@@ -21,7 +21,7 @@ there. So the split is by that line, and not by tool.
 ```text
 modeling/
   agents/diagrammer.md          draws in whatever tool is there
-  commands/                     draw, edit-drawing, tidy-drawing, style-drawing, review-drawing, reconcile-diagram
+  commands/                     new-drawing, edit-drawing, tidy-drawing, style-drawing, review-drawing, reconcile-diagram
   rules/drawing.md              for drawing files: three links
   skills/
     bpmn/ sbvr/ uml/ sysml/     what a diagram means (as today)
@@ -129,7 +129,7 @@ by what is connected.
 - **The draw.io plugin stays, small.** Its library has a gateway of its own beside the live editor. It keeps its prompts under their names. Its own
   `diagrammer` goes once kb-agents loads the agents of included plugins. It does now, so that is release 3's to do.
 - **New prompts have names of their own.** `modeling`'s prompts say what they are about, such as `review-drawing`, so they never clash with another plugin's `review` in
-  one library. `draw` is the exception: the draw.io plugin has one too, so the later of the two is served as `draw@<plugin>`, until release 3 folds them together. *Cost:* the draw.io prompts keep their short names, so for draw.io there are two ways in.
+  one library: `new-drawing`, and not `draw`, which the draw.io plugin has. *Cost:* the draw.io prompts keep their short names, so for draw.io there are two ways in.
 - **Where a vendor teaches its tool, we only point there** (Dr K). Lucid's server serves 11 guides and documents its own script calls, and Lucid publishes
   [18 skills](https://github.com/lucidsoftware/lucid-mcp-server) besides. So `lucid/` is one short page: read the server's `lucid://skills/readme` first, which guide for which kind, and the few things
   that are ours. We don't serve, pin or copy Lucid's skills. *Cost:* the link goes one way, since a third party won't link back to us.

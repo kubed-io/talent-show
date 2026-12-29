@@ -7,7 +7,7 @@ description: "Use when somebody asks to draw, change, tidy, review, explain or r
 
 What a diagram says and how it looks are the same in every tool. Only the way there differs.
 
-**Are you talking with the user?** A drawing takes dozens of calls. Hand it to the [diagrammer](modeling:diagrammer) with the brief for the job: [draw](modeling:draw), [edit-drawing](modeling:edit-drawing), [tidy-drawing](modeling:tidy-drawing) (layout), [style-drawing](modeling:style-drawing) (colour, key), [review-drawing](modeling:review-drawing) or [reconcile-diagram](modeling:reconcile-diagram) (is it still true?). A few lines of text you can draw yourself. Are you a subagent? The work is yours.
+**Are you talking with the user?** A drawing takes dozens of calls. Hand it to the [diagrammer](modeling:diagrammer) with the brief for the job: [new-drawing](modeling:new-drawing), [edit-drawing](modeling:edit-drawing), [tidy-drawing](modeling:tidy-drawing) (layout), [style-drawing](modeling:style-drawing) (colour, key), [review-drawing](modeling:review-drawing) or [reconcile-diagram](modeling:reconcile-diagram) (is it still true?). A few lines of text you can draw yourself. Are you a subagent? The work is yours.
 
 ## Find the tool
 

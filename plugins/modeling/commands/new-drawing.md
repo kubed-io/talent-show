@@ -8,7 +8,7 @@ Make a new drawing, by the steps of [drawing-tools](modeling:drawing-tools).
 
 **Who does it.** You are a subagent: you do, and you start nobody. You are talking with the user: don't do it
 here. Start the [diagrammer](modeling:diagrammer), `kb-agents:modeling_diagrammer` where a server has it, with
-`/modeling:draw` and the task on its first line and what it can't see from here below. Then relay its reply.
+`/modeling:new-drawing` and the task on its first line and what it can't see from here below. Then relay its reply.
 No such agent? Do it yourself.
 
 1. **Open.** Settle the tool, then where the drawing goes and what it is called: the task or the workspace says so. Neither

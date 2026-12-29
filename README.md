@@ -77,7 +77,7 @@ checked against its specification.
   finds the tool your workspace uses: draw.io, [Lucid](https://lucid.co),
   [Mermaid](https://mermaid.js.org) or [PlantUML](https://plantuml.com). One set of
   rules for the model and the look serves them all, for cloud accounts and networks too.
-- **An agent that draws.** `/modeling:draw`, `edit-drawing`, `tidy-drawing`, `style-drawing` and
+- **An agent that draws.** `/modeling:new-drawing`, `edit-drawing`, `tidy-drawing`, `style-drawing` and
   `review-drawing` hand the job to the `modeling:diagrammer` subagent, and you get a few lines back.
 - **Is the diagram still true?** `/modeling:reconcile-diagram` lists what the docs now say differently, and
   changes nothing. Tell it which items to mend, and it does, if the diagram is yours. Somebody

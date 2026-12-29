@@ -159,7 +159,7 @@ Advice of permission.
 | SYS-6 | mermaid | tool skill | drawing-tools | `mermaid/` |
 | SYS-7 | plantuml | tool skill | drawing-tools | `plantuml/` |
 | SYS-8 | diagrammer | agent | modeling plugin | `agents/diagrammer.md` |
-| SYS-9 | briefs | commands: `draw`, `edit-drawing`, `tidy-drawing`, `style-drawing`, `review-drawing`, `reconcile-diagram` | modeling plugin | `commands/` |
+| SYS-9 | briefs | commands: `new-drawing`, `edit-drawing`, `tidy-drawing`, `style-drawing`, `review-drawing`, `reconcile-diagram` | modeling plugin | `commands/` |
 | SYS-13 | drawing rule | rule for drawing files | modeling plugin | `rules/drawing.md` |
 | SYS-10 | drawio plugin | plugin that depends on the modeling plugin | — | `plugins/drawio` |
 | SYS-12 | kb-agents | mod that loads served agents and rules into a session | — | `plugins/kb-agents` |

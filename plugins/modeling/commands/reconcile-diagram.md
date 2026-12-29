@@ -37,7 +37,7 @@ End with what comes next:
 
 - **The user's own, about these docs:** ask which items, and give the line that goes on, `/modeling:reconcile-diagram <drawing>, confirmed:`
   and the items written out, since whoever does it won't have your list.
-- **Somebody else's, or not about these docs:** it stays as it is. Offer one of our own beside it, with [draw](modeling:draw).
+- **Somebody else's, or not about these docs:** it stays as it is. Offer one of our own beside it, with [new-drawing](modeling:new-drawing).
 - **You can't tell:** ask that.
 
 ## The change

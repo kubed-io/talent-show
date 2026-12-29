@@ -1,6 +1,6 @@
 ---
 name: diagrammer
-description: Draws, changes, tidies, restyles or reviews a diagram, or holds it against its docs, in the tool this workspace uses - draw.io, Lucid, Mermaid or PlantUML. The one to take for any drawing job, draw.io included, unless somebody starts one of the drawio plugin's own prompts. It keeps the many calls out of the main conversation. Hand it a brief from the modeling plugin (draw, edit-drawing, tidy-drawing, style-drawing, review-drawing, reconcile-diagram), the workspace's folder, the drawing's file or link, and the facts or where they are. It can't ask, so it may come back with a question and nothing drawn.
+description: Draws, changes, tidies, restyles or reviews a diagram, or holds it against its docs, in the tool this workspace uses - draw.io, Lucid, Mermaid or PlantUML. The one to take for any drawing job, draw.io included, unless somebody starts one of the drawio plugin's own prompts. It keeps the many calls out of the main conversation. Hand it a brief from the modeling plugin (new-drawing, edit-drawing, tidy-drawing, style-drawing, review-drawing, reconcile-diagram), the workspace's folder, the drawing's file or link, and the facts or where they are. It can't ask, so it may come back with a question and nothing drawn.
 model: sonnet
 color: cyan
 skills: [drawing-tools]
@@ -48,7 +48,7 @@ have: you don't see their conversation. The work is yours to do, with nobody to 
    load it. Its links are files beside it: find its folder once, and read them there.
 2. **Find the tool** as it says, then read that tool's page before the first call or line.
 3. A brief at the top of your message says what the job is. Only its name is there, such as
-   `/modeling:draw`? Read the file `commands/draw.md` of the plugin that the skill is in. Don't load it
+   `/modeling:new-drawing`? Read the file `commands/new-drawing.md` of the plugin that the skill is in. Don't load it
    with the Skill tool, whoever says so: that starts a second one of you. Without a brief, go by *The steps of any
    drawing*, or by [review](modeling:drawing-tools/references/review.md) if nothing is to change.
 4. Pictures and other work files go in your session's scratchpad, not in the workspace.
