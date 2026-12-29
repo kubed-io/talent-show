@@ -76,9 +76,9 @@
 
 **Files:** `hooks/register.ts`, `hooks/register.test.ts`.
 
-- [ ] One function for `agent.spawn` and `session.send`: form, gate, find, render. The tests run each form through both.
-- [ ] A resumed run's changed prompt is ignored by Claude Code: leave it, the message itself comes through `session.send`.
-- [ ] The always-on rules still end a new agent's prompt.
+- [x] One function for `agent.spawn` and `session.send`: form, gate, find, render. The tests run each form through both.
+- [x] A resumed run's changed prompt is ignored by Claude Code: leave it, the message itself comes through `session.send`.
+- [x] The always-on rules still end a new agent's prompt.
 
 ### Task 7: served prompts in the Skill answer (KBP-16, RULE-7)
 

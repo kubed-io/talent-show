@@ -45,7 +45,8 @@ import {
   promptsAt,
   promptsNamed,
 } from './names.ts'
-import { render } from './render.ts'
+import { frontValue, handedOn, render } from './render.ts'
+import { hasCommand, installedBrief, nameAt, type Named } from './installed.ts'
 import {
   BASH_HINT,
   isResourceUri,
@@ -882,17 +883,62 @@ async function byAddress($: any, line: Address): Promise<Handed> {
     }
   }
   if (problem) throw new Error(problem)
+  const named = nameAt(line)
+  const handed = named && (await installed($, line, named, 'command'))
+  if (handed) return handed
   return { refused: `kb-agents found no prompt at ${uri}${asked.length ? `, on ${asked.join(', ')}` : ': no connected server lists any'}.` }
+}
+
+// An installed plugin's brief, by its name or, for a command, by the address that a server would
+// serve it at; undefined if no loaded plugin has it. It is checked under the names of the served
+// brief of its name too: whoever refused that one refused this one.
+async function installed($: any, line: Address | PluginName, named: Named, kind: 'any' | 'command' = 'any'): Promise<Handed> {
+  const name = [named.plugin, ...named.path].join(':')
+  if (!hasCommand(await $.command.list(), name)) return undefined
+  const { args, rest } = line
+  const { briefs, asked } = await servedAs($, { ...line, ...named, form: 'plugin', name, args: args ?? '' })
+  const guessed = asked.flatMap(server => mcpForms(server, [named.plugin, ...named.path].join('_')))
+  const theirs = await Promise.all(briefs.map(brief => namesOf($, brief.server, brief.uri)))
+  try {
+    await allowedSkill($, [...new Set([name, ...guessed, ...theirs.flat()])], args)
+  } catch (err) {
+    // Only for this name would Claude Code ask.
+    if (!(err instanceof Refused) || err.refusal.kind !== 'ask' || err.refusal.skill !== name) throw err
+    return { text: handedOn(line, name, err.refusal.why) }
+  }
+
+  const found = await installedBrief($, named, kind)
+  if (found.found === 'nothing') return undefined
+  const { markdown } = found
+  if (markdown !== undefined) {
+    if (closedToModel(markdown)) throw closed()
+    const own = [frontValue(markdown, 'name'), found.found === 'brief' && found.vars.CLAUDE_SKILL_DIR?.split('/').at(-1)]
+    const names = own.filter(n => typeof n === 'string').map(n => (n.startsWith(`${named.plugin}:`) ? n : `${named.plugin}:${n}`))
+    await allowedSkill($, names.filter(n => n !== name), args)
+  }
+  if (found.found === 'handOn') return { text: handedOn(line, name, found.why) }
+  $.ui.log(`kb-agents: ${name} from ${found.folder}`, { to: 'debug' })
+  const source = { name: line.form === 'address' ? line.uri : name, at: found.folder, also: briefs[0]?.server }
+  return { text: render(source, found.markdown, { args: args ?? '', rest, vars: found.vars, includes: found.includes }) }
 }
 
 async function byName($: any, line: PluginName | PromptName): Promise<Handed> {
   const { name } = line
-  const commands: { name: string; source: string }[] = await $.command.list()
+  const commands: { name: string; source: string; plugin?: string }[] = await $.command.list()
+  if (line.form === 'plugin') {
+    const handed = await installed($, line, line)
+    if (handed) return handed
+    if (commands.some(c => c.name === name && c.source !== 'mcp')) {
+      await allowedSkill($, [name], line.args)
+      return { text: handedOn(line, name, 'no plugin has it, only Claude Code itself') }
+    }
+  }
   const { briefs, asked, refused } = await servedAs($, line)
   const text = await firstServed($, briefs, line)
   if (text !== undefined) return { text }
   // Without a slash it was a name only if its plugin or its server is there.
-  if (line.maybe && !asked.length) return undefined
+  const here = line.form === 'plugin' && commands.some(c => c.source === 'plugin' && c.name.startsWith(`${line.plugin}:`))
+  if (line.maybe && !asked.length && !here) return undefined
   if (briefs.length) return { refused: `kb-agents couldn't read ${name} from ${asked.join(', ')}.` }
   const stop = refused ?? (await listingRefused($))
   if (stop instanceof Refused) throw stop
@@ -908,6 +954,13 @@ async function byName($: any, line: PluginName | PromptName): Promise<Handed> {
       ? 'no installed plugin has it, and no connected server lists its plugin'
       : 'no connected server has that name'
   return { refused: `kb-agents found nothing named ${name}: ${why}.` }
+}
+
+// Why a message goes nowhere when a hook of the mod failed on it, by throwing or by taking too long:
+// Claude Code would go on without the hook, so on a line that nobody checked. Undefined for text.
+export function unchecked(message: unknown): string | undefined {
+  const line = firstLine(message)
+  return line && `kb-agents failed before it had checked ${line.form === 'address' ? line.uri : line.name}, so it handed nothing over.`
 }
 
 export const register: Register = (on, options) => {
@@ -1027,13 +1080,14 @@ export const register: Register = (on, options) => {
   on('tool.offer', { tool: READ_RESOURCE }, async ($, e, next) => (e.agentId ? next(e) : { isOffered: false }))
   on('tool.offer', { tool: LIST_RESOURCES }, async ($, e, next) => (e.agentId ? next(e) : { isOffered: false }))
 
-  // A message whose first line is a prompt:// URI reaches its agent as the prompt's text: a new
-  // subagent's task, or a SendMessage to a running one. Both are rewritten after the call was
+  // A message whose first line names a prompt, a command or a skill, or is a prompt:// URI, reaches
+  // its agent as that text: a new subagent's task, or a SendMessage to a running one. Both are rewritten after the call was
   // reviewed, as it was written: the caller never reads the prompt into its own context.
   // A new subagent's task ends with the always-on rules: its context starts empty. A fork's
-  // copies its parent's, rules and all, and a resume's rewrite is ignored.
+  // copies its parent's, rules and all, and a resume's rewrite is ignored:
+  // its message came through session.send.
   on('agent.spawn', async ($, e, next) => {
-    const handed = await handOver($, e.prompt)
+    const handed = e.resume ? undefined : await handOver($, e.prompt)
     if (handed && 'refused' in handed) return { deny: handed.refused }
     let prompt = handed?.text ?? e.prompt
     let blocks: string[] = []
@@ -1046,11 +1100,17 @@ export const register: Register = (on, options) => {
     }
     if (blocks.length) prompt = [prompt, ...blocks].join('\n\n')
     return prompt === e.prompt ? next(e) : next({ ...e, prompt })
+  }).catch(async ($, e, next) => {
+    const why = next.called || e.resume ? undefined : unchecked(e.prompt)
+    return why ? { deny: why } : next(e)
   })
   on('session.send', async ($, e, next) => {
     const handed = await handOver($, e.text)
     if (!handed) return next(e)
     return 'refused' in handed ? { isDelivered: false, reason: handed.refused } : next({ ...e, text: handed.text })
+  }).catch(async ($, e, next) => {
+    const why = next.called ? undefined : unchecked(e.text)
+    return why ? { isDelivered: false, reason: why } : next(e)
   })
 
   // Learns which server serves a resource from the model's own reads.
