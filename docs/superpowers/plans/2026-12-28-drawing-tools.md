@@ -175,6 +175,9 @@ Answered: the runs may use one blank Lucid document. It is there, named as a tes
 
 ## Log
 
+- 2026-12-29: the diagrammer in Lucid, on the test document, started by `new-drawing` and then `edit-drawing`. From a page of text it drew a BPMN process with its IDs, named what the
+  text left open, and called nothing that it must not. The edit: a comparison made apart from the agent found 33 of 38 elements unchanged, and its report named the other five and
+  the two new ones. Started as the first thing under `-p`, it had no Lucid tools, since the connector came up later: it made nothing and said why.
 - 2026-12-28: the diagrammer, its six briefs, the drawing rule and task 9 are built, in 20 runs of `claude -p`. **Overtaken in this plan:** task 7b's first two points were built in
   kb-agents meanwhile; a brief needs no file in `prompts/`, since a command has every form of its name; `reconcile-docs` and `model-docs` led to draw.io's `reconcile-diagram`, which is now
   `modeling`'s; "whose is it" and "where a new one goes" were in the router, and have a page of their own, `ownership.md`, since the router had grown past 700 words.
