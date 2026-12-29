@@ -58,10 +58,10 @@
 
 **Files:** `hooks/installed.ts`, `hooks/installed.test.ts` (new).
 
-- [ ] Tests for `folderOf(plugin, installed_plugins.json, project root)`: the entry of this project before the user's, none of another project's, two marketplaces with one plugin name give "two". `CLAUDE_CONFIG_DIR` before `HOME`.
-- [ ] A name counts only if `$.command.list()` has it. Then `commands/<folders>/<name>.md`, `skills/<name>/SKILL.md`, and a skill whose front matter has that `name`. A `commands` key in the manifest: hand on.
-- [ ] Includes: one level, not in a fence, not outside the plugin's folder (`..` refused, a link that leaves the folder too).
-- [ ] No folder, two folders, `hooks` or `disallowed-tools`: handed on.
+- [x] Tests for `folderOf(plugin, installed_plugins.json, project root)`: the entry of this project before the user's, none of another project's, two marketplaces with one plugin name give "two". `CLAUDE_CONFIG_DIR` before `HOME`.
+- [x] A name counts only if `$.command.list()` has it. Then `commands/<folders>/<name>.md`, `skills/<name>/SKILL.md`, and a skill whose front matter has that `name`. A `commands` key in the manifest: hand on.
+- [x] Includes: one level, not in a fence, not outside the plugin's folder (`..` refused, a link that leaves the folder too).
+- [x] No folder, two folders, `hooks` or `disallowed-tools`: handed on.
 
 ### Task 5: served briefs by name (KBP-6, KBP-13, RULE-8)
 
