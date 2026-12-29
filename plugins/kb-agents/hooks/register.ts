@@ -1,5 +1,7 @@
 import type { Register } from 'claude-code'
 import {
+  body,
+  cannotFollow,
   indexRows,
   indexUris,
   inScope,
@@ -494,22 +496,30 @@ async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> 
   } catch {
     // no tool list: bare tool names stay as written
   }
+  const stuck = new Set<string>()
   for (const [type, agent] of types) {
-    if (roster.get(type) === agent) continue
     const { row, markdown, server, skills, refused } = agent
+    const spec = toSpec(row, markdown, server, o, { toolNames, skills, refused })
+    if (cannotFollow(spec, [markdown, ...Object.values(skills)].map(text => body(text ?? '')), o)) stuck.add(type)
+    if (roster.get(type) === agent) continue
     try {
-      await $.agent.register({ ...toSpec(row, markdown, server, o, { toolNames, skills, refused }), name: type })
+      await $.agent.register({ ...spec, name: type })
       roster.set(type, agent)
     } catch (err) {
       problems.push(`${row.name} (${server}): ${(err as Error).message}`)
     }
   }
   const from = (type: string) => `kb-agents:${type} (${roster.get(type)?.server})`
-  const now = [...types.keys()].filter(type => roster.has(type)).sort().map(from)
+  const offered = [...types.keys()].filter(type => roster.has(type)).sort()
+  const now = offered.map(from)
+  const cannot = offered.filter(type => stuck.has(type)).map(from)
   const rules = allRules()
   return [
     `${now.length} agents: ${now.join(', ') || 'none'}`,
     ...leftOut('agents', duplicates.map(d => `${d.row.uri} (${d.server}) is ${from(d.type)}`)),
+    ...(cannot.length
+      ? [`can't open the addresses in their text, having neither ReadMcpResourceTool nor Bash in their tools: ${cannot.join(', ')}`]
+      : []),
     o.rules ? rulesReport(rules.rules, [...skippedRules.values()].flat()) : 'rules: off',
     ...leftOut(
       'rules',

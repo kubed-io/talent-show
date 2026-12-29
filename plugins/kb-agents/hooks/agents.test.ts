@@ -2,6 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import {
   agentName,
   body,
+  cannotFollow,
   indexRows,
   indexUris,
   inScope,
@@ -294,4 +295,20 @@ test("an agent's preloaded skills are its own plugin's first", () => {
   // A server that maps no skills still lists its own plugin's.
   row._meta['io.kubed/agent'].skills = {}
   expect(withOwnSkills(row, listed)._meta?.['io.kubed/agent'].skills).toEqual({ style: 'skill://design/drawio/style/SKILL.md' })
+})
+
+test('an agent that names tools and none to read an address with cannot follow one in its text', () => {
+  const cannot = (tools: string[] | undefined, text: string, more: object = {}) => cannotFollow({ tools, ...more }, [text], o)
+  expect(cannot(['Read'], 'Then read prompt://alpha/one.md.')).toBe(true)
+  expect(cannot(['Read'], 'Its rules: kb+rule://alpha/house.md')).toBe(true)
+  expect(cannotFollow({ tools: ['Read'] }, ['No address.', 'The skill reads skill://alpha/x/SKILL.md'], o)).toBe(true)
+  // What reads one: the mod's copy, or Bash, whose commands take an address.
+  expect(cannot(['Read', READ_RESOURCE], 'prompt://alpha/one.md')).toBe(false)
+  expect(cannot(['Bash'], 'prompt://alpha/one.md')).toBe(false)
+  expect(cannotFollow({ tools: ['Bash'] }, ['prompt://alpha/one.md'], { ...o, resourceUris: false })).toBe(true)
+  expect(cannot(undefined, 'prompt://alpha/one.md')).toBe(false)
+  expect(cannot(undefined, 'prompt://alpha/one.md', { disallowedTools: [READ_RESOURCE, 'Bash'] })).toBe(true)
+  for (const text of ['Nothing here.', 'https://example.com/a', 'An address is skill://<library>/<skill>.']) {
+    expect(cannot(['Read'], text), text).toBe(false)
+  }
 })

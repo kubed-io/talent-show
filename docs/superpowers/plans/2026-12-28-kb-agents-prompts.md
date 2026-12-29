@@ -90,7 +90,7 @@
 
 **Files:** `hooks/agents.ts`, `hooks/register.ts` and their tests.
 
-- [ ] `/kb-agents` lists the served agents with an address in their text or preloaded skills and no `ReadMcpResourceTool` in `tools`. If question 5 is answered yes, the agent gets `read_resource` and `ToolSearch` here, unless its `disallowedTools` names it.
+- [x] `/kb-agents` lists the served agents with an address in their text or preloaded skills and no `ReadMcpResourceTool` in `tools`. If question 5 is answered yes, the agent gets `read_resource` and `ToolSearch` here, unless its `disallowedTools` names it.
 
 ### Task 9: said to agents (KBP-18), and shown
 

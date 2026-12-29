@@ -1832,3 +1832,30 @@ test('a rule that asks, and a prompt kept for a person: the Skill answer refuses
   r.session.rules = { ask: ['Skill(stand:alpha_one)'] }
   expect((await asSkill($, 'alpha:one')).deny).toContain("Skill(stand:alpha_one) asks first, and kb-agents can't ask here")
 })
+
+test('/kb-agents names the agents whose text holds an address that they cannot open', OPTIONS, async ($, on) => {
+  const agent = (name: string, tools?: string[], skills = {}) => ({
+    name, uri: `agent://alpha/${name}.md`, description: name,
+    _meta: { 'io.kubed/agent': { name, frontmatter: { name, ...(tools ? { tools } : {}), skills: Object.keys(skills) }, skills } },
+  })
+  const text = 'Go on with prompt://alpha/one.md.'
+  const stand: Served = {
+    list: PROMPTS.stand!.list,
+    read: {
+      ...PROMPTS.stand!.read,
+      'agent://alpha/_index.json': JSON.stringify([
+        agent('stuck', ['Read']), agent('reader', ['Read', 'ReadMcpResourceTool']), agent('free'),
+        agent('plain', ['Read'], { style: 'skill://alpha/style/SKILL.md' }), agent('led', ['Read'], { lead: 'skill://alpha/lead/SKILL.md' }),
+      ]),
+      'agent://alpha/stuck.md': text, 'agent://alpha/reader.md': text, 'agent://alpha/free.md': text,
+      'agent://alpha/plain.md': 'No address.', 'agent://alpha/led.md': 'No address.',
+      'skill://alpha/lead/SKILL.md': text,
+    },
+  }
+  const r = await routes($, on, {}, { served: { stand } })
+  const line = "can't open the addresses in their text, having neither ReadMcpResourceTool nor Bash in their tools: kb-agents:led (stand), kb-agents:stuck (stand)"
+  expect((await r.report()).split('\n')).toContain(line)
+  // Their tools are their author's: nothing is added.
+  expect(r.specs.find(s => s.name === 'stuck').tools).toEqual(['Read'])
+  expect(await r.report()).toContain(line)
+})

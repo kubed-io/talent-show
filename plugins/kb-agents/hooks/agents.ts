@@ -363,6 +363,16 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
   return spec
 }
 
+const IN_TEXT = /(?<![\w+.-])(?:[a-z][a-z0-9.-]*\+)?(?:skill|agent|prompt|rule):\/\/[A-Za-z0-9]/
+
+// Whether an agent's texts, its own and its skills', hold an address while its tools give it
+// nothing to read one with.
+export function cannotFollow(spec: { tools?: unknown; disallowedTools?: unknown }, texts: readonly string[], o: Options): boolean {
+  const [tools, disallowed] = [names(spec.tools), names(spec.disallowedTools) ?? []]
+  const has = (tool: string) => (!tools || tools.includes(tool)) && !disallowed.includes(tool)
+  return !has(READ_RESOURCE) && !(o.resourceUris && has('Bash')) && texts.some(text => IN_TEXT.test(text))
+}
+
 // Whether a listed URI is in this namespace, in the spelling its server uses: direct
 // (`skill://drawio/…`, `prompt://drawio/…`) or through a gateway target (`skill://kb/drawio/…`,
 // `kb+prompt://drawio/…`).
