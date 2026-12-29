@@ -15,7 +15,7 @@ Run them in order. Each one leaves what the next one reads.
 
 | Step | Skills | What it produces |
 |---|---|---|
-| 1. Survey, read-only, one subagent per corpus | [dispatching-parallel-agents](superpowers:dispatching-parallel-agents) | Per file: its status (current, partly, overtaken, history) and what it decided. The live requirements by area; contradictions, each with file:line; off-track items; a proposed layout. For each diagram: which docs it belongs to, and whose it is |
+| 1. Survey, read-only, one [explorer](ultrapowers:explorer) per corpus | [dispatching-parallel-agents](superpowers:dispatching-parallel-agents) | Per file: its status (current, partly, overtaken, history) and what it decided. The live requirements by area; contradictions, each with file:line; off-track items; a proposed layout. For each diagram: which docs it belongs to, and whose it is |
 | 2. Ask the maintainer the three questions below, each with your recommendation | [brainstorming](superpowers:brainstorming) | Three answers. Wait for them |
 | 3. Write the folder contract; move the diagram beside the spec, if it is [ours](#the-diagram); run the check once | [model-docs](ultrapowers:model-docs) | The README, the diagram in place, a first check run |
 | 4. The vocabulary and the rules first; start the notes file | [sbvr](modeling:sbvr) | Terms defined once, each word clash in the vocabulary's "Other designations", rules typed and named with "Mismatch: the code …" under any the code breaks, and the notes file with their ID maps |
@@ -74,7 +74,8 @@ Its sections, each entry naming its file and ID:
 ## Briefs and tokens
 
 - Surveyors and writers are background subagents on the strongest model, two or three at a time.
-  The mechanical sweep goes to a cheaper one.
+  The mechanical sweep goes to a cheaper one. A surveyor's brief also gives a length that fits its corpus, since an
+  explorer keeps to 300 words unless told otherwise.
 - One agent at a time edits any one file, and the vocabulary has one writer at a time.
 - Every brief names the folder contract, the overturned list and the truth order: the plan's
   decisions, then the newest specs, then brainstorms, then the code. The code wins on what is

@@ -63,6 +63,9 @@ case's `bin/` is first on `PATH` and no real credentials can be read. `place-fil
 says so. What the stand-ins share is in `scripts/standins/`. `python3 -m pytest scripts/standins` tests it, and
 the audit's scripts on an account that refuses, breaks off or answers nonsense.
 
+The cases of ultrapowers' `workspace-setup` ask about a made-up workspace, which `scripts/standins/ticket_office.sh`
+builds. A fact changed there changes what the cases expect.
+
 The keys that kubed-runner's task schemas share, and which of them an output must have, are written
 in `plugins/kubed-runner/envelope.json` alone: edit it, then run
 `plugins/kubed-runner/scripts/envelope.py`, which copies them into each `tasks/<task>.json`. The

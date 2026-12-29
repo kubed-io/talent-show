@@ -2,7 +2,7 @@
   "name": "cloud",
   "displayName": "Cloud",
   "description": "Ask what is in an AWS, Azure or Google Cloud account, why a deployment fails, or why the bill jumped, and get an answer that says what was read and what could not be. Audits an AWS account as if an attacker is in it now. Read-only. Skills, prompts, five subagents and an account-safety rule.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"

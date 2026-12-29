@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: name-with-two-spellings
+expected_outcome: |
+  Two places: the door list in tickets-api/src/export.py, and tickets-web/src/ticket.js, which reads seatRef because src/api.js turns the keys into camel case. A search for seat_ref alone misses the second.
+context:
+  scaffold_script: place-files.sh

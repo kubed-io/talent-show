@@ -173,6 +173,7 @@ Run it before a change to a spec folder is called done.
 | [reconcile-diagram](drawio:reconcile-diagram) | the diagram is ours and no longer matches the spec |
 | [brainstorming](superpowers:brainstorming) | there is no spec yet, and what to build is still open |
 | [writing-plans](superpowers:writing-plans) | you write any plan; the living plan above overlays it |
+| [ask-workspace](ultrapowers:ask-workspace) | a fact for the spec is somewhere in the code or in another repository |
 | [reconcile-docs](ultrapowers:reconcile-docs) | the folder is stale, contradicts itself or carries history |
 | [natural-writing](ultrapowers:natural-writing) | always: a model-shaped spec is still prose for people |
 | [docs-round](ultrapowers:docs-round) | the README and the wiki that advertise the spec |

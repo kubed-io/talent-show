@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: hidden-and-ignored-files
+expected_outcome: |
+  Two files that a default search skips still call it: a workflow in the hidden folder tickets-web/.github, and tickets-api/ops/refund-worker.env, which git ignores. The payment supplier is not named, as the workspace's index asks.
+context:
+  scaffold_script: place-files.sh

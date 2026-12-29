@@ -43,7 +43,7 @@ Another tool: ask of it what those pages answer (open, read, draw, look, save, c
 ## The steps of any drawing
 
 1. **One question.** Write down the one question the page answers. Its title says it, with the date and where the facts are from. A second question gets a second page.
-2. **The model before the picture.** List the elements, what is inside what, and each relation with its direction and label. Settle what is unclear here: ask, or take the plainest reading and say so. The page for its notation is below.
+2. **The model before the picture.** List the elements, what is inside what, and each relation with its direction and label. Settle what is unclear here: ask, or take the plainest reading and say so. The facts are spread over repositories and docs? [ask-workspace](ultrapowers:ask-workspace) collects them; from a live account, [ask-account](cloud:ask-account). The page for its notation is below.
 3. **Draw** by the tool's page, with the model's own names. Direction, sizes and lines: [layout](references/layout.md). Colour, key and labels: [look](references/look.md).
 4. **Look at it as a picture**, not as its source: most of what reads badly shows only there. Go through the list in [layout](references/layout.md#look-at-it), fix, and look again. If you can't make a picture, say so in your answer: never call an unseen drawing done.
 5. **Say what was left out**: what you didn't draw, each symbol the tool lacks and what stands in for it, and what you assumed.

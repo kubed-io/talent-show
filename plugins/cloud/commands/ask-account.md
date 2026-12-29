@@ -13,4 +13,5 @@ Answer this question about a cloud account: $ARGUMENTS
 3. **Tell me** the answer and its gaps: what could not be read, and what was concluded and not seen. The login has expired? Give me the
    command, and start again once I have signed in.
 
-If something fails, it is [why-broken](cloud:why-broken); if it is about money, [explain-bill](cloud:explain-bill).
+If something fails, it is [why-broken](cloud:why-broken); if it is about money, [explain-bill](cloud:explain-bill);
+if the repositories and docs hold the answer, and not the account, [ask-workspace](ultrapowers:ask-workspace).
