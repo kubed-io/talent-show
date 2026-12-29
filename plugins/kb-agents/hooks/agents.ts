@@ -290,13 +290,11 @@ export function withOwnSkills(row: Row, listed: Listed[]): Row {
 }
 
 // What the mod read for one agent, beside its file: the session's tool names and the text of
-// each served skill it preloads (a skill whose read failed has none), or why it was refused. `give`:
-// it gets the mod's reader though its author didn't list it (mayGive).
+// each served skill it preloads (a skill whose read failed has none), or why it was refused.
 export type Context = {
   toolNames: ReadonlySet<string>
   skills: Record<string, string | undefined>
   refused?: Record<string, string>
-  give?: boolean
 }
 
 function names(value: unknown): string[] | undefined {
@@ -320,7 +318,6 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
   // A built-in resource tool the agent names becomes the mod's copy; one it doesn't name isn't
   // added. An agent that names no tools gets every MCP tool, the copies included.
   const tools = names(fm.tools)?.map(t => WRAPPERS[t] ?? sessionTool(t, server, toolNames))
-  if (ctx?.give) tools?.push(READ_RESOURCE)
   if (tools) {
     // The copies are deferred, as the built-ins are: loading one takes ToolSearch.
     if (tools.some(t => t === READ_RESOURCE || t === LIST_RESOURCES)) tools.push('ToolSearch')
@@ -343,11 +340,7 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
   // Which server its skills are on, for an agent that can read them: the text can't know the
   // name this session gave its server. In the agent's own prompt, since the organization's
   // sec-default skips every hook that adds context.
-  if (ctx?.give) {
-    spec.prompt +=
-      `\n\nRead an address in your text (prompt://, skill://) with ${READ_RESOURCE}, server ` +
-      `\`${server}\`: you have it for that server alone.`
-  } else if (!tools || tools.includes(READ_RESOURCE)) {
+  if (!tools || tools.includes(READ_RESOURCE)) {
     spec.prompt +=
       `\n\nYour skills are MCP resources on the \`${server}\` server, not in the Skill tool: read ` +
       `a skill:// URI with ReadMcpResourceTool, server \`${server}\`.`
@@ -368,27 +361,6 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
   }
   spec.prompt = wrapped(spec.prompt as string)
   return spec
-}
-
-const IN_TEXT = /(?<![\w+.-])(?:[a-z][a-z0-9.-]*\+)?(?:skill|agent|prompt|rule):\/\/[A-Za-z0-9]/
-
-// Whether an agent's texts, its own and its skills', hold an address while its tools give it
-// nothing to read one with.
-export function cannotFollow(spec: { tools?: unknown; disallowedTools?: unknown }, texts: readonly string[], o: Options): boolean {
-  const [tools, disallowed] = [names(spec.tools), names(spec.disallowedTools) ?? []]
-  const has = (tool: string) => (!tools || tools.includes(tool)) && !disallowed.includes(tool)
-  return !has(READ_RESOURCE) && !(o.resourceUris && has('Bash')) && texts.some(text => IN_TEXT.test(text))
-}
-
-// Whether such an agent may be given the mod's reader, with ToolSearch, which loads it: not if its
-// author took either away, by name or by a pattern. An agent without a list of tools has them all.
-export function mayGive(spec: { tools?: unknown; disallowedTools?: unknown }): boolean {
-  const covers = (rule: string, tool: string) => {
-    const glob = rule.split('*').map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')
-    return new RegExp(`^${glob}$`).test(tool) || tool.startsWith(`${rule}__`)
-  }
-  const closed = names(spec.disallowedTools) ?? []
-  return names(spec.tools) !== undefined && !closed.some(rule => covers(rule, READ_RESOURCE) || covers(rule, 'ToolSearch'))
 }
 
 // Whether a listed URI is in this namespace, in the spelling its server uses: direct

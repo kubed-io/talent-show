@@ -96,10 +96,6 @@ path is only letters (tested).
 
 **CC-16.** *A hook that fails.* Claude Code goes on without a mod's hook that throws or takes too long, unless the hook has a `.catch` handler (docs, `mods`).
 
-**CC-17.** *Which agent calls.* A subagent's call has its `agentId`, and `$.agent.list()` gives a running agent's type and parent (tested for the
-type). A finished one was no longer in it (tested, without a saved session). A fork is of the type `fork`, with its parent's tools, and a workflow's agents aren't in
-the list (types).
-
 ## Which form works where
 
 | Form | First line of an Agent prompt or a SendMessage | The Skill tool's call | A link in a brief being read | A person's own message |
@@ -174,8 +170,8 @@ call. So a brief that names itself can't loop inside the mod, and Claude Code's 
 
 ### Rule set: the reader's tools
 
-**RULE-14.** *Author's Tools Rule.* The mod must not give an agent a tool that acts and that its author left out: Bash, Edit, Agent, SendMessage, Skill or a server's own
-tools. The one thing it may add is a reader for addresses, which acts on nothing, within the limits of KBP-17 and KBP-19.
+**RULE-14.** *Author's Tools Rule.* An agent's front matter decides its tools. The mod must put its copy in the place of a resource built-in that the author listed, with
+`ToolSearch`, which loads the copy. It must not add a tool that the author left out, a reader for addresses included. Leaving one out is the author's choice, not a fault, so the mod must not report it.
 
 ### Advices
 
@@ -219,7 +215,7 @@ What a reader needs in order to follow a brief further. An agent without a `tool
 
 A first line works whatever the reader's tools are, since the mod reads the text. A served agent gets the tools that its author names, translated: the server's own to
 `mcp__<server>__…`, the two resource built-ins to the mod's copies. A locally defined agent is left as it is. It has the copies if it has no `tools` list, or if its list
-names them; otherwise it gets the text of a first line and can't open an address in it. A served agent that is left without a reader may get one (KBP-17).
+names them; otherwise it gets the text of a first line and can't open an address in it.
 
 ## System
 
@@ -283,16 +279,8 @@ and every connected server only if no listing is known.
 **KBP-16.** *Served prompt.* A Skill call that ends in "Unknown skill" for a plugin name must be answered with the served prompt of that name if there is no
 served skill, with its arguments and the same line before it. A menu name or tool-style name there must be left alone.
 
-**KBP-17.** *Given a reader.* A served agent whose text or preloaded skills hold an address, and whose `tools` give it nothing to read one with, neither
-`ReadMcpResourceTool` nor Bash, must get the mod's `read_resource` and `ToolSearch`, which loads it, and nothing else. Not if its `disallowedTools` names either, or a
-rule keeps `ReadMcpResourceTool` from it, and never a locally defined agent. `/kb-agents` must list who got it, and who has such a text and can't open it.
-
 **KBP-18.** *Said to agents.* The skill `resource-uris` and the README must say which forms work where, that `/<name>` without a plugin is left alone, and what
 happens to arguments.
-
-**KBP-19.** *Its own server alone.* An agent that was given `read_resource` by KBP-17, or a fork of it, must be able to read only from the server that it came from. An
-agent whose author listed the tool is not limited. While any agent has that limit, a call from an agent that `$.agent.list()` doesn't name must be refused, since it may
-be a copy of a limited one.
 
 | ID | Requirement | Satisfied by | Verified by | Derived from | Status |
 |---|---|---|---|---|---|
@@ -312,6 +300,4 @@ be a copy of a limited one.
 | [KBP-14](#requirements) | Plain text | SYS-1 | the examples of RULE-9 (test) | RULE-9 | |
 | [KBP-15](#requirements) | Same in a message | SYS-2 | each form in both places (test) | RULE-9 | |
 | [KBP-16](#requirements) | Served prompt | SYS-3, SYS-5 | the skill's tests, for a prompt (test) | RULE-2, RULE-7 | |
-| [KBP-17](#requirements) | Given a reader | SYS-7 | agents with a planted address (test), one with `claude -p` (demonstration) | RULE-14 | |
 | [KBP-18](#requirements) | Said to agents | SYS-8 | read against this spec (inspection) | — | |
-| [KBP-19](#requirements) | Its own server alone | SYS-2, SYS-7 | the agent, its forks and others (test), the agent with `claude -p` (demonstration) | RULE-14 | |

@@ -96,8 +96,6 @@ A background subagent never gets `ListMcpResourcesTool` or `ReadMcpResourceTool`
 `mcp__kb-agents__read_resource` (`server`, `uri`) and `mcp__kb-agents__list_resources` (`server`).
 
 - An agent kb-agents loads from a server gets them in place of the built-ins its `tools` names.
-- One whose text has an address, and whose `tools` have neither the built-in nor Bash, gets `read_resource`
-  for its own server alone: a read from another is refused.
 - An agent with no `tools` list gets them, as it gets every MCP tool.
 - Any other agent has them only if its `tools` names them: `mcp__kb-agents__read_resource`,
   `mcp__kb-agents__list_resources`, `ToolSearch`. kb-agents doesn't change local agents.

@@ -11,7 +11,7 @@
 
 ## Where we are
 
-- Built as 0.12.0, all nine tasks. Every requirement of the spec holds but for the Mismatch below.
+- Built as 0.12.0; task 8 was dropped. Every requirement of the spec holds but for the Mismatch below.
 - In the app on a Team plan, a Skill call named like a connected server gets another message than "Unknown skill" (CC-5). The code leaves that message alone (question 1).
 
 ## Global Constraints
@@ -83,13 +83,9 @@
 
 - [x] Tests: a served prompt answers when no served skill has the name, a skill wins when both exist, arguments go in, a menu name and a tool-style name stay "Unknown skill".
 
-### Task 8: a reader that can't follow (KBP-17, KBP-19)
+### Task 8: dropped
 
-**Files:** `hooks/agents.ts`, `hooks/register.ts` and their tests.
-
-- [x] A served agent with an address in its text or preloaded skills, and nothing in its `tools` to read one with, gets `read_resource` and `ToolSearch`, unless its
-  `disallowedTools` names either or a rule keeps `ReadMcpResourceTool` from it. `/kb-agents` lists it, and those that can't be given it.
-- [x] The `read_resource` handler holds such an agent, and its forks, to the server that it came from.
+The mod adds no tool and reports none missing: an agent's front matter decides (RULE-14).
 
 ### Task 9: said to agents (KBP-18), and shown
 
@@ -123,9 +119,8 @@
 4. **Is it all right that a settings hook on the Skill tool isn't asked for a first line?** Deny rules are. The other way is to hand every installed name on to the Skill tool: Claude Code then applies everything itself, for one more call, but it names no folder for a command, and it needs a reader with the Skill tool.
    Recommendation: yes, read the text here, and say in the README that a deny rule is the way to close a name.
    **Answer:** Yes. The README says that a deny rule closes a name and that settings hooks on the Skill tool aren't asked.
-5. **May the mod add `read_resource` to a served agent whose text holds an address, if its author left it out?** It only reads, but from every connected server.
-   Recommendation: yes for `read_resource` alone, limited to the server that the agent came from. `list_resources` and everything else stay the author's. Until it's answered, `/kb-agents` only names such agents.
-   **Decision:** yes, `read_resource` with `ToolSearch`, which loads it, for the agent's own server alone (KBP-17, KBP-19).
+5. **May the mod add `read_resource` to a served agent whose text holds an address, if its author left it out?**
+   **Decision:** no, the front matter decides. An author who wants it lists `ReadMcpResourceTool`, and the mod puts its copy there.
 6. **`/<name>` without a plugin: leave it out?** Claude Code looks such a name up in managed, user, project, nested, added, synced and bundled places, with an order of its own. The mod would copy all of that.
    Recommendation: leave it out, and say so. An agent that has the Skill tool can load it.
    **Answer:** Left out, and the docs say so.
@@ -144,11 +139,10 @@
 - 2026-12-28: task 1 built as 0.11.1. Question 7 was answered yes, for `ListMcpResourcesTool` too. The name rules hold for every route, so `read_resource`, a Bash command and
   a skill that an agent preloads don't give out a denied skill's `SKILL.md` by its address. `disable-model-invocation` is read from the front matter: a skill's row doesn't have
   it, and a prompt's row is in an index that nothing reads before task 5. Shown with `claude -p`, each rule on 0.11.0 and on 0.11.1.
-- 2026-12-28: tasks 5 to 9 built as 0.12.0. One fix is 0.11.1's too: `prompt://…?arguments=…` comes back without its front matter, so a prompt with
+- 2026-12-28: tasks 5 to 7 and 9 built as 0.12.0. One fix is 0.11.1's too: `prompt://…?arguments=…` comes back without its front matter, so a prompt with
   `disable-model-invocation` was handed over. The plain address is read first now.
 - 2026-12-28: what the runs changed. A missing resource is no error to Claude Code (CC-15), so an address didn't reach the installed command. Readers fetched the address again
   until the line before the text said that it is already read. `body` stayed in `agents.ts`. An index row's `disable-model-invocation` counts since the indexes are read.
 - 2026-12-28: not solved: a `--plugin-dir` copy of an installed plugin can't be told from it, so the installed text is read (CC-8). The README says so.
 - 2026-12-28: an ask rule for one skill was passed over, in 0.11.1 too: `$.tool.check` doesn't report it, and the tests' stand-in for it did. It is read from the settings now.
-- 2026-12-28: question 5 was first answered no, then decided yes by the maintainer. A mod can tell which agent calls (CC-17), so the limit is checked at the call. How the mod
-  treats `tools` otherwise, other built-ins and other servers' names, is left for a later release.
+- 2026-12-28: task 8 was built and taken out again. A tool that an author didn't list is the author's choice, not a fault to report or mend.

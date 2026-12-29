@@ -26,10 +26,8 @@ and the skills it preloads, its own plugin's first, are read into its prompt. A 
 get `ReadMcpResourceTool` or `ListMcpResourcesTool`, so where an agent names them, in its
 `tools` or its text, it gets the mod's copies instead: `read_resource` and `list_resources`,
 offered to subagents only. Local agents are left as they are: one that should read resources
-in the background names the copies in its `tools`. A served agent with an
-address in its text or its skills, and neither the reader nor Bash in its `tools`, is given
-`read_resource` and `ToolSearch`, to read from its own server alone. Its `disallowedTools` keeps that
-from it, and `/kb-agents` lists who got it and who still can't open one.
+in the background names the copies in its `tools`. A tool that an author
+didn't list is not added: one whose agent should read addresses lists `ReadMcpResourceTool`.
 
 A message whose first line names a prompt, a command or a skill, a new subagent's task or a
 SendMessage to a running agent, reaches that agent as its text, with the caller's lines after it.

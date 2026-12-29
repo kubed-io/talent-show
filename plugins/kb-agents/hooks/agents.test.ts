@@ -2,7 +2,6 @@ import { expect, test } from 'claude-code/testing'
 import {
   agentName,
   body,
-  cannotFollow,
   indexRows,
   indexUris,
   inScope,
@@ -14,7 +13,6 @@ import {
   readOptions,
   mcpPrefix,
   LIST_RESOURCES,
-  mayGive,
   READ_RESOURCE,
   servesNamespace,
   sessionTool,
@@ -296,41 +294,4 @@ test("an agent's preloaded skills are its own plugin's first", () => {
   // A server that maps no skills still lists its own plugin's.
   row._meta['io.kubed/agent'].skills = {}
   expect(withOwnSkills(row, listed)._meta?.['io.kubed/agent'].skills).toEqual({ style: 'skill://design/drawio/style/SKILL.md' })
-})
-
-test('an agent that names tools and none to read an address with cannot follow one in its text', () => {
-  const cannot = (tools: string[] | undefined, text: string, more: object = {}) => cannotFollow({ tools, ...more }, [text], o)
-  expect(cannot(['Read'], 'Then read prompt://alpha/one.md.')).toBe(true)
-  expect(cannot(['Read'], 'Its rules: kb+rule://alpha/house.md')).toBe(true)
-  expect(cannotFollow({ tools: ['Read'] }, ['No address.', 'The skill reads skill://alpha/x/SKILL.md'], o)).toBe(true)
-  // What reads one: the mod's copy, or Bash, whose commands take an address.
-  expect(cannot(['Read', READ_RESOURCE], 'prompt://alpha/one.md')).toBe(false)
-  expect(cannot(['Bash'], 'prompt://alpha/one.md')).toBe(false)
-  expect(cannotFollow({ tools: ['Bash'] }, ['prompt://alpha/one.md'], { ...o, resourceUris: false })).toBe(true)
-  expect(cannot(undefined, 'prompt://alpha/one.md')).toBe(false)
-  expect(cannot(undefined, 'prompt://alpha/one.md', { disallowedTools: [READ_RESOURCE, 'Bash'] })).toBe(true)
-  for (const text of ['Nothing here.', 'https://example.com/a', 'An address is skill://<library>/<skill>.']) {
-    expect(cannot(['Read'], text), text).toBe(false)
-  }
-})
-
-test("an agent is given the reader unless its author closed that or the tool that loads it", () => {
-  expect(mayGive({ tools: ['Read'] })).toBe(true)
-  expect(mayGive({ tools: ['Read'], disallowedTools: ['Bash', 'mcp__other__*', 'mcp__kb-agents__list_resources'] })).toBe(true)
-  for (const closed of [READ_RESOURCE, 'ToolSearch', 'mcp__kb-agents', 'mcp__kb-agents__*', 'mcp__*', '*']) {
-    expect([closed, mayGive({ tools: ['Read'], disallowedTools: ['Edit', closed] })]).toEqual([closed, false])
-  }
-  // Without a list it has every tool that its author didn't take away.
-  expect(mayGive({ disallowedTools: [READ_RESOURCE] })).toBe(false)
-  expect(mayGive({})).toBe(false)
-})
-
-test('given the reader, an agent has that and ToolSearch more, and is told its server', () => {
-  const row = { ...ROW, _meta: { 'io.kubed/agent': { frontmatter: { name: 'diagrammer', tools: ['Read'] } } } }
-  const [as, given] = [false, true].map(give => toSpec(row, FILE, 'drawio', o, { toolNames: new Set(), skills: {}, give }))
-  expect(as!.tools).toEqual(['Read'])
-  expect(given!.tools).toEqual(['Read', READ_RESOURCE, 'ToolSearch'])
-  expect(given!.prompt).toBe(
-    `You draw diagrams.\n\nRead an address in your text (prompt://, skill://) with ${READ_RESOURCE}, server \`drawio\`: you have it for that server alone.`,
-  )
 })
