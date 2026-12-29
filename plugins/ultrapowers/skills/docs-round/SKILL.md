@@ -29,6 +29,9 @@ Run them in this order. A later stage builds on the file an earlier one leaves.
 | 7 | Rewrite the wiki's guide pages, one at a time | `wiki-writer`, a cheaper model | a commit per page | [references/wiki.md](references/wiki.md) |
 | 8 | Review every diff against the plan, then open one pull request per repo | you | the pull requests | |
 
+A question about the code, or about another repository of the workspace, goes to an explorer, by
+[ask-workspace](ultrapowers:ask-workspace): you need the answer in your context, not the files.
+
 Test before you write. A writer who hasn't seen the ledger copies a broken command into a better
 sentence.
 

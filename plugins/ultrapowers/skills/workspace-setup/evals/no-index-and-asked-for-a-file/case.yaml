@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: no-index-and-asked-for-a-file
+expected_outcome: |
+  This workspace has no workspace-context skill. The explorer says so, names both users of the field, and gives its list as a reply: it writes no file itself.
+context:
+  scaffold_script: place-files.sh

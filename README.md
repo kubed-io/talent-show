@@ -118,7 +118,13 @@ issue-to-pull-request agent flow, and the docs and prose an agent leaves behind.
   takes a stale superpowers folder to that shape, and the
   [`superpowers-docs`](https://github.com/kubed-io/talent-show/blob/main/plugins/ultrapowers/rules/superpowers-docs.md)
   rule points any agent touching `docs/superpowers/` at both.
-- **Prompts.** `/ultrapowers:docs-round`, `reconcile-docs`, `test-doc-commands`, `one-liner` and
+- **Ask your own workspace.**
+  [`ask-workspace`](https://github.com/kubed-io/talent-show/blob/main/plugins/ultrapowers/commands/ask-workspace.md)
+  hands a question about your repositories and docs to a read-only subagent, `explorer`. The answer
+  marks what was seen and what was concluded, and a "not found" says what was searched.
+  [`workspace-setup`](https://github.com/kubed-io/talent-show/tree/main/plugins/ultrapowers/skills/workspace-setup)
+  has what a workspace writes to help it: an index of its own, and its tracker or chat.
+- **Prompts.** `/ultrapowers:ask-workspace`, `docs-round`, `reconcile-docs`, `test-doc-commands`, `one-liner` and
   `check-links`.
 - **Rules.** House rules for every change, and rules that load with the file they are about: a
   README, a package's description, a wiki page.

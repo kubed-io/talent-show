@@ -57,4 +57,5 @@ In your message. The length in the brief is a limit: count, and shorten the evid
 3. Could not read, and did not look at. Each "not found" names what you searched: which accounts, regions and kinds of thing.
 4. The account, as the provider confirmed it.
 
-Another job came up? Name the prompt that starts it: [why-broken](cloud:why-broken) for a failure, [audit](cloud:audit) for an intruder.
+Another job came up? Name the prompt that starts it: [why-broken](cloud:why-broken) for a failure, [audit](cloud:audit) for an intruder,
+[ask-workspace](ultrapowers:ask-workspace) for what the repositories and docs say.
