@@ -11,11 +11,8 @@
 
 ## Where we are
 
-- An address on a first line works, and a served skill answers "Unknown skill" (KBP-1 to KBP-3). 128 tests pass.
-- Since 0.11.1 the mod asks the permission rules before it reads, lists or hands over (KBP-4).
-- `readPrompt` looks at servers only, and the Skill answer at `skill://` rows only.
-- Placeholders are left as letters, and both the README and the `resource-uris` skill say so.
-- In the app on a Team plan, a Skill call named like a connected server gets another message than "Unknown skill" (CC-5). Question 1 is about it. No task waits for the answer: until then the code leaves that message alone.
+- Built as 0.12.0, all nine tasks. Every requirement of the spec holds but for the Mismatch below.
+- In the app on a Team plan, a Skill call named like a connected server gets another message than "Unknown skill" (CC-5). The code leaves that message alone (question 1).
 
 ## Global Constraints
 
@@ -96,16 +93,15 @@
 
 **Files:** `skills/resource-uris/SKILL.md`, `README.md`, `hooks/resourcefiles.ts` (`PROMPT_HINT`), `plugin.json` (0.12.0), the spec.
 
-- [ ] The skill gets the spec's table of forms in short, and loses "Placeholders stay as written". Load `skill-creator` for it.
-- [ ] The advice for authors (ADV-1 to ADV-4) goes to kubed-harness's `claude/references/prompts.md`, with the corrections to that skill's pages that the spec's CC-n show.
-- [ ] Demonstrate with `claude -p`: an installed command that starts an agent on a served prompt that starts one on an installed command; a relative link opened; a `--plugin-dir` plugin handed on.
+- [x] The skill gets the spec's table of forms in short, and loses "Placeholders stay as written". Load `skill-creator` for it.
+- [x] The advice for authors (ADV-1 to ADV-4) goes to kubed-harness's `claude/references/prompts.md`, with the corrections to that skill's pages that the spec's CC-n show.
+- [x] Demonstrate with `claude -p`: an installed command that starts an agent on a served prompt that starts one on an installed command; a relative link opened; a `--plugin-dir` plugin handed on.
 
 ## Mismatches
 
 | In the spec | Fixed by |
 |---|---|
 | KBP-4: a server denied only by `--disallowedTools` is not seen | no task: a mod can't read that rule |
-| KBP-13: every server is asked, and each one's error given | Task 5 |
 
 ## Questions for the maintainer
 
@@ -115,24 +111,30 @@
    - *Answer it when the name is a served prompt.* The mod treats the message as aimed at skills. It then answers words that an administrator's setting produced.
 
    Recommendation: leave it in the mod, and let the servers write prompt addresses as they write skill addresses. An administrator who turns servers' skills on ends the question for skills.
+   **Answer:** Left alone. The README says when it comes and that an address avoids it.
 2. **Does reading `prompt://…` count as allowed where servers' skills are turned off?** For it: the docs say that resource reads stay allowed and name `ReadMcpResourceTool` as the way to stop them. Against it: the text still instructs an agent, which is what such a setting may be meant to stop, and the docs don't speak about mods. The same question holds for the skill that the mod serves on "Unknown skill" today, which comes closer: it stands in for a Skill call, asks nobody, and under `-p` the message of question 1 never shows. If the answer is no, task 1 also stops at `disableDirectMcpSkills: true` in managed settings; a plan's default can't be read by a mod.
    Recommendation: ask the administrator where there is one. Until then, change nothing for addresses.
+   **Answer:** Reading an address stays as it is.
 3. **Does resolving a menu name or tool-style name on a first line come too near?** The first line isn't a Skill call, and the text is what the name's address gives. But the same letters in a Skill call may be refused.
    Recommendation: treat it exactly as question 2 is answered. A name and its address should not differ.
+   **Answer:** Resolved, through the same checks as their address, and the server's own rules besides.
 4. **Is it all right that a settings hook on the Skill tool isn't asked for a first line?** Deny rules are. The other way is to hand every installed name on to the Skill tool: Claude Code then applies everything itself, for one more call, but it names no folder for a command, and it needs a reader with the Skill tool.
    Recommendation: yes, read the text here, and say in the README that a deny rule is the way to close a name.
+   **Answer:** Yes. The README says that a deny rule closes a name and that settings hooks on the Skill tool aren't asked.
 5. **May the mod add `read_resource` to a served agent whose text holds an address, if its author left it out?** It only reads, but from every connected server.
    Recommendation: yes for `read_resource` alone, limited to the server that the agent came from. `list_resources` and everything else stay the author's. Until it's answered, `/kb-agents` only names such agents.
+   **Answer:** No tool is added. `/kb-agents` names such an agent.
 6. **`/<name>` without a plugin: leave it out?** Claude Code looks such a name up in managed, user, project, nested, added, synced and bundled places, with an order of its own. The mod would copy all of that.
    Recommendation: leave it out, and say so. An agent that has the Skill tool can load it.
+   **Answer:** Left out, and the docs say so.
 7. **Should `ReadMcpResourceTool` denied also stop the agents and rules that the mod loads at the start?** They are read the same way.
    Recommendation: yes, in task 1, with one line in `/kb-agents` that says why nothing loaded.
+   **Answer:** Yes, in 0.11.1.
 
 ## Decisions to revisit
 
 - Lines after the first aren't arguments, though Claude Code takes them when a person types a command (RULE-10). Revisit if authors write `$ARGUMENTS` for several lines.
 - Includes inside the plugin's folder are opened (KBP-10). Leaving them as letters is simpler, but a launcher that holds only an include would arrive empty.
-- Read by the mod or handed on: question 4.
 
 ## Log
 
@@ -140,3 +142,8 @@
 - 2026-12-28: task 1 built as 0.11.1. Question 7 was answered yes, for `ListMcpResourcesTool` too. The name rules hold for every route, so `read_resource`, a Bash command and
   a skill that an agent preloads don't give out a denied skill's `SKILL.md` by its address. `disable-model-invocation` is read from the front matter: a skill's row doesn't have
   it, and a prompt's row is in an index that nothing reads before task 5. Shown with `claude -p`, each rule on 0.11.0 and on 0.11.1.
+- 2026-12-28: tasks 5 to 9 built as 0.12.0. One fix is 0.11.1's too: `prompt://…?arguments=…` comes back without its front matter, so a prompt with
+  `disable-model-invocation` was handed over. The plain address is read first now.
+- 2026-12-28: what the runs changed. A missing resource is no error to Claude Code (CC-15), so an address didn't reach the installed command. Readers fetched the address again
+  until the line before the text said that it is already read. `body` stayed in `agents.ts`. An index row's `disable-model-invocation` counts since the indexes are read.
+- 2026-12-28: not solved: a `--plugin-dir` copy of an installed plugin can't be told from it, so the installed text is read (CC-8). The README says so.

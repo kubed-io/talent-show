@@ -634,8 +634,8 @@ test('Bash, Agent and SendMessage say what the mod adds to them; other tools are
   const describe = async (tool: string) =>
     ((await $.tool.describe({ tool, description: `${tool} does things.`, provider: { plugin: 'engine' } } as any)) as any).description
   expect(await describe('Bash')).toContain('kb-agents: where a file path goes, a command may name an MCP resource')
-  expect(await describe('Agent')).toContain('first line is a prompt:// URI')
-  expect(await describe('SendMessage')).toContain('first line is a prompt:// URI')
+  expect(await describe('Agent')).toContain('first line names a prompt, a command or a skill')
+  expect(await describe('SendMessage')).toContain('first line names a prompt, a command or a skill')
   expect(await describe('Read')).toBe('Read does things.')
 })
 

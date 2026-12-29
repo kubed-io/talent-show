@@ -2,8 +2,8 @@
 
 > **Viewpoint.** For the maintainers of `plugins/kb-agents`, and for authors of plugins whose prompts lead to other prompts, who ask: which ways of naming a prompt work
 > where, what does the reader get, and when does the mod keep out? Language: an SBVR vocabulary and rulebook, then SysML parts and requirements. Subject: how the mod
-> follows Claude Code when text names a prompt, a command or a skill. Its agents and rules are here only where they touch that. The order of work and the maintainer's
-> questions are in [the plan](../../plans/2026-12-28-kb-agents-prompts.md).
+> follows Claude Code when text names a prompt, a command or a skill. Its agents and rules are here only where they touch that. The order of work, the maintainer's
+> questions and their answers are in [the plan](../../plans/2026-12-28-kb-agents-prompts.md).
 
 The purpose: a person starts one command, it leads agents to prompts, and those lead to more prompts and skills, whether the command is in an installed plugin or served
 over MCP.
@@ -59,11 +59,13 @@ plans becomes on at 2027-01-21, unless an administrator keeps it off.
 
 **CC-7.** *A mod's own calls pass the rules.* `$.tool.call` asks nobody and ignores deny rules; `$.tool.check` gives the session's verdict, and "a hook that re-issues the
 model's call this way answers for its input" (types). `$.tool.check` reports `Skill(<name>)`, `Skill` and `ReadMcpResourceTool` rules, but not `Skill(mcp__<server>__*)` or
-`mcp__<server>` for a name Claude Code doesn't know (tested). It runs no settings hook.
+`mcp__<server>` for a name Claude Code doesn't know, not even for a tool-style name of that server (tested). A rule for exactly a menu name or
+a tool-style name it does report (tested). It runs no settings hook.
 
 **CC-8.** *Which plugins count.* `$.command.list()` names what this session has loaded, commands and skills, also those closed to the model. A plugin that is switched off
 is not in it, and its names are "Unknown skill" (tested). No call gives a plugin's folder. `<config folder>/plugins/installed_plugins.json` does, per scope and project, for
-installs from a marketplace; a `--plugin-dir` plugin isn't in it (tested).
+installs from a marketplace; a `--plugin-dir` plugin isn't in it (tested). A plugin from a marketplace in a local folder runs from that folder, while the file names an
+older copy (tested). A `--plugin-dir` copy of a plugin that is installed too runs in its place (docs), and no call tells the two apart.
 
 **CC-9.** *One name twice.* In one plugin, a command and a skill of one name are both listed, and the Skill tool ran the command (tested). In `.claude/` it is the skill
 (docs, `skills`). An installed name is found before "Unknown skill" can arise, so it wins over a served one.
@@ -89,15 +91,19 @@ path is only letters (tested).
 **CC-14.** *Depth.* Subagents nest three deep by default, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` changes it, and an agent at the limit has no Agent tool (docs,
 `sub-agents`).
 
+**CC-15.** *A resource that isn't there.* `ReadMcpResourceTool` says so in words, `Resource not found: …`, and marks no error (tested).
+
+**CC-16.** *A hook that fails.* Claude Code goes on without a mod's hook that throws or takes too long, unless the hook has a `.catch` handler (docs, `mods`).
+
 ## Which form works where
 
 | Form | First line of an Agent prompt or a SendMessage | The Skill tool's call | A link in a brief being read | A person's own message |
 |---|---|---|---|---|
-| **a** menu name | the brief's text *(proposed)* | Claude Code's answer stands | not a link to open: put it on a first line | Claude Code's own: runs with ` (MCP)` |
-| **b** tool-style name | the brief's text *(proposed)* | Claude Code's answer stands | the same | Claude Code's own: runs with `/` |
-| **c** address | the brief's text; from an installed plugin too *(proposed)* | not a name: Claude Code's answer stands | read as a resource, or put on a first line | stays as typed |
-| **d** plugin name, installed | the brief's text *(proposed)* | Claude Code loads it | the Skill tool | Claude Code's own: runs with `/` |
-| **d** plugin name, only served | the brief's text *(proposed)* | on "Unknown skill": a skill's text, a prompt's text *(proposed)* | the Skill tool; see the first [open point](#open-points) | stays as typed |
+| **a** menu name | the brief's text | Claude Code's answer stands | not a link to open: put it on a first line | Claude Code's own: runs with ` (MCP)` |
+| **b** tool-style name | the brief's text | Claude Code's answer stands | the same | Claude Code's own: runs with `/` |
+| **c** address | the brief's text; from an installed plugin too | not a name: Claude Code's answer stands | read as a resource, or put on a first line | stays as typed |
+| **d** plugin name, installed | the brief's text | Claude Code loads it | the Skill tool | Claude Code's own: runs with `/` |
+| **d** plugin name, only served | the brief's text | on "Unknown skill": a skill's text, a prompt's text | the Skill tool; where a server is named like the plugin, see CC-5 | stays as typed |
 | `/<name>`, no plugin | stays as written | Claude Code loads it | the Skill tool | Claude Code's own |
 
 The mod changes no link in a text. In a served text the server may have written names as addresses already: skill names today, prompt names once the servers do that too.
@@ -116,13 +122,16 @@ This spec assumes neither. Where it holds, the reader needs no Skill call.
 **RULE-1.** *Refusal Stands Rule.* The mod must not answer a refused call, or reach the same brief by another route after a refusal.
 
 **RULE-2.** *Only Unknown Rule.* The mod may answer a Skill call only if the result is an error, no hook denied it, and its whole text is `Unknown skill: ` and the name
-that was called. Any other words are a refusal, words that Claude Code adds later included.
+that was called. Any other words are a refusal, words that Claude Code adds later included. So the message of CC-5 stands: an address avoids it.
 
 **RULE-3.** *Ask The Rules Rule.* Before it reads a brief for an agent, the mod must check the session's rules, since "Unknown skill" doesn't show a deny rule (CC-3) and
 its own calls pass them (CC-7). It must not hand over the brief if a deny rule covers its name in the Skill tool, `ReadMcpResourceTool`
-for a served brief, or the server of a brief that was found by name (`Skill(mcp__<server>__*)`, `mcp__<server>`).
+for a served brief, or the server of a brief that was found by name (`Skill(mcp__<server>__*)`, `mcp__<server>`). A rule may name a brief in another form than the first
+line does, so the mod must check a brief under all its names: plugin name, menu name and tool-style name, and for an installed brief those of the served brief of its name
+too.
 
-**RULE-4.** *Closed To The Model Rule.* The mod must not hand over a brief with `disable-model-invocation: true`, installed or served.
+**RULE-4.** *Closed To The Model Rule.* The mod must not hand over a brief with `disable-model-invocation: true`, installed or served. A server answers
+`?arguments=` without the front matter, so the plain address must be read first.
 
 **RULE-5.** *Nothing Runs Rule.* The mod must not run a shell line of a brief, and must not grant a tool that a brief names.
 
@@ -211,11 +220,11 @@ names them; otherwise it gets the text of a first line and can't open an address
 
 | ID | Part | Kind | Where |
 |---|---|---|---|
-| SYS-1 | first-line reader | functions: which form, which brief | `hooks/agents.ts`; `hooks/names.ts` *(proposed)* |
+| SYS-1 | first-line reader | functions: which form, which brief | `hooks/register.ts`, `hooks/names.ts` |
 | SYS-2 | hooks on `agent.spawn` and `session.send` | hooks | `hooks/register.ts` |
 | SYS-3 | Skill answer | hook on `tool.call` for Skill | `hooks/register.ts`, `hooks/skills.ts` |
-| SYS-4 | installed briefs | functions: a plugin's folder and its files | `hooks/installed.ts` *(proposed)* |
-| SYS-5 | renderer | function: a brief and arguments to text | `hooks/render.ts` *(proposed)* |
+| SYS-4 | installed briefs | functions: a plugin's folder and its files | `hooks/installed.ts` |
+| SYS-5 | renderer | function: a brief and arguments to text | `hooks/render.ts` |
 | SYS-6 | gate | function: may this name be handed over | `hooks/gate.ts` |
 | SYS-7 | agent loader | function `toSpec` | `hooks/agents.ts` |
 | SYS-8 | resource-uris | skill that tells agents all this | `skills/resource-uris/SKILL.md` |
@@ -230,47 +239,48 @@ names them; otherwise it gets the text of a first line and can't open an address
 
 **KBP-4.** *Refusals stand.* No refusal may be got round, by a first line, a Skill answer, `read_resource`, `list_resources` or a resource in a Bash command.
 If the verdict is "ask" by a rule, the first line must be handed on, so that Claude Code asks. "Ask" without a rule is what Claude Code says of any name it doesn't know,
-and of a command with `allowed-tools`, which is not granted here: the brief is handed over.\
+and of a command with `allowed-tools`, which is not granted here: the brief is handed over. If the mod itself fails on a first line that names a brief (CC-16), no
+agent starts and no message goes out. A settings hook on the Skill tool isn't asked (CC-7): a deny rule is the way to close a name.\
 Mismatch: a server that only `--disallowedTools` denies is not seen, so its skill is still served by name (tested, 0.11.1). The settings that a mod can read don't hold that
 rule.
 
-**KBP-5.** *(proposed)* *Installed brief.* A plugin name on a first line must reach the reader as the text of the installed command or skill. `${CLAUDE_PLUGIN_ROOT}`,
+**KBP-5.** *Installed brief.* A plugin name on a first line must reach the reader as the text of the installed command or skill. `${CLAUDE_PLUGIN_ROOT}`,
 `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PROJECT_DIR}` and `${CLAUDE_SESSION_ID}` are filled in, and other variables stay as written.
 
-**KBP-6.** *(proposed)* *Served by name.* A plugin name that is only served, a menu name and a tool-style name must find their brief through the prompt indexes, by the
+**KBP-6.** *Served by name.* A plugin name that is only served, a menu name and a tool-style name must find their brief through the prompt indexes, by the
 row's MCP name or address. A prompt of a server that gives it no address must be refused with that reason: a mod can't call `prompts/get`.
 
-**KBP-7.** *(proposed)* *Installed by address.* `prompt://<plugin>/<path>.md` must find `commands/<path>.md` of that installed plugin if no server has the address.
+**KBP-7.** *Installed by address.* `prompt://<plugin>/<path>.md` must find `commands/<path>.md` of that installed plugin if no server has the address.
 
-**KBP-8.** *(proposed)* *Arguments.* `/<plugin>:<name> docs/superpowers` must put `docs/superpowers` where `$ARGUMENTS` stands, or after the text if no placeholder takes
+**KBP-8.** *Arguments.* `/<plugin>:<name> docs/superpowers` must put `docs/superpowers` where `$ARGUMENTS` stands, or after the text if no placeholder takes
 it. With nothing given, the letters `$ARGUMENTS` must not reach the reader.
 
-**KBP-9.** *(proposed)* *Folder named.* The line before an installed brief must name the folder of its file, so that `../references/rules.md` opens from there.
+**KBP-9.** *Folder named.* The line before an installed brief must name the folder of its file, so that `../references/rules.md` opens from there.
 
-**KBP-10.** *(proposed)* *Includes.* A line that is only `@${CLAUDE_PLUGIN_ROOT}/…`, outside a fence and inside the plugin's folder, must be followed by that file's text,
+**KBP-10.** *Includes.* A line that is only `@${CLAUDE_PLUGIN_ROOT}/…`, outside a fence and inside the plugin's folder, must be followed by that file's text,
 one level deep. Any other `@` stays as written and is named: it would go from the session's folder. Without this, a launcher that only includes its brief would arrive
 empty.
 
-**KBP-11.** *(proposed)* *Shell lines.* A shell line must stay as written, not run, and be named as such.
+**KBP-11.** *Shell lines.* A shell line must stay as written, not run, and be named as such.
 
-**KBP-12.** *(proposed)* *Handing on.* If Claude Code has the name but the mod can't find its folder, or finds two, or the front matter table says so, the reader must get
+**KBP-12.** *Handing on.* If Claude Code has the name but the mod can't find its folder, or finds two, or the front matter table says so, the reader must get
 the first line as written and one line that says to load it with the Skill tool.
 
-**KBP-13.** *(proposed)* *Nothing found.* A name that nothing has must be refused in one line that names it and the servers that were asked. No agent starts. The mod must
-ask only servers that list the plugin or library; for an address whose library no server lists, those that list any `skill://` address.\
-Mismatch: the code asks every connected server, and gives each one's error.
+**KBP-13.** *Nothing found.* A name that nothing has must be refused in one line that names it and the servers that were asked. No agent starts. The mod must
+ask only servers that list the plugin or library; for an address whose library no server lists, those that list any `skill://` address,
+and every connected server only if no listing is known.
 
-**KBP-14.** *(proposed)* *Plain text.* A first line that RULE-9 calls text must reach the reader unchanged.
+**KBP-14.** *Plain text.* A first line that RULE-9 calls text must reach the reader unchanged.
 
-**KBP-15.** *(proposed)* *Same in a message.* A SendMessage must be treated as an Agent prompt is, and a refusal must come back as "not delivered" with the reason.
+**KBP-15.** *Same in a message.* A SendMessage must be treated as an Agent prompt is, and a refusal must come back as "not delivered" with the reason.
 
-**KBP-16.** *(proposed)* *Served prompt.* A Skill call that ends in "Unknown skill" for a plugin name must be answered with the served prompt of that name if there is no
+**KBP-16.** *Served prompt.* A Skill call that ends in "Unknown skill" for a plugin name must be answered with the served prompt of that name if there is no
 served skill, with its arguments and the same line before it. A menu name or tool-style name there must be left alone.
 
-**KBP-17.** *(proposed)* *Reader can't follow.* `/kb-agents` must list each served agent whose text or preloaded skills hold an address while its `tools` give it nothing to
-read one with.
+**KBP-17.** *Reader can't follow.* `/kb-agents` must list each served agent whose text or preloaded skills hold an address while its `tools` give it nothing to
+read one with, neither `ReadMcpResourceTool` nor Bash. Nothing is added to it (RULE-14).
 
-**KBP-18.** *(proposed)* *Said to agents.* The skill `resource-uris` and the README must say which forms work where, that `/<name>` without a plugin is left alone, and what
+**KBP-18.** *Said to agents.* The skill `resource-uris` and the README must say which forms work where, that `/<name>` without a plugin is left alone, and what
 happens to arguments.
 
 | ID | Requirement | Satisfied by | Verified by | Derived from | Status |
@@ -278,36 +288,18 @@ happens to arguments.
 | [KBP-1](#requirements) | Address | SYS-1, SYS-2 | `register.test.ts` (test) | RULE-9 | |
 | [KBP-2](#requirements) | Caller stays clear | SYS-2 | `register.test.ts`; auto mode, 2.1.332 (demonstration) | RULE-13 | |
 | [KBP-3](#requirements) | Served skill | SYS-3 | `register.test.ts`, `skills.test.ts` (test) | RULE-2, RULE-8 | |
-| [KBP-4](#requirements) | Refusals stand | SYS-6 | each deny rule against each route (test), and with `claude -p` (demonstration) | RULE-1 to RULE-4 | |
-| [KBP-5](#requirements) | Installed brief | SYS-1, SYS-4, SYS-5 | a throwaway plugin (test) | RULE-6, RULE-7 | *(proposed)* |
-| [KBP-6](#requirements) | Served by name | SYS-1 | direct and behind a gateway (test) | RULE-6, RULE-8 | *(proposed)* |
-| [KBP-7](#requirements) | Installed by address | SYS-1, SYS-4 | with and without a server that has it (test) | RULE-6 | *(proposed)* |
-| [KBP-8](#requirements) | Arguments | SYS-5 | every row of CC-10 (test) | RULE-10 | *(proposed)* |
-| [KBP-9](#requirements) | Folder named | SYS-5 | an agent opens a relative link (demonstration) | RULE-11 | *(proposed)* |
-| [KBP-10](#requirements) | Includes | SYS-4, SYS-5 | one level, a fence, a path that leaves the folder (test) | RULE-11 | *(proposed)* |
-| [KBP-11](#requirements) | Shell lines | SYS-5 | no process starts (test) | RULE-5 | *(proposed)* |
-| [KBP-12](#requirements) | Handing on | SYS-1, SYS-4 | a `--plugin-dir` plugin (demonstration) | RULE-8 | *(proposed)* |
-| [KBP-13](#requirements) | Nothing found | SYS-1, SYS-2 | the servers read are counted (test) | RULE-9 | *(proposed)* |
-| [KBP-14](#requirements) | Plain text | SYS-1 | the examples of RULE-9 (test) | RULE-9 | *(proposed)* |
-| [KBP-15](#requirements) | Same in a message | SYS-2 | each form in both places (test) | RULE-9 | *(proposed)* |
-| [KBP-16](#requirements) | Served prompt | SYS-3, SYS-5 | the skill's tests, for a prompt (test) | RULE-2, RULE-7 | *(proposed)* |
-| [KBP-17](#requirements) | Reader can't follow | SYS-7 | an agent with a planted address (test) | RULE-14 | *(proposed)* |
-| [KBP-18](#requirements) | Said to agents | SYS-8 | read against this spec (inspection) | — | *(proposed)* |
-
-## Open points
-
-Each is the maintainer's to decide. The plan has the questions with a recommendation.
-
-Unsettled: may the mod answer the message of CC-5? Where a server is named like a plugin, a followed plugin name gets that message and not "Unknown skill", so KBP-3 and
-KBP-16 never start. RULE-2 leaves it alone. The other reading is that the message is about a server's skills and hits a prompt only by its shape.
-
-Unsettled: does reading a served brief as a resource count as allowed where an administrator keeps servers' skills off? If only skills loaded as skills are meant, as CC-6
-reads, then first lines and addresses stay as they are. If any instructions from a server are meant, then KBP-1, KBP-3, KBP-6 and KBP-16 must stop there.
-
-Unsettled: does putting a menu name's or tool-style name's text on a first line come too near a refusal, since the same letters in a Skill call may be refused? The text is
-the one that its address gives.
-
-Unsettled: a settings hook on the Skill tool isn't asked when a first line is read (CC-7), so it can't stop an installed brief there.
-
-Unsettled: may the mod add `read_resource` to a served agent whose text holds an address and whose author didn't list it? It acts on nothing, but it reads every connected
-server.
+| [KBP-4](#requirements) | Refusals stand | SYS-6 | each deny rule against each form and route (test), and with `claude -p` (demonstration) | RULE-1 to RULE-4 | |
+| [KBP-5](#requirements) | Installed brief | SYS-1, SYS-4, SYS-5 | a throwaway plugin (test) | RULE-6, RULE-7 | |
+| [KBP-6](#requirements) | Served by name | SYS-1 | direct and behind a gateway (test) | RULE-6, RULE-8 | |
+| [KBP-7](#requirements) | Installed by address | SYS-1, SYS-4 | with and without a server that has it (test) | RULE-6 | |
+| [KBP-8](#requirements) | Arguments | SYS-5 | every row of CC-10 (test) | RULE-10 | |
+| [KBP-9](#requirements) | Folder named | SYS-5 | an agent opens a relative link (demonstration) | RULE-11 | |
+| [KBP-10](#requirements) | Includes | SYS-4, SYS-5 | one level, a fence, a path that leaves the folder (test) | RULE-11 | |
+| [KBP-11](#requirements) | Shell lines | SYS-5 | no process starts (test) | RULE-5 | |
+| [KBP-12](#requirements) | Handing on | SYS-1, SYS-4 | a `--plugin-dir` plugin (demonstration) | RULE-8 | |
+| [KBP-13](#requirements) | Nothing found | SYS-1, SYS-2 | the servers read are counted (test) | RULE-9 | |
+| [KBP-14](#requirements) | Plain text | SYS-1 | the examples of RULE-9 (test) | RULE-9 | |
+| [KBP-15](#requirements) | Same in a message | SYS-2 | each form in both places (test) | RULE-9 | |
+| [KBP-16](#requirements) | Served prompt | SYS-3, SYS-5 | the skill's tests, for a prompt (test) | RULE-2, RULE-7 | |
+| [KBP-17](#requirements) | Reader can't follow | SYS-7 | an agent with a planted address (test) | RULE-14 | |
+| [KBP-18](#requirements) | Said to agents | SYS-8 | read against this spec (inspection) | — | |

@@ -13,7 +13,7 @@ Tested 2.1.316 (`init` event of a `-p` run):
 |---|---|---|
 | `.claude/commands/<name>.md`, `.claude/skills/<name>/` | `/<name>` | `/new-app` |
 | A plugin's `commands/<name>.md` or `skills/<name>/` | `/<plugin>:<name>` | `/anthropic-skills:pdf` |
-| An MCP server's prompts | `/mcp__<server>__<prompt>` | `/mcp__kb__superpowers_review` |
+| An MCP server's prompts | `/<server>:<prompt> (MCP)` in the menu; `/mcp__<server>__<prompt>` runs it too (tested 2.1.358). Under `-p` the first needs its ` (MCP)` | `/kb:superpowers_review (MCP)` |
 
 A user-invocable skill is a slash command too: the `skills` list and
 `slash_commands` overlap.
@@ -40,6 +40,9 @@ Open an incident for $app at severity $severity.
 | `$name` | A name from `arguments:`, by position |
 | none in the body | The text is appended as `ARGUMENTS: <text>` |
 
+Not given (tested 2.1.358): `$ARGUMENTS` and a declared `$name` become empty, `$1` and `$ARGUMENTS[1]` stay as
+letters. `\$0` is a plain `$0`. When a person types a command, the lines after the first are arguments too.
+
 - `description` is what the menu shows and what the model matches on.
   `disable-model-invocation: true` makes it person-only; `user-invocable: false`
   model-only.
@@ -52,11 +55,13 @@ Open an incident for $app at severity $severity.
   over MCP, or synced, they stay plain text: nothing fetched is
   executed.
 - `context: fork` runs it in a subagent (`agent:` picks which).
+- **One name for a command and a skill of one plugin:** both are listed, and the Skill tool runs the command
+  (tested 2.1.358). In `.claude/` it is the skill (docs). Give them different names.
 
 ## Prompts served over MCP
 
 An MCP server can serve prompts (`prompts/list`, `prompts/get`). Claude Code
-lists them as `/mcp__<server>__<prompt>` and asks for the arguments.
+lists them as `/<server>:<prompt> (MCP)` and asks for the arguments.
 
 | Thing | What to know |
 |---|---|
@@ -69,6 +74,21 @@ lists them as `/mcp__<server>__<prompt>` and asks for the arguments.
 
 kubed-io/mcp-kb serves the same file whether it is a Claude command, a Copilot
 `.prompt.md` or its own dialect. Its wiki page *Prompts* has the details.
+
+## A prompt that leads to another
+
+A slash command is for people: at the start of an Agent prompt or a `SendMessage` it arrives as letters (tested
+2.1.358). [kb-agents](https://github.com/kubed-io/talent-show/tree/main/plugins/kb-agents) puts the text there for
+each name of a prompt, a command or a skill. What works where is in [its spec](https://github.com/kubed-io/talent-show/blob/main/docs/superpowers/specs/kb-agents/spec.md), whose
+advices for authors come down to this:
+
+- A brief for a person and for agents: `commands/<name>.md`. It has every kind of name. A file in `prompts/` has none
+  when installed: keep it for text that a command includes (ADV-1).
+- A command and a skill of one plugin: different names (ADV-2).
+- Link another brief by its plugin name, `[style](drawio:style)`, and the plugin's own files with
+  `${CLAUDE_PLUGIN_ROOT}/…`. A relative link breaks when the command is served (ADV-3).
+- An agent's `tools`: what its next step needs, `Agent` to hand a brief on, `Skill` or `ReadMcpResourceTool` to read
+  one (ADV-4).
 
 ## Prompt or skill?
 

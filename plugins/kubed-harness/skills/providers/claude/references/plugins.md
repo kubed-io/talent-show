@@ -90,7 +90,9 @@ the model through kb-agents exactly as kb served it.
 ### A name no installed plugin has
 
 The Skill tool answers a name it doesn't know with an error, `Unknown skill: <name>`
-(**tested** 2.1.341). kb-agents 0.9 answers such a call itself when a connected server serves
+(**tested** 2.1.341). It says so before it looks at the permission rules, so a denied name gets the same
+words (**tested** 2.1.358): whoever answers in its place must check the rules. kb-agents answers such a
+call itself, with a prompt too since 0.12, when a connected server serves
 `…/<plugin>/<skill>/SKILL.md`: the plugin as a library of its own or as a folder in another,
 the plugin's own library first. The call's result must keep the Skill tool's shape (`success`,
 `commandName`, `status: 'inline'`, `fromMcpServer: true`; a bare string was refused as "does
