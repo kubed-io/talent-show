@@ -1275,6 +1275,9 @@ const BETA: Record<string, Served> = {
       'skill://beta/style/references/more.md': '# SERVED more',
       'prompt://beta/one.md': '---\ndescription: One\n---\nSERVED one.',
       'prompt://beta/closed.md': '---\ndisable-model-invocation: true\n---\nSERVED closed.',
+      // As a server answers `?arguments=`: rendered, so without its front matter.
+      'prompt://beta/one.md?arguments=%7B%7D': 'RENDERED one.',
+      'prompt://beta/closed.md?arguments=%7B%7D': 'RENDERED closed.',
       'agent://beta/_index.json': JSON.stringify([
         {
           name: 'beta_helper',
@@ -1451,4 +1454,14 @@ test('a served brief that its author closed to the model is refused', OPTIONS, a
   expect(await r.message('prompt://beta/closed.md')).toBe(`kb-agents didn't hand over prompt://beta/closed.md: ${why}`)
   expect(await r.skill('beta:closed')).toBe(`kb-agents didn't load beta:closed: ${why}`)
   expect(r.specs[0].prompt).toContain(`Your closed skill isn't loaded: ${why}.`)
+})
+
+test("an address with the server's own arguments is still closed by its front matter", OPTIONS, async ($, on) => {
+  const r = await routes($, on, {})
+  expect(await r.first('prompt://beta/one.md?arguments=%7B%7D\nGo.')).toContain('RENDERED one.\n\nGo.')
+  const why = 'its disable-model-invocation keeps it for a person'
+  const uri = 'prompt://beta/closed.md?arguments=%7B%7D'
+  expect(await r.first(uri)).toBe(`kb-agents didn't hand over ${uri}: ${why}`)
+  expect(await r.message(uri)).toBe(`kb-agents didn't hand over ${uri}: ${why}`)
+  expect(r.reads.filter(x => x.includes('closed.md?'))).toEqual([])
 })

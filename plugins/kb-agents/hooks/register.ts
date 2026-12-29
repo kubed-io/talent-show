@@ -659,6 +659,17 @@ async function fetchResource($: any, uri: string): Promise<{ text: string; via: 
   throw new Error(problems.length ? problems.join('; ') : 'no connected server serves it')
 }
 
+const closed = () => new Refused({ kind: 'deny', why: CLOSED })
+
+// A brief's text at its address, unless its author closed it to the model. With `?arguments=` a
+// server answers the rendered text, without the front matter that says so: the file is read first.
+async function readBrief($: any, server: string, uri: string): Promise<string> {
+  const plain = uri.replace(/[?#].*$/, '')
+  const file = await readResource($, server, plain)
+  if (closedToModel(file)) throw closed()
+  return plain === uri ? file : await readResource($, server, uri)
+}
+
 // A prompt:// URI's text, from the servers whose listing serves its namespace, else those that
 // served agents, else every connected one.
 async function readPrompt($: any, ref: PromptRef): Promise<string> {
@@ -666,7 +677,7 @@ async function readPrompt($: any, ref: PromptRef): Promise<string> {
   const problems: string[] = []
   for (const server of new Set([...listed, ...agentServers(), ...connected])) {
     try {
-      return await readResource($, server, ref.uri)
+      return await readBrief($, server, ref.uri)
     } catch (err) {
       if (err instanceof Refused) throw err
       problems.push((err as Error).message)
@@ -679,9 +690,7 @@ async function readPrompt($: any, ref: PromptRef): Promise<string> {
 // asks for a person, the line goes on as written: the agent's own call is one Claude Code can ask about.
 async function handOver($: any, ref: PromptRef): Promise<{ text: string } | { refused: string }> {
   try {
-    const served = await readPrompt($, ref)
-    if (closedToModel(served)) return { refused: `kb-agents didn't hand over ${ref.uri}: ${CLOSED}` }
-    return { text: expandedPrompt(ref.uri, served, ref.rest) }
+    return { text: expandedPrompt(ref.uri, await readPrompt($, ref), ref.rest) }
   } catch (err) {
     if (!(err instanceof Refused)) return { refused: `kb-agents couldn't read ${ref.uri}: ${(err as Error).message}` }
     if (err.refusal.kind === 'ask') return { text: handedOn(ref, err.refusal) }
