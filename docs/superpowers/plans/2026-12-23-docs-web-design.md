@@ -45,7 +45,7 @@ their own and links to `coding:yaml` for YAML itself. A future krm-py skill woul
    Each model has a Markdown shape grounded in its OMG specification, cited to the clause and
    page.
 3. **A reconciler** that takes an existing superpowers folder (stale, contradictory, full of
-   history) to that shape, and calls `drawio:reconcile` to bring its diagram along.
+   history) to that shape, and calls `drawio:reconcile-diagram` to bring its diagram along.
 4. **Links both ways.** Every skill that plays a part links to the next one, in the `plugin:skill`
    form, and a path rule points any agent touching `docs/superpowers/**` at the way in.
 5. **A check** that keeps a folder honest: IDs defined once, every link and cited ID resolves,
@@ -194,7 +194,7 @@ The way into the web. It owns what no single modelling standard owns, and links 
   draws; BPMN DI's one-shape-one-element rule backs this. A spec's "Drawn" columns are checked
   against it, never matched by label.
 - **Links out**, each with a line on when to follow it: the four modeling skills, `drawio:editor`
-  and `drawio:reconcile`, superpowers' brainstorming and writing-plans, ultrapowers' own
+  and `drawio:reconcile-diagram`, superpowers' brainstorming and writing-plans, ultrapowers' own
   natural-writing and docs-round.
 
 Its `scripts/check.py` is decision 7.
@@ -203,7 +203,7 @@ Its `scripts/check.py` is decision 7.
 
 A command (and so a kb prompt), run by Dr K or by any agent, in a session or a flow turn alike.
 It takes a superpowers folder, or one area of it, from stale and contradictory to model-shaped. It
-is one level above `drawio:reconcile`, which it calls. Its steps are the agent flow's run, each
+is one level above `drawio:reconcile-diagram`, which it calls. Its steps are the agent flow's run, each
 naming the skill that helps:
 
 | Step | Skills | What it produces |
@@ -214,7 +214,7 @@ naming the skill that helps:
 | 4. Vocabulary and rules first; start the notes file | `modeling:sbvr` | terms defined once, word clashes in "Other designations", rules typed and named with "Mismatch: the code …" under them, and the notes file `.superpowers/reconcile/notes.md` with their old→new ID maps |
 | 5. The other model files, in parallel, each written as intended with the code noted | `modeling:bpmn`, `modeling:uml`, `modeling:sysml`, `superpowers:dispatching-parallel-agents` | each file and its ID map; its mismatches, unsettled questions, spec gaps and diagram changes appended to the notes file; the check green before it reports |
 | 6. The requirements table, and a pass for contradictions between files | `modeling:sysml` | every ID, its satisfier and verifier, built or *(proposed)*; each contradiction between files fixed, or listed as unsettled |
-| 7. The diagram, fed by the notes file's diagram changes | `drawio:reconcile` | pages redrawn from the spec, cells carrying `spec` |
+| 7. The diagram, fed by the notes file's diagram changes | `drawio:reconcile-diagram` | pages redrawn from the spec, cells carrying `spec` |
 | 8. The living plan, from the notes file | `superpowers:writing-plans`, model-docs' plan shape | proposed requirements in the use case's order, mismatches as tasks, gaps, decisions to revisit, a log |
 | 9. The sweep | `ultrapowers:natural-writing` | old IDs rewritten through the maps. An old ID with no counterpart loses the ID and keeps its prose. The behaviour it described is reported as "code behaviour no requirement covers", for the plan; no requirement is invented. Overtaken docs deleted, history moved to plans/ with a History header; code comments say why |
 | 10. The check | `ultrapowers:model-docs` check script with `--cite` over plans, code and READMEs; `drawio:xml` check.py | green, with labels settled after the diagram |

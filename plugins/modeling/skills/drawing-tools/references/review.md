@@ -14,3 +14,5 @@ Then report, worst first, in three lists that stay apart:
 - **Could not tell:** what nobody can see from here, and who would know.
 
 Name each shape by its label and where it sits. Nothing from somebody's drawing goes to another person or tool, and an exported picture is still theirs: don't commit it.
+
+Does the drawing need to change? [Whose is it?](../SKILL.md#whose-is-it) comes first: somebody else's gets this report, and the user may want one of their own beside it.

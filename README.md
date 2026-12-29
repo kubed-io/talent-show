@@ -26,9 +26,10 @@ the diagram you have open: one new box, one re-pointed arrow, while you watch. N
 - **Hand off the whole diagram.** `/drawio:draw`, `edit`, `tidy`, `style` and `review` run the
   `drawio:diagrammer` subagent on a brief, so its tool calls stay out of your conversation and you
   get a few lines back. The same briefs are prompts an agent can hand to the diagrammer itself.
-- **Catch up with the docs.** `/drawio:reconcile` reads a diagram as words, lists what the docs it
+- **Catch up with the docs.** `/drawio:reconcile-diagram` reads your diagram as words, lists what the docs it
   depicts now say differently, page by page, and once you confirm the list, has the diagrammer
-  change each page.
+  change each page. A diagram somebody else made is left alone: you get the list, and an offer to
+  draw your own.
 - **Small edits, small bills.** It reads only the cells it needs, looks at the page as a picture,
   and skips the editor's traps (an import that wipes the page, an export path on someone else's
   disk, a save that didn't land).
