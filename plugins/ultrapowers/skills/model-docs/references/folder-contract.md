@@ -67,7 +67,7 @@ Each kind of fact has one owner. Every other place links to the owner's ID and n
 - Code identifiers sit in the vocabulary's "In the code" column, never among the synonyms.
 - Statements only: no dates, no issue numbers, no "used to". History lives in the plan.
 - A change to this folder is done when the check prints `ok`:
-  `python3 <model-docs>/scripts/check.py <this folder> --diagram <file>.drawio`.
+  `python3 <model-docs>/scripts/check.py <this folder> --diagram <file>`.
 ````
 
 ## Filling it in

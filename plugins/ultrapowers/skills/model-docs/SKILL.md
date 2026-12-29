@@ -98,7 +98,8 @@ whether a check passed.
 ## Diagrams point at the spec
 
 The diagram lives beside the spec, in its folder. A cell's `spec` data property names the one ID
-it draws: `PROC-3`. The cell is the source; a "Drawn:" entry is the reverse link, naming the page
+it draws: `PROC-3`. Where another tool keeps it is on that tool's page in
+[drawing-tools](modeling:drawing-tools), under *Carry IDs*. The cell is the source; a "Drawn:" entry is the reverse link, naming the page
 and the cell's id, never a label alone, and checked against the cells.
 A term has no ID, so its cell carries no `spec`; its Drawn still names the page and the cell's id.
 
@@ -106,9 +107,9 @@ BPMN DI backs this: each shape references exactly one model element, and an elem
 most once per diagram (BPMN 2.0.2 §12.2.1, [p. 398][b-398]). UML DI does the same with
 `modelElement` (UML 2.5.1 B.2.2, [p. 730][u-730]).
 
-The drawio [draw](drawio:draw) and [edit](drawio:edit) briefs set `spec` on each cell whose ID a
-task gives, and [reconcile-diagram](drawio:reconcile-diagram) finds drift by these IDs before it falls back to
-labels.
+Hand the drawing to the [diagrammer](modeling:diagrammer), which works in the tool your workspace uses. Its
+briefs [new-drawing](modeling:new-drawing) and [edit-drawing](modeling:edit-drawing) put in the IDs that the task gives, and
+[reconcile-diagram](modeling:reconcile-diagram) finds drift by them before it falls back to labels.
 
 ## The living plan
 
@@ -136,12 +137,12 @@ and the wiki, and its claims ledger cites the spec's IDs.
 The check script ships beside this skill. From this skill's folder:
 
 ```sh
-python3 scripts/check.py <spec folder> [--diagram <file.drawio>] [--cite <path>...] [--drawn] [--labels]
+python3 scripts/check.py <spec folder> [--diagram <file>]... [--cite <path>...] [--drawn] [--labels]
 ```
 
 It prints one line per problem and exits 1, or prints `ok`. It fails when an ID is defined twice,
-a cited ID or a relative link resolves nowhere, a reference link has no definition, a cell's `spec` names an unknown ID, or a
-requirement not marked *(proposed)* lacks a satisfier or a verifier. It warns, and still passes:
+a cited ID or a relative link resolves nowhere, a reference link has no definition, a cell's `spec` names an unknown ID or an
+element that a text drawing no longer has, or a requirement not marked *(proposed)* lacks a satisfier or a verifier. It warns, and still passes:
 
 - on a behavioural rule without *must*, *must not*, *may … only*, *it is obligatory that* or *it
   is prohibited that*; never on an advice;
@@ -152,10 +153,13 @@ requirement not marked *(proposed)* lacks a satisfier or a verifier. It warns, a
 
 Its options:
 
+- `--diagram` takes a `.drawio` file, Mermaid (`.mmd`), PlantUML (`.puml`), or a Markdown page with
+  blocks of those two. Give it once for each file: a "Drawn" ID may be in any of them.
 - `--cite` names other places whose citations of the spec's IDs must resolve: plans, code,
   READMEs. That is how a sweep is proven.
 - `--drawn` lists each diagram page's cells with their labels and `spec` IDs, for a reconcile to
-  read; `--labels` lists every label. Both need `--diagram`.
+  read; `--labels` lists every label. Both need `--diagram`. Of a text drawing they show the
+  elements that carry an ID; the rest is there to read.
 - A cited ID counts only when the folder uses its prefix, so `HTTP-2` in prose is left alone. A
   "Drawn" entry is checked only with `--diagram`, and "not yet" says nothing is drawn.
 
@@ -169,8 +173,8 @@ Run it before a change to a spec folder is called done.
 | [bpmn](modeling:bpmn) | you write a process or an exchange between parties |
 | [uml](modeling:uml) | you write a state machine, or a sequence for an exchange |
 | [sysml](modeling:sysml) | you write the system, the requirements table, a trace matrix or a full viewpoint header |
-| [editor](drawio:editor) | you are about to touch the diagram in a live draw.io editor |
-| [reconcile-diagram](drawio:reconcile-diagram) | the diagram is ours and no longer matches the spec |
+| [drawing-tools](modeling:drawing-tools) | you draw something of the spec: which tool, and how it carries an ID |
+| [reconcile-diagram](modeling:reconcile-diagram) | the diagram may no longer match the spec |
 | [brainstorming](superpowers:brainstorming) | there is no spec yet, and what to build is still open |
 | [writing-plans](superpowers:writing-plans) | you write any plan; the living plan above overlays it |
 | [ask-workspace](ultrapowers:ask-workspace) | a fact for the spec is somewhere in the code or in another repository |

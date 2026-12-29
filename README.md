@@ -26,11 +26,8 @@ the diagram you have open: one new box, one re-pointed arrow, while you watch. N
 - **Hand off the whole diagram.** `/drawio:draw`, `edit`, `tidy`, `style` and `review` run the
   `drawio:diagrammer` subagent on a brief, so its tool calls stay out of your conversation and you
   get a few lines back. The same briefs are prompts an agent can hand to the diagrammer itself.
-  It draws in draw.io first, and can also work in [Lucid](https://lucid.co), in a document you give it or a new one where your workspace says.
-- **Catch up with the docs.** `/drawio:reconcile-diagram` reads your diagram as words, lists what the docs it
-  depicts now say differently, page by page, and once you confirm the list, has the diagrammer
-  change each page. A diagram somebody else made is left alone: you get the list, and an offer to
-  draw your own.
+  Another tool, or a diagram that has drifted from its docs? That is the
+  [modeling](https://github.com/kubed-io/talent-show/tree/main/plugins/modeling) plugin's diagrammer.
 - **Small edits, small bills.** It reads only the cells it needs, looks at the page as a picture,
   and skips the editor's traps (an import that wipes the page, an export path on someone else's
   disk, a save that didn't land).
@@ -80,6 +77,11 @@ checked against its specification.
   finds the tool your workspace uses: draw.io, [Lucid](https://lucid.co),
   [Mermaid](https://mermaid.js.org) or [PlantUML](https://plantuml.com). One set of
   rules for the model and the look serves them all, for cloud accounts and networks too.
+- **An agent that draws.** `/modeling:new-drawing`, `edit-drawing`, `tidy-drawing`, `style-drawing` and
+  `review-drawing` hand the job to the `modeling:diagrammer` subagent, and you get a few lines back.
+- **Is the diagram still true?** `/modeling:reconcile-diagram` lists what the docs now say differently, and
+  changes nothing. Tell it which items to mend, and it does, if the diagram is yours. Somebody
+  else's stays as it is, and you get an offer to draw your own.
 
 [`plugins/modeling`](https://github.com/kubed-io/talent-show/tree/main/plugins/modeling/skills)
 

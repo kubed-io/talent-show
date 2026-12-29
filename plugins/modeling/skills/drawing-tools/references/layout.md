@@ -23,6 +23,8 @@ Where things go, in any tool. In a tool that places the shapes itself, you steer
 ## Lines
 
 - A line must not cross a shape that it doesn't connect. It looks like a stop on the way.
+- A name that stands below or beside its shape is part of it: no line runs over it.
+- A line's label stands clear of every border, not on one.
 - Both ends are attached to shapes.
 - One meaning for each line style and arrowhead. Two directions that differ are two arrows.
 - Every way out of a decision has a label.
@@ -34,7 +36,7 @@ Look at the finished picture at the size its reader gets:
 
 - [ ] Does it answer the question in its title? Can the main path be followed without help?
 - [ ] Is every element and relation of the model there, by name?
-- [ ] Does a line cross a shape or a label? Is a line loose at one end?
+- [ ] Does a line cross a shape, a name or a label? Does a label sit on a border? Is a line loose at one end, or does it only touch?
 - [ ] Is a shape without a name, in two boxes, or over the edge of one?
 - [ ] Is text cut off, tiny, broken over three lines, or on top of something?
 - [ ] Is a colour, a dash or an arrow there that nothing explains?
