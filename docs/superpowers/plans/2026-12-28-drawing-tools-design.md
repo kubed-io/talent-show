@@ -21,7 +21,8 @@ there. So the split is by that line, and not by tool.
 ```text
 modeling/
   agents/diagrammer.md          draws in whatever tool is there
-  prompts/, commands/           draw, edit, tidy, style, review, reconcile
+  commands/                     draw, edit-drawing, tidy-drawing, style-drawing, review-drawing, reconcile-diagram
+  rules/drawing.md              for drawing files: three links
   skills/
     bpmn/ sbvr/ uml/ sysml/     what a diagram means (as today)
     drawing-tools/
@@ -34,6 +35,7 @@ modeling/
         infrastructure.md       accounts, networks, clusters and apps, drawn one way
         spec-ids.md             how a shape carries the ID of what it draws
         review.md               what to look for in a finished drawing
+        ownership.md            whose a drawing is, and where a new one goes
       drawio/  lucid/  mermaid/  plantuml/      a sub-skill each
 drawio/                         what is left: the small agent, its prompts, its rule
 ```
@@ -125,9 +127,9 @@ by what is connected.
 - **No stand-ins for the old names.** After the move, `drawio:style` and its like are gone, and every link in this repository moves in the same
   change. A stub skill for each would sit in the listing of every session. *Cost:* a link from outside breaks, so the changelog has the table of old and new.
 - **The draw.io plugin stays, small.** Its library has a gateway of its own beside the live editor. It keeps its prompts under their names. Its own
-  `diagrammer` goes once kb-agents loads the agents of included plugins.
+  `diagrammer` goes once kb-agents loads the agents of included plugins. It does now, so that is release 3's to do.
 - **New prompts have names of their own.** `modeling`'s prompts say what they are about, such as `review-drawing`, so they never clash with another plugin's `review` in
-  one library. *Cost:* the draw.io prompts keep their short names, so for draw.io there are two ways in.
+  one library. `draw` is the exception: the draw.io plugin has one too, so the later of the two is served as `draw@<plugin>`, until release 3 folds them together. *Cost:* the draw.io prompts keep their short names, so for draw.io there are two ways in.
 - **Where a vendor teaches its tool, we only point there** (Dr K). Lucid's server serves 11 guides and documents its own script calls, and Lucid publishes
   [18 skills](https://github.com/lucidsoftware/lucid-mcp-server) besides. So `lucid/` is one short page: read the server's `lucid://skills/readme` first, which guide for which kind, and the few things
   that are ours. We don't serve, pin or copy Lucid's skills. *Cost:* the link goes one way, since a third party won't link back to us.
@@ -146,7 +148,7 @@ by what is connected.
 
 | Question | Answer | How we know |
 |---|---|---|
-| Can a Lucid shape hold a spec ID? | It has shape data fields that a script can add, set and read | Lucid's script documentation (`formulas`). **Not tried on a document yet** |
+| Can a Lucid shape hold a spec ID? | Yes: a data field, on a shape, a line or the page. It stays through edits and a new script, and one call reads them all. A copy carries the same ID. `fetch` doesn't show the field, so a drawing list must come from a script | Tried on a test document, 2026-12-28 |
 | Does Lucid have the notations' own symbols? | BPMN with a check of its rules; UML class, use case, state, sequence, component and deployment | The same documentation (`bpmn`, `uml`). SysML is not there |
 | Can a tool take another's text? | Lucid keeps a Mermaid block with its source; draw.io imports Mermaid | Lucid's documentation; the draw.io editor skill |
 | Does Lucid's plugin cover SysML, or IDs that tie a shape to a spec? | No word of SysML in its skills. It keeps a drawing in step with a source by a note on the page with the source's version, not by an ID on each shape | Its files, searched and partly read; not run |

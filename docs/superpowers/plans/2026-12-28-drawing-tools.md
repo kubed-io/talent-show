@@ -61,9 +61,9 @@ the tool's name, lists the elements and relations. A script compares the list wi
 
 **Makes true:** the ground for DRW-3. **Needs:** Dr K's yes to one blank Lucid document.
 
-- [ ] Lucid: add the field `spec` to a shape by script. Read it back in a new script, after a copy of the shape and after an edit of its text. See whether `fetch` shows it. Find out whether all IDs of a page can be read in one call.
+- [x] Lucid: add the field `spec` to a shape by script. Read it back in a new script, after a copy of the shape and after an edit of its text. See whether `fetch` shows it. Find out whether all IDs of a page can be read in one call.
 - [ ] Mermaid and PlantUML: try a comment line per element, `spec: <name> = PROC-3`, in each kind. It must not change the picture. Then see what is left of it after an import into Lucid and into draw.io.
-- [ ] Write the answers into the design's table. If Lucid can't keep the field, the replacement is a table of shape and ID in the docs, and DRW-3 says so.
+- [x] Write the answers into the design's table. If Lucid can't keep the field, the replacement is a table of shape and ID in the docs, and DRW-3 says so.
 
 ## Task 2: research, per tool
 
@@ -98,8 +98,10 @@ whole, and the question becomes what a model still gets wrong *with* them. Then 
 
 **Makes true:** SYS-5, DRW-10, and DRW-7 and DRW-8 for Lucid.
 
-- [ ] One short page under the seven headings, mostly links: the server's own guides and documentation, and only what they leave out (the spec ID, our look, SysML, care with other people's documents).
-- [ ] How to save the page as a drawing list. The spec's check takes that list as `--diagram`, beside a `.drawio` file (DRW-3 for Lucid), and names false stops, shapes without a name and shapes in two containers (DRW-10).
+- [x] One short page under the seven headings, mostly links: the server's own guides and documentation, and only what they leave out (the spec ID, our look, SysML, care with other people's documents).
+- [ ] **Decide the list's form first.** The design names what it holds, and no file can be written or read from that alone. Missing: the names of the keys, how pages are
+  told apart, whether a line is an entry of its own (it can carry an ID and hang loose at one end), and in which coordinates the places are when a tool gives them within a box.
+- [ ] How to save the page as a drawing list, from a script: `fetch` shows no IDs, and drops loose lines. The spec's check takes that list as `--diagram`, beside a `.drawio` file (DRW-3 for Lucid), and names false stops, shapes without a name and shapes in two containers (DRW-10).
 - [ ] A case that edits an existing page: add one thing, and everything else must be as it was.
 - [ ] Runs with the server alone, and with the server and our page. A line that changes nothing goes.
 
@@ -114,11 +116,12 @@ whole, and the question becomes what a model still gets wrong *with* them. Then 
 
 **Makes true:** SYS-8, SYS-9, DRW-1, DRW-2, DRW-4, DRW-6, DRW-9.
 
-- [ ] The briefs without a tool's name: "open, change, look, save", and the tool skill says how. Each is named for its object: `draw`, `edit-drawing`, `tidy-drawing`, `style-drawing`, `review-drawing`. The last, `reconcile-diagram`, moves here from the drawio plugin with its name.
-- [ ] `modeling:diagrammer` preloads `drawing-tools`. The draw.io plugin's own agent stays as it is.
-- [ ] `reconcile-diagram` in two halves for any tool: report what is out of date (DRW-9), and stop there unless the person says to go on. Only the user's own drawing, tied to its docs, gets the second half; for somebody else's, offer one of our own beside it.
-- [ ] The router finds the workspace's tool under `## Diagrams` in its `AGENTS.md` (RULE-14).
-- [ ] A draw and an edit in draw.io, in Lucid and with neither.
+- [x] The briefs without a tool's name: "open, change, look, save", and the tool skill says how. Each is named for its object: `draw`, `edit-drawing`, `tidy-drawing`, `style-drawing`, `review-drawing`. The last, `reconcile-diagram`, moves here from the drawio plugin with its name.
+- [x] `modeling:diagrammer` preloads `drawing-tools`. The draw.io plugin's own agent goes back to draw.io alone.
+- [x] `reconcile-diagram` in two halves for any tool: report what is out of date (DRW-9), and stop there unless the person says to go on. Only the user's own drawing, tied to its docs, gets the second half; for somebody else's, offer one of our own beside it.
+- [x] The router finds the workspace's tool under `## Diagrams` in its `AGENTS.md` (RULE-14).
+- [x] A draw and an edit in a `.drawio` file and in Mermaid.
+- [ ] The same in Lucid, in the test document, and in a live draw.io editor.
 - [ ] The second test again, with the skills. Dr K sees the four drawings of each model side by side.
 - [ ] Served by a local mcp-kb in both libraries, and installed. Then the pull request.
 
@@ -126,11 +129,11 @@ whole, and the question becomes what a model still gets wrong *with* them. Then 
 
 **Makes true:** DRW-11, DRW-12. **Files:** `plugins/kb-agents/hooks/`, `plugins/ultrapowers`, `plugins/modeling/rules/`.
 
-- [ ] kb-agents loads the agents of a library's included plugins, as it walks down for rules. The same agent from two libraries is loaded once. A test first for each.
-- [ ] The same rule from two libraries is applied once. The test uses what happened: one plugin on its own and inside another. The rows of a rule don't name its plugin, as an agent's do: if kb-agents can't tell without it, that is an issue for mcp-kb.
+- [x] kb-agents loads the agents of a library's included plugins, as it walks down for rules. The same agent from two libraries is loaded once. A test first for each.
+- [x] The same rule from two libraries is applied once. The test uses what happened: one plugin on its own and inside another. The rows of a rule don't name its plugin, as an agent's do: if kb-agents can't tell without it, that is an issue for mcp-kb.
 - [ ] A test of rules end to end, on a local mcp-kb and a real session: an always-on rule, one for a file type, and one from an included plugin. Each comes once, its links open, and it comes again after a compaction.
-- [ ] A `drawing` rule in `modeling`, for drawing files: three lines, each a link to a skill or a prompt.
-- [ ] `ultrapowers`: `reconcile-docs` and `model-docs` hand their drawing to `modeling`'s agent and briefs, by name.
+- [x] A `drawing` rule in `modeling`, for drawing files: three lines, each a link to a skill or a prompt.
+- [x] `ultrapowers`: `reconcile-docs` and `model-docs` hand their drawing to `modeling`'s agent and briefs, by name.
 - [ ] What the main session sees at its start, counted in words before and after. It must not grow by more than the new agent's line and the prompts' lines.
 
 ## Task 8: draw.io moves in
@@ -148,8 +151,9 @@ whole, and the question becomes what a model still gets wrong *with* them. Then 
 
 **Makes true:** DRW-3.
 
-- [ ] `check.py --diagram` takes a Mermaid and a PlantUML file, beside `.drawio` and a drawing list.
-- [ ] `reconcile` works from the IDs in any of them.
+- [x] `check.py --diagram` takes a Mermaid and a PlantUML file, or Markdown with blocks of them, beside `.drawio`.
+- [ ] It takes a drawing list, once task 5 has settled its form.
+- [x] `reconcile-diagram` works from the IDs in any of them.
 
 ## Task 10: what the servers must change
 
@@ -163,13 +167,19 @@ Not in this repository, and each needs Dr K's word:
 
 | Before | Question | Recommendation |
 |---|---|---|
-| Task 1 | May the runs use one blank Lucid document in your account? | Yes: one, with a name that says what it is |
 | Task 4 | How do you want infrastructure drawn: what is a box, what groups what, which way does it flow? | We draft it from one drawing of yours that you like, with the names changed |
 | Task 6 | Where do your Mermaid and PlantUML diagrams get shown? | It decides which renderer is the reference |
 | Task 8 | May the old draw.io skill names go, with no stubs? | Yes: a stub costs every session something |
 
+Answered: the runs may use one blank Lucid document. It is there, named as a test that is safe to delete, and its pages wait for Dr K to look at them.
+
 ## Log
 
+- 2026-12-28: the diagrammer, its six briefs, the drawing rule and task 9 are built, in 20 runs of `claude -p`. **Overtaken in this plan:** task 7b's first two points were built in
+  kb-agents meanwhile; a brief needs no file in `prompts/`, since a command has every form of its name; `reconcile-docs` and `model-docs` led to draw.io's `reconcile-diagram`, which is now
+  `modeling`'s; "whose is it" and "where a new one goes" were in the router, and have a page of their own, `ownership.md`, since the router had grown past 700 words.
+  **Decided on the way:** a brief is a command with `context: fork`, so a typed one runs outside the conversation. On an agent's first line that key is ignored, and the text says who does the work.
+- 2026-12-28: a Lucid trial on the test document, 58 calls. The page, `layout.md` and `review.md` have its facts. A script reaches further than its document, so the diagrammer's own text forbids it.
 - 2026-12-28: first real use, on somebody's Lucid drawing, reading only. A fresh agent named both false stops, kept "could not tell" apart, and nothing it said that was checked was wrong. From it: a way for reading alone, today or planned, the date of the last change, and care with the exported picture (0.3.1).
 - 2026-12-28: after the trial's pictures, arrows say who calls in every tool unless the question is about data, and the draw.io page encourages the provider's icons, which its first text had scared the runs away from. Drawn again in draw.io and Mermaid: the same page in both.
 - 2026-12-28: release 1 is built: the router, the tool pages, look, layout and infrastructure, and the notations' links. Task 4's moves out of `drawio:style`,
