@@ -26,7 +26,7 @@ the diagram you have open: one new box, one re-pointed arrow, while you watch. N
 - **Hand off the whole diagram.** `/drawio:draw`, `edit`, `tidy`, `style` and `review` run the
   `drawio:diagrammer` subagent on a brief, so its tool calls stay out of your conversation and you
   get a few lines back. The same briefs are prompts an agent can hand to the diagrammer itself.
-  It draws in draw.io first, and can also work in a [Lucid](https://lucid.co) document you give it.
+  It draws in draw.io first, and can also work in [Lucid](https://lucid.co), in a document you give it or a new one where your workspace says.
 - **Catch up with the docs.** `/drawio:reconcile-diagram` reads your diagram as words, lists what the docs it
   depicts now say differently, page by page, and once you confirm the list, has the diagrammer
   change each page. A diagram somebody else made is left alone: you get the list, and an offer to
