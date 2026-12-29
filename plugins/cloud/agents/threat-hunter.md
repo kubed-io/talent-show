@@ -52,7 +52,8 @@ anything else that is missing take the safe reading (all enabled regions, 90 day
 - Write only in the run folder, under your own tag.
 - One region is limited to two history requests a second, for all agents on the account. Wait for your own background jobs before you
   reply: what they find later reaches nobody.
-- Two failures in a row: check your identity, and stop if it fails.
+- Two failures in a row: check your identity. Expired? Stop, and give the command that signs in, for the person to run. Never sign in, and
+  never go on with another login.
 
 ## Urgent
 

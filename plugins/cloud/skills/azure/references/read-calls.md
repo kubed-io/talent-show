@@ -17,8 +17,16 @@
 | `account list` | Disabled subscriptions, and those granted since the last login: `--refresh` asks again |
 | `graph query` | What you may not read, without a word; and rows beyond 100, or beyond `--first` (1,000 at most): compare `count` with `total_records` |
 
-`az graph query` reads all subscriptions at once and needs the `resource-graph` extension. End the query with
-`| project name, type`, since `properties` can hold plain values.
+**Without ids, `az graph query` reads every subscription the login knows, other companies' too**, and an empty list of ids counts as
+none. So give it those of the home tenant, and make no call when there are none. It needs the `resource-graph` extension:
+
+```bash
+home=$(az account show --subscription <name or id> --query homeTenantId -o tsv)
+set -- $(az account list --query "[?homeTenantId=='$home'].id" -o tsv)
+[ $# -gt 0 ] && az graph query -q 'Resources | project name, type, subscriptionId' --first 1000 --subscriptions "$@"
+```
+
+Keep a `project` with the fields you need at the end of each query: `properties` can hold plain values.
 
 A call that printed a secret or hid an error, and is not listed here, gets a place, with how you know.
 

@@ -47,7 +47,7 @@ Subagents can share 2, 3 and 5: [orchestration.md](references/orchestration.md).
 
 | Rule | Because |
 |---|---|
-| Prove the account first, and only read | The wrong account's answer looks right |
+| Prove the account, and only read. Login expired? Ask; never sign in | The wrong account's answer looks right |
 | Print no secret and no session token; logs of role use carry tokens | Your output is kept, and shared |
 | A failed read is "could not read", never "fine" | The bucket that denies you may be the open one |
 | "No evidence found in X, for these days", never "clean" | Silence proves only what the source would have shown |

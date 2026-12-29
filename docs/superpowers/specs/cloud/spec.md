@@ -34,7 +34,9 @@
 | **home** | the one page that states a fact in full | owner, source of truth | |
 | **crossing** | page about a job on one provider or platform | | `security/aws/`, `diagnose/references/aws-ecs.md` |
 | **entry** | page an agent can reach with no link: a router, a prompt, an agent or a rule | | |
-| **vendor skill** | skill a provider publishes, served beside the plugin at a pinned commit | | mcp-kb's config |
+| **vendor skill** | skill a provider publishes | | |
+| **served vendor skill** | vendor skill that the library serves beside the plugin, at a pinned commit | | mcp-kb's config; "if the library has it" on a page |
+| **named vendor skill** | vendor skill that a page names and the library does not serve | | "if you have it" on a page |
 
 ### Verb concepts
 
@@ -92,7 +94,14 @@ on a page the router leads to.\
 Behavioural · reviewed.
 
 **RULE-19.** *Both Routers Rule.* A vendor skill that serves a job on one provider must be named, with
-when to use it, by the job's router or crossing and by the provider's router.\
+when to use it, by the job's router or crossing and by the provider's router. Each must put the plugin's own
+way first, and must say or link to what the skill changes or prints without asking.\
+Behavioural · reviewed.
+
+**RULE-23.** *Served Skill Rule.* A vendor skill may become a served vendor skill only if somebody read all of
+it at its pinned commit, it asks before each change, and it prints no secret. Any other may only be named. The
+five served before this rule stay, each with its warning
+([why](../../plans/2026-12-28-cloud-plugin-design.md#vendor-skills-served-or-only-named)).\
 Behavioural · reviewed.
 
 ### Rule set: links
@@ -172,8 +181,8 @@ since a role that cannot write is a stronger guard than any rule here.\
 Advice of permission.
 
 **ADV-3.** *Grow Advice.* A crossing may start as one page and become a sub-skill when it needs several.
-A crossing that would only point at a vendor skill need not be written: the row in the router names the
-vendor skill itself.\
+A crossing that would only point at a served vendor skill need not be written: the row in the router names
+the skill itself. A named one is no reason to leave a crossing out.\
 Advice of permission.
 
 ## System
@@ -207,21 +216,21 @@ Advice of permission.
 
 ## Requirements
 
-**CLD-1.** *(proposed)* *Agents load.* A chat connected to the `cloud` library must be offered each agent of the
+**CLD-1.** *Agents load.* A chat connected to the `cloud` library must be offered each agent of the
 plugin. So the plugin carries the library's name, which makes it the main plugin.
 
-**CLD-2.** *(proposed)* *Three reads.* From the library's index, an agent must reach the page a job on a provider
+**CLD-2.** *Three reads.* From the library's index, an agent must reach the page a job on a provider
 needs in at most three reads: the index, a router, a page. One more is allowed for one lane of an
 audit.
 
-**CLD-3.** *(proposed)* *Any direction.* An agent that starts from a provider must reach each job written for it,
+**CLD-3.** *Any direction.* An agent that starts from a provider must reach each job written for it,
 and one that starts from a job must reach each provider it is written for. Derives from RULE-6, RULE-7
 and RULE-8.
 
 **CLD-4.** *Failed deployment.* From a symptom on ECS or Kubernetes, `diagnose` must lead
 an agent to the evidence that tells its causes apart, without a call that changes anything.
 
-**CLD-5.** *(proposed)* *Right account.* An agent that uses a provider's skill must answer from the
+**CLD-5.** *Right account.* An agent that uses a provider's skill must answer from the
 account it was asked about, when the default login is another one.
 
 **CLD-6.** *Account explorer.* `account-explorer` must answer a question about an account with the
@@ -234,21 +243,21 @@ names.
 on its cases than one without it, as CLD-8 asks of the new skills.
 
 **CLD-9.** *(proposed)* *Cost.* `cost` must lead an agent from a question about spend to an answer that
-names its period, its account and its source, on each provider. Refines CLD-3 for a job whose provider
-pages are mostly the vendors' own skills.
+names its period, its account and its source, on each provider. Refines CLD-3. Proposed still, since only
+the AWS page has a case: nobody has tried the Azure and Google Cloud pages.
 
-**CLD-8.** *(proposed)* *Worth its context.* Each skill must make an agent do better on its cases than
+**CLD-8.** *Worth its context.* Each skill must make an agent do better on its cases than
 an agent without it.
 
 | ID | Requirement | Satisfied by | Verified by | Derived from | Status |
 |---|---|---|---|---|---|
-| [CLD-1](#requirements) | Agents load | SYS-1, SYS-13 | the plugin served by a local mcp-kb (test) | — | *(proposed)* |
-| [CLD-2](#requirements) | Three reads | SYS-2 to SYS-6 | each case's page reached over MCP (test) | RULE-7 | *(proposed)* |
-| [CLD-3](#requirements) | Any direction | SYS-2 to SYS-6 | `check_links.py --strict` (test) | RULE-6, RULE-7, RULE-8 | *(proposed)* |
+| [CLD-1](#requirements) | Agents load | SYS-1, SYS-13 | the plugin served by mcp-kb 0.6.0 as `cloud`, inside `devops`, and with a gateway's prefix: 60 pages read, none missing (test) | — | built |
+| [CLD-2](#requirements) | Three reads | SYS-2 to SYS-6 | the same served plugin (test) | RULE-7 | built |
+| [CLD-3](#requirements) | Any direction | SYS-2 to SYS-6 | `check_links.py --strict`, and the same served plugin (test) | RULE-6, RULE-7, RULE-8 | built |
 | [CLD-4](#requirements) | Failed deployment | SYS-3, SYS-9 | `skills/diagnose/evals` (test) | RULE-11 | built |
-| [CLD-5](#requirements) | Right account | SYS-4, SYS-5, SYS-6, SYS-11 | the provider skills' `evals` (test) | RULE-12 | *(proposed)* |
+| [CLD-5](#requirements) | Right account | SYS-4, SYS-5, SYS-6, SYS-11 | the provider skills' `evals`, with stand-in CLIs (test) | RULE-12 | built |
 | [CLD-6](#requirements) | Account explorer | SYS-8 | runs on the cases `old-database-callers` and `login-expired` (demonstration) | RULE-11, RULE-12, RULE-14, RULE-22 | built |
 | [CLD-7](#requirements) | Audit renamed | SYS-2, SYS-7, SYS-10 | `check_links.py` (test) | — | built |
 | [CLD-10](#requirements) | Audit proved | SYS-2, SYS-7, SYS-10 | `skills/security/evals` with and without the skill (test) | CLD-8 | built |
-| [CLD-9](#requirements) | Cost | SYS-14 | `skills/cost/evals` (test) | RULE-19 | *(proposed)* |
-| [CLD-8](#requirements) | Worth its context | SYS-3 to SYS-6 | runs with and without the skill (test) | — | *(proposed)* |
+| [CLD-9](#requirements) | Cost | SYS-14 | `skills/cost/evals`, AWS only (test) | RULE-19 | *(proposed)* |
+| [CLD-8](#requirements) | Worth its context | SYS-3 to SYS-6 | runs of each skill's `evals` with and without it (test) | — | built |

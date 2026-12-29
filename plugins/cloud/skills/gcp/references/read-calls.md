@@ -4,8 +4,8 @@
 
 | Kind | Calls | Rule |
 |---|---|---|
-| Return a secret or a token, and that is their purpose | `secrets versions access`; `auth print-access-token`, `auth application-default print-access-token`, `auth print-identity-token`, `config config-helper`; `services api-keys get-key-string`; `redis instances get-auth-string`; `sql generate-login-token`; `container clusters get-credentials` (writes a kubeconfig) | Never. `secrets list` gives names without values |
-| Return secrets among other fields | `run services`, `run jobs` and `run revisions` (`describe` prints variables with their values in its default form too); `functions list`, `describe`; `app versions describe`; `compute instances`, `instance-templates` and `project-info describe` (metadata, startup scripts); `logging read` | Take only the fields you need with `--format`: names, never values. From logs take few lines, cut short |
+| Return a secret or a token, and that is their purpose | `secrets versions access`; `auth print-access-token`, `auth application-default print-access-token`, `auth print-identity-token`, `config config-helper`; `services api-keys get-key-string`; `redis instances get-auth-string`; `sql generate-login-token`; `container clusters get-credentials` (writes a kubeconfig) | Never. `secrets list` gives names without values. A vendor's skill may do it all the same: leave that step out |
+| Return secrets among other fields | `run services`, `run jobs` and `run revisions` (`describe` prints variables with their values in its default form too); `functions list`, `describe`; `app versions describe`; `container clusters list` and `describe` (`masterAuth.clientKey` is a private key); `compute instances`, `instance-templates` and `project-info describe` (metadata, startup scripts); `logging read` | Take only the fields you need with `--format`: names, never values. From logs take few lines, cut short |
 
 ## Where silence is not an answer
 

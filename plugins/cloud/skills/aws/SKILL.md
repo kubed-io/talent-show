@@ -30,7 +30,7 @@ All of it only reads.
 For many calls, define `a() { aws --profile <name> --region <region> "$@"; }`: zsh takes options kept in a
 variable as one word.
 
-Two safe forms, names without values. Names and dates usually answer the question; if only a value can,
+Two safe forms. Names and dates usually answer the question; if only a value can,
 ask before reading it. Functions in every region, errors left visible:
 
 ```bash
@@ -51,23 +51,25 @@ aws ecs describe-task-definition --profile <name> --region <region> --task-defin
 
 | You want to | Go to |
 |---|---|
-| Describe anything else that runs code, read logs, or make a call you don't know | [read-calls.md](references/read-calls.md): what returns secrets, writes or costs money |
+| Describe anything else that runs code, read logs, or make an unknown call | [read-calls.md](references/read-calls.md): what returns secrets, writes or costs money |
 | Find every one of a kind: databases, caches, queues, APIs | [services.md](references/services.md): what each list call misses |
-| Sort out a login, a region that won't stick, or a read-only role for an agent | [access.md](references/access.md) |
+| Sort out a login, a region that won't stick, or a read-only role | [access.md](references/access.md) |
 | Find why a deployment failed | [diagnose on ECS](cloud:diagnose/references/aws-ecs.md) |
 | Audit the account, or look for an intruder | [security on AWS](cloud:security/aws/SKILL.md); [audit](cloud:audit) starts one |
 | Explain a bill | [cost](cloud:cost), [on AWS](cloud:cost/references/aws.md) |
-| Go on in another cloud | [azure](cloud:azure), [gcp](cloud:gcp) |
+| Another cloud | [azure](cloud:azure), [gcp](cloud:gcp) |
 
 ## Vendor skills
 
-If the library has them. Asked only to look? Stop before they change things.
+Ours first. Only looking? Stop before a vendor's skill changes things.
 
-| Skill | Use it when | Without it |
+| For | First | Then |
 |---|---|---|
-| `aws-investigation` | An alarm, an error spike, one failed request across services | `cloudwatch describe-alarms`, `logs filter-log-events` |
-| `aws-billing-and-cost-management` | Savings, commitments, budgets | [cost](cloud:cost) |
-| `aws-containers` | Building or running ECS and EKS | [diagnose on ECS](cloud:diagnose/references/aws-ecs.md) |
-| `aws-iam` | Writing or debugging a policy, a trust or a role. Its `uvx iam-policy-autopilot@latest` is an unpinned download: ask first | [identity](cloud:security/aws/references/identity.md) |
-| `aws-security` | Choosing or configuring GuardDuty, Inspector, Security Hub, WAF | [logging](cloud:security/aws/references/logging.md) |
-| `aws-well-architected-review` | A design review | Its own pages |
+| An alarm, error spike or failed request across services | `cloudwatch describe-alarms`, `logs filter-log-events` | `aws-investigation`* |
+| Writing or debugging a policy, trust or role | [identity](cloud:security/aws/references/identity.md) | `aws-iam`*. Its `uvx iam-policy-autopilot@latest` is an unpinned download: ask first |
+| Choosing or configuring GuardDuty, Inspector, Security Hub, WAF | [logging](cloud:security/aws/references/logging.md) | `aws-security`* |
+| A design review | | `aws-well-architected-review`* |
+| Savings, commitments, budgets | [cost](cloud:cost) | `aws-billing-and-cost-management`, if you have it: [writes unasked](cloud:cost#where-to-go) |
+| Building or running ECS and EKS | [diagnose on ECS](cloud:diagnose/references/aws-ecs.md) | `aws-containers`, if you have it: changes things unasked, stores a Docker login |
+
+\* If the library has it.

@@ -54,7 +54,7 @@ credit hides the day. Take names for a filter from a reply: a wrong name gives n
 |---|---|
 | Each page of each `ce` reply costs 0.01 dollars | Count them, and say it in the answer |
 | Data arrives at least once a day, some of it later | The month is final with its invoice; `Estimated: true` until then |
-| `NextPageToken` in a reply | The CLI does not fetch the next page of this call by itself: `--next-page-token` |
+| `NextPageToken` in a reply | The CLI does not fetch the next page of this call by itself: ask again with `--next-page-token`, and give the script **all** pages at once, as files, in order. The last page alone looks complete |
 | At most two groups; `Total` is empty when there is one | Add up the groups |
 | `UnblendedCost` puts an upfront fee on the day it was paid | `AmortizedCost` spreads it over its term: ask for both when a commitment was bought (`savingsplans describe-savings-plans`) |
 | Savings Plan "covered usage" and "negation" cancel out | They are not a saving. The plan's fee is the cost |

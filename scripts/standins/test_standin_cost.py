@@ -105,9 +105,11 @@ def month(start, end, *groups, estimated=False):
         {"Keys": [key], "Metrics": {"UnblendedCost": {"Amount": str(amount), "Unit": "USD"}}} for key, amount in groups]}
 
 
-def changes(tmp_path, reply):
-    (tmp_path / "reply.json").write_text(reply if isinstance(reply, str) else json.dumps(reply))
-    done = subprocess.run([sys.executable, SCRIPT, "reply.json"], cwd=tmp_path, capture_output=True, text=True)
+def changes(tmp_path, *pages):
+    names = [f"page-{n}.json" for n in range(len(pages))]
+    for name, page in zip(names, pages):
+        (tmp_path / name).write_text(page if isinstance(page, str) else json.dumps(page))
+    done = subprocess.run([sys.executable, SCRIPT, *names], cwd=tmp_path, capture_output=True, text=True)
     return done.returncode, done.stdout
 
 
@@ -122,9 +124,34 @@ def test_changes_are_per_day_between_finished_months(tmp_path):
 
 @pytest.mark.parametrize("reply", [
     "", {"ResultsByTime": []}, {"NextPageToken": "x", "ResultsByTime": [month("2026-02-01", "2026-03-01", ("a", 1))]},
-    {"ResultsByTime": [month("2026-02-01", "2026-03-01", ("a", 1))]}])
+    {"ResultsByTime": [month("2026-02-01", "2026-03-01", ("a", 1))]},
+    {"ResultsByTime": [month("2026-02-01", "2026-03-01"), month("2026-03-01", "2026-04-01")]},
+    {"ResultsByTime": [{**month(*period), "Total": {"UnblendedCost": {"Amount": "0", "Unit": "USD"}}}
+                       for period in (("2026-02-01", "2026-03-01"), ("2026-03-01", "2026-04-01"))]}])
 def test_what_cannot_be_summed_is_not_summed(tmp_path, reply):
     status, out = changes(tmp_path, reply)
+    assert status == 1 and "NOT SUMMED" in out and "ALL" not in out
+
+
+def test_a_month_that_held_nothing_is_not_called_zero(tmp_path):
+    status, out = changes(tmp_path, {"ResultsByTime": [
+        month("2026-02-01", "2026-03-01"), month("2026-03-01", "2026-04-01", ("a", 31))]})
+    assert status == 0 and re.search("^! 2026-02: nothing in it", out, re.M) and "! 2026-03" not in out
+
+
+FIRST = {"NextPageToken": "x", "ResultsByTime": [month("2026-02-01", "2026-03-01", ("a", 28)), month("2026-03-01", "2026-04-01", ("a", 31))]}
+SECOND = {"ResultsByTime": [month("2026-03-01", "2026-04-01", ("b", 62))]}
+
+
+def test_the_pages_of_one_reply_are_added_up(tmp_path):
+    status, out = changes(tmp_path, FIRST, SECOND)
+    rows = {line.split()[-1]: line.split()[:3] for line in out.splitlines()[2:5]}
+    assert status == 0 and rows == {"ALL": ["28.00", "93.00", "+2.00"], "a": ["28.00", "31.00", "+0.00"], "b": ["0.00", "62.00", "+2.00"]}
+
+
+@pytest.mark.parametrize("pages", [(FIRST, FIRST), (SECOND, FIRST), (FIRST, SECOND, SECOND), (FIRST, "")])
+def test_pages_that_do_not_make_one_reply_are_not_summed(tmp_path, pages):
+    status, out = changes(tmp_path, *pages)
     assert status == 1 and "NOT SUMMED" in out and "ALL" not in out
 
 

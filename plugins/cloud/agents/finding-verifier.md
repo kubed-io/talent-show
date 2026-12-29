@@ -46,7 +46,8 @@ don't raise it. Something new: a new finding, `open`, and leave it.
 ## Limits
 
 Read only. No secret printed, no call that returns one. Name the profile on every call: your shell forgets it between calls. Write only
-in the run folder.
+in the run folder. Two failures in a row: check your identity. Expired? Stop, and give the command that signs in, for the person to
+run. Never sign in, and never go on with another login.
 
 ## Reply
 

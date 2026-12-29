@@ -50,9 +50,9 @@ Never run a command whose purpose is to return a secret: any `keys list`, `list-
 | You want to | Go to |
 |---|---|
 | Read app settings, or make an unknown call | [read-calls.md](references/read-calls.md) |
-| Find why something on AKS won't start | [diagnose on Kubernetes](cloud:diagnose/references/kubernetes.md); `aks-troubleshooting`* for a live fault |
-| Find why another deployment failed | The method in [diagnose](cloud:diagnose), with the calls above |
-| Audit the subscription, or look for an intruder | [security](cloud:security). Method only so far. `azure-compliance`* scans for best practice, but reads expiry dates with a call that prints the secret: use `az keyvault secret list` |
+| Find why something on AKS won't start | [diagnose on Kubernetes](cloud:diagnose/references/kubernetes.md). `aks-troubleshooting`, if you have it, prints plain values and raw logs: [mind](cloud:diagnose#vendor-skills) |
+| Find why another deployment failed | [diagnose](cloud:diagnose), with the calls above |
+| Audit the subscription, or look for an intruder | [security](cloud:security). Method only so far. `azure-compliance`* scans for best practice, but prints secrets to read their expiry: use `az keyvault secret list` |
 | Explain a bill, or a jump in it | [cost](cloud:cost), [on Azure](cloud:cost/references/azure.md); `cost-analysis`* |
 | Another cloud | [aws](cloud:aws), [gcp](cloud:gcp) |
 

@@ -56,7 +56,7 @@ By Anthropic's skill-creator skill, whose case layout the audit's evals already 
 - Each case runs three times with the skill and three times without it, in an empty folder with no
   other plugin and no way to reach a real account.
 - At least one grader per case fails without the skill. One that passes both ways is noted.
-- Dr K sees the runs side by side before the pull request is ready.
+- The maintainer sees the runs side by side before the pull request is ready.
 - A description says when to use the skill and never how it works (AGENTS.md), and names the
   situations and words a person would use. Whether it triggers is tested once the text is settled.
 
@@ -146,8 +146,8 @@ leaves something to say, `evals/`.
   request is billed, so the stand-in counts them.
 - [ ] The router holds the method: the period and what is excluded, compare like with like, group by
   service and then by account, find the change before the reason, say what each request costs. Its
-  provider table leads to `aws-billing-and-cost-management` and Azure's `cost-analysis`, each "if the
-  library has it", with the plain commands for when it does not. The provider routers point back.
+  provider table leads to `aws-billing-and-cost-management` and Azure's `cost-analysis`, the first "if
+  you have it", the second "if the library has it", after our own commands. The provider routers point back.
 - [ ] Commit: `cloud: the cost skill, one method over each provider's billing data`.
 
 ### Task 5: the account explorer, the diagnoser, the prompts and the rule
@@ -201,4 +201,4 @@ descriptions; README.
   fewer.
 - [ ] Survey the vendors' everyday skills the design names: read each whole at a pinned commit, scan it
   as the present ones were, and write which to add and why. The config change itself is in the
-  cluster's repository and waits for Dr K.
+  cluster's repository and waits for the maintainer.

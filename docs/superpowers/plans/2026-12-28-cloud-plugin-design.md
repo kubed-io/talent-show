@@ -1,9 +1,9 @@
 # The cloud plugin: design
 
-> **History.** Drafted 2026-12-28 from Dr K's direction: a plugin simply called `cloud` that branches
-> out for AWS, Azure and GCP, with the `security` plugin merged into it or renamed to it. Nothing is
-> built yet. Added the same day, from Dr K: every page links onward and back, so no direction is a
-> dead end, and the spec is model-shaped. What must be true is in
+> **History.** Drafted 2026-12-28 from the maintainer's direction: a plugin simply called `cloud` that branches
+> out for AWS, Azure and GCP, with the `security` plugin merged into it or renamed to it. Built
+> on the branch `cloud-diagnose`. Added the same day, from the maintainer: every page links onward and
+> back, so no direction is a dead end, and the spec is model-shaped. What must be true is in
 > [the spec](../specs/cloud/spec.md); this page keeps the reasons.
 
 ## Why
@@ -70,8 +70,22 @@ reached from both sides. Billing on AWS is one page with two ways in: `cost` →
 | A page under `references/` | only some readers of the skill need it | nothing until it is opened |
 | A line in the router | every reader needs it, or missing it does harm | every reader's context |
 
-A vendor's skill is a leaf: our router says when to use it, what it gets wrong for us and what to do
-where the library does not have it.
+A vendor's skill is a leaf: our router gives our own way first, then the skill, when to use it and what it
+does without asking.
+
+## Vendor skills: served or only named
+
+**Decided 2026-12-28.** The plugin promises to read only, and a library that serves a skill beside it makes
+the same promise for that skill. Seven were read whole at a pinned commit, to be served too. None is
+malicious, but six change something without asking or can print a secret: `aws-containers`,
+`aws-billing-and-cost-management`, `aks-troubleshooting`, `gke-node-notready`,
+`google-cloud-networking-observability` and `google-cloud-scc-query`. So the library serves only
+`cost-analysis`, which asks before each change. Our pages name the six as "if you have it", with what each
+does unasked. The price: whoever wants a vendor's depth there installs the skill themselves.
+
+The five served before stay "if the library has it": `aws-security`, `aws-investigation`, `aws-iam`,
+`aws-well-architected-review` and `azure-compliance`. The last prints secrets to read their expiry dates, and
+`aws-iam` starts an unpinned download: both are warned about where they are named.
 
 ## Which kind of resource
 
@@ -140,9 +154,8 @@ After the plugin is on `main`, the cluster's mcp-kb config changes:
   and `security`.
 - The `security` library stays for now, over the same plugins, since a workspace outside this one
   connects to it by name. It goes once that has moved to `cloud`. Its agents load only from `cloud`.
-- The vendors' everyday skills (AWS containers, deployment, networking and observability; Azure
-  Kubernetes and diagnostics; Google Cloud) join after each is read and scanned at a pinned commit,
-  as the present ones were.
+- Of the vendors' everyday skills only Azure's `cost-analysis` joins:
+  [why](#vendor-skills-served-or-only-named).
 
 ## Names that change
 

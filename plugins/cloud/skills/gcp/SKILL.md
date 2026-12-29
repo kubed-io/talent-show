@@ -29,7 +29,7 @@ top() { gcloud projects get-ancestors $1 --format='value(type,id)' | tail -1; }
 mine=$(top <your project>)
 for p in $(gcloud projects list --format='value(projectId)'); do
   [ "$(top $p)" = "${mine:-unknown}" ] || { echo "== $p: left out, other or unknown organization"; continue; }
-  echo "== $p: these hold $find"
+  echo "== $p: hold $find, unless an error follows"
   gcloud run services list --project $p --filter="\"$find\"" --format='value(metadata.name,region)'
   gcloud run jobs list --project $p --filter="\"$find\"" --format='value(metadata.name,region)'
   gcloud compute instances list --project $p --filter="\"$find\"" --format='value(name,zone.basename())'
@@ -56,9 +56,7 @@ Never run a command that exists to return a secret or a token: `secrets versions
 | Make an unknown call | [read-calls.md](references/read-calls.md) |
 | Find why GKE fails | [diagnose on Kubernetes](cloud:diagnose/references/kubernetes.md) |
 | The same elsewhere | [diagnose](cloud:diagnose), with these calls |
-| A node or network fault | `gke-node-notready`* (rewrites the kubeconfig), `google-cloud-networking-observability`* |
-| Audit the project, or look for an intruder | [security](cloud:security). Method only so far. `google-cloud-scc-query`* reads Security Command Center, and may run `gcloud config set`: ask first |
+| A node or network fault | The same. `gke-node-notready`, `google-cloud-networking-observability`, if you have them: [each oversteps](cloud:diagnose#vendor-skills) |
+| Audit the project, or look for an intruder | [security](cloud:security). Method only so far. `google-cloud-scc-query`, if you have it, changes a `gcloud` default unasked: [the way around](cloud:security/references/other-providers.md) |
 | Explain a bill | [cost](cloud:cost), [its page](cloud:cost/references/gcp.md) |
 | Another cloud | [aws](cloud:aws), [azure](cloud:azure) |
-
-\* The vendor's skill, if the library has it.

@@ -72,5 +72,5 @@ kubeconfig that every shell of that user shares: don't.
 | Node groups, subnets and volumes on EKS | [services.md in aws](cloud:aws/references/services.md) |
 | `kubectl` and `aws` that look at different places | [access.md in aws](cloud:aws/references/access.md#which-region-and-credentials-a-call-uses) |
 | The right subscription for AKS, the right project for GKE, and read calls that print no secret | [azure](cloud:azure), [gcp](cloud:gcp) |
-| A live AKS fault, a GKE node that is NotReady | The [vendor skills](../SKILL.md#vendor-skills-if-the-library-has-them) |
+| A live AKS fault, a GKE node that is NotReady | If this page did not settle it, a vendor's skill, if you have it: [what it does unasked](../SKILL.md#vendor-skills) |
 | The service runs on ECS after all | [aws-ecs.md](aws-ecs.md) |

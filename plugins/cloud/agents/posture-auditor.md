@@ -51,7 +51,8 @@ anything else that is missing take the safe reading (all enabled regions, nothin
 - Never print a secret: select fields on calls that return one among others.
 - Name the profile on every call: your shell forgets it between calls. `lib.sh` does that and writes the command log.
 - Write only in the run folder, under your own tag.
-- Two failures in a row: check your identity, and stop if it fails.
+- Two failures in a row: check your identity. Expired? Stop, and give the command that signs in, for the person to run. Never sign in, and
+  never go on with another login.
 
 ## Reply
 

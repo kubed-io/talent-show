@@ -22,18 +22,18 @@ All of it only reads. Open the provider's page [below](#where-to-go) before the 
    it began is the best clue. A fee explains the whole jump? Go on: compare the use of every account all the same.
 5. **Then the reason**: what changed that day? No evidence? "Not known yet", and who could tell.
 6. **What comes next**: use at its newest daily rate, plus fees that repeat, without those that don't. Give it
-   with the credits and without them: they end.
+   with and without the credits: they end.
 
 The person says it jumped and your figures don't? Suspect the account (1) and a net figure (3) first. Still
 no jump? Say what you read, and ask which figure they saw.
 
 ## Where to go
 
-| Bill | Page | Vendor's skill, if the library has it |
+| Bill | First | Then, a vendor's skill |
 |---|---|---|
-| AWS | [aws.md](references/aws.md): the payer, two calls for steps 2 to 4 | `aws-billing-and-cost-management` for savings, commitments, budgets, detailed billing data. It leaves credits out: look at them too. It can create budgets: ask first |
-| Azure | [azure.md](references/azure.md): what the data leaves out, a plain query | `cost-analysis` |
-| Google Cloud | [gcp.md](references/gcp.md): the export, and a query for it | `gke-cost-analysis` for one cluster; none for the whole bill |
+| AWS | [aws.md](references/aws.md): the payer, two calls for steps 2 to 4 | `aws-billing-and-cost-management`, if you have it, for savings, commitments, budgets. It leaves credits out, and creates enrolments, budgets, exports and endpoints unasked: stop there |
+| Azure | [azure.md](references/azure.md): what the data leaves out, a plain query | `cost-analysis`, if the library has it: 92 days at most |
+| Google Cloud | [gcp.md](references/gcp.md): the export, and a query for it | `gke-cost-analysis`, if you have it, for one cluster |
 | Spend nobody recognises | [An intruder's spend](cloud:security/aws/references/service-abuse.md) | |
 
 ## What a reply is worth
@@ -41,8 +41,8 @@ no jump? Say what you read, and ask which figure they saw.
 | Reply | Say |
 |---|---|
 | Refused | "Could not read". Never zero |
-| Empty | Not zero, until the same query finds data for another month |
-| Cut short: it holds a token or a link to the next page | Fetch the rest first. A filter on the output can drop the token, and a top-ten list the credits |
+| Empty | Not zero, until the same query finds another month's data |
+| Cut short: it holds a token or link to more | Fetch the rest first. A filter on the output can drop the token, and a top-ten list the credits |
 | The newest days | Not final: each page says how late data comes |
 
 **Asking can cost money**: AWS bills each request, Google Cloud the data a query scans. Ask for few, wide replies, and

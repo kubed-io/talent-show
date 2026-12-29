@@ -19,15 +19,18 @@ gcloud org-policies describe storage.publicAccessPrevention --project <id> --eff
 | `inherited` | **Not a yes.** The organization policy decides: closed only if the third command says it is enforced. Could not read it? Say so |
 | `uniform_bucket_level_access` is not `true` | Each object can have its own access list, which the bucket's policy **does not show** |
 
-In the last case read the objects' lists too. This prints the names of those open to everybody; without `/**` you get the top
-level only:
+In the last case read the objects' lists too. The first command prints the names of those open to everybody; without `/**` you get
+the top level only:
 
 ```bash
 gcloud storage objects list 'gs://<bucket>/**' --filter='acl.entity:(allUsers allAuthenticatedUsers)' --format='value(name,acl[].entity.list())' --limit=20
+echo '-- one object whose list you may not see:'
+gcloud storage objects list 'gs://<bucket>/**' --filter='-acl:*' --format='value(name)' --limit=1
 ```
 
-`default_acl` is what new objects get, so an open one keeps opening them. An object that shows no `acl` at all was not
-cleared: seeing it takes `storage.objects.getIamPolicy`.
+A name under the last line means that the first list proves nothing: seeing an object's list takes `storage.objects.getIamPolicy`,
+which `roles/viewer` lacks. Say "could not read". Twenty names? There may be more. `default_acl` is what new objects get, so an open
+one keeps opening them.
 
 ## Who can change it
 
@@ -50,8 +53,8 @@ Add `--project <id>` to each.
 |---|---|---|---|
 | Cloud SQL | `sql instances list --format='json(name,settings.ipConfiguration)'` | `ipv4Enabled`, and `authorizedNetworks` holds `0.0.0.0/0` | An empty list is not "nobody": the Cloud SQL proxy and connectors need no entry, only a role such as `roles/cloudsql.client` |
 | Cloud Run | `run services get-iam-policy <name> --region <region>`; `run services list --format='json(metadata.name,metadata.annotations)'` | `allUsers` has `roles/run.invoker`, **or** the annotation `run.googleapis.com/invoker-iam-disabled` is `true`, which the policy does not show | `run.googleapis.com/ingress`: `all` is the whole internet |
-| Functions | `functions get-iam-policy <name>` | `allUsers` may invoke it | |
-| Virtual machines | `compute instances list --format='value(name,networkInterfaces[].accessConfigs[].natIP)'`, `compute firewall-rules list` | An outside address, and a rule from `0.0.0.0/0` | Firewall policies are elsewhere: `compute network-firewall-policies list --global`, and `compute firewall-policies list` for a folder or the organization |
+| Functions | `functions get-iam-policy <name> --region <region>`, **and** `run services get-iam-policy <service> --region <region>` for a 2nd gen one | `allUsers` may invoke it, in either | A 2nd gen function is guarded by the Cloud Run service under it. The first call does not show that; its warning names the service |
+| Virtual machines | `compute instances list --format='value(name,networkInterfaces[].accessConfigs[].natIP)'`, `compute firewall-rules list --format='json(name,direction,disabled,sourceRanges,allowed)'` | An outside address, and a rule from `0.0.0.0/0` | Firewall policies are elsewhere: `compute network-firewall-policies list --global`, and `compute firewall-policies list` for a folder or the organization |
 | Identities | `iam service-accounts list`, `iam service-accounts keys list --iam-account=<email> --managed-by=user` | | Who may act as one: `iam service-accounts get-iam-policy <email>` |
 
 ## What to say in the answer

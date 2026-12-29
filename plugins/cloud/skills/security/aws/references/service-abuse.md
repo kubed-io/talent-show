@@ -10,7 +10,7 @@ use the owner doesn't recognise.
 | Mail | `sesv2 get-account`, `list-email-identities`, per region | Out of the sandbox without the owner's asking; domains that aren't theirs |
 | Models | `InvokeModel` and `Converse` by key and region; `bedrock get-model-invocation-logging-configuration` | Long-lived keys; regions never used; logging removed lately |
 | Text messages | `sns get-sms-attributes` | A raised spend limit |
-| Spend by service and region | `ce get-cost-and-usage --granularity DAILY --metrics UnblendedCost --time-period Start=…,End=… --group-by Type=DIMENSION,Key=SERVICE Type=DIMENSION,Key=REGION`. Billed per request: only if the scope allows | A service or region appears or jumps |
+| Spend by service and region | `ce get-cost-and-usage --region us-east-1 --granularity MONTHLY --metrics UnblendedCost --time-period Start=…,End=… --group-by Type=DIMENSION,Key=SERVICE Type=DIMENSION,Key=REGION`. Add the filter that leaves credits out: they hide spend. Billed per request: only if the scope allows. A `NextPageToken` in the reply means that regions are missing: [the bill on AWS](cloud:cost/references/aws.md) has the filter and the pages | A service or region appears or jumps |
 
 | Gap | Severity |
 |---|---|

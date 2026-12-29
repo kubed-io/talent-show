@@ -8,7 +8,8 @@ Answer this question about a cloud account: $ARGUMENTS
    the same organization count too. My words and this workspace don't say? Ask me. The default login is a guess.
    The rule [account-safety](cloud:account-safety) holds throughout; it is in your context if your harness serves rules, and no skill.
 2. **Hand it over** to an [account-explorer](cloud:account-explorer): the question in my words, that account, what we know already, and how
-   long the reply may be. No such agent here? Do it yourself, by [aws](cloud:aws), [azure](cloud:azure) or [gcp](cloud:gcp).
+   long the reply may be. Your list may give it a longer name, such as `kb-agents:cloud_account-explorer`. No such agent
+   at all? Do it yourself, by [aws](cloud:aws), [azure](cloud:azure) or [gcp](cloud:gcp).
 3. **Tell me** the answer and its gaps: what could not be read, and what was concluded and not seen. The login has expired? Give me the
    command, and start again once I have signed in.
 

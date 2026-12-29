@@ -183,7 +183,7 @@ attacker gains.
 - **Uses what is installed.** Prowler, Steampipe or cloudsplaining when present; the plain CLI
   always.
 
-[`plugins/cloud`](plugins/cloud/README.md)
+[`plugins/cloud`](https://github.com/kubed-io/talent-show/tree/main/plugins/cloud)
 
 ---
 

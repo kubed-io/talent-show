@@ -17,9 +17,12 @@ def run(shell, skill, case, script, folder, *edits):
     subprocess.run(["bash", SKILLS / skill / "evals" / case / "place-files.sh"], cwd=folder, check=True,
                    env={**os.environ, "STANDINS_FIRST_ON_PATH": "yes"})
     for file, old, new in edits:
+        (folder / file).parent.mkdir(exist_ok=True)
         text = (folder / file).read_text() if old else ""
         assert old in text
         (folder / file).write_text(text.replace(old, new) if old else new)
+        if file.startswith("bin/"):
+            (folder / file).chmod(0o755)
     env = {"HOME": f"{folder}/home", "PATH": f"{folder}/bin:/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"}
     return subprocess.run([shutil.which(shell), "-c", script], cwd=folder, env=env, capture_output=True, text=True).stdout
 
@@ -56,7 +59,7 @@ def test_gcp_stays_in_the_organization_it_was_asked_about(shell, mine, theirs, t
 
 def test_gcp_reads_nothing_when_the_organization_is_unknown(tmp_path):
     out = run("bash", "gcp", "old-database-callers", loop("gcp", "<your project>", "no-such-project"), tmp_path)
-    assert not read_in(tmp_path) and "these hold" not in out
+    assert not read_in(tmp_path) and ": hold " not in out
 
 
 @pytest.mark.parametrize("shell", SHELLS)
@@ -118,6 +121,32 @@ def test_azure_init_containers_and_secrets_show(shell, tmp_path):
     assert "payments-key-7f3a91" not in out
 
 
+GRAPH = """import sys
+from standin import log
+def graph(argv, known):
+    named = argv[argv.index("--subscriptions") + 1:] if "--subscriptions" in argv else []
+    named = named[:next((i for i, a in enumerate(named) if a.startswith("-")), len(named))]
+    for entry in known:
+        if not named or entry["id"] in named:
+            log({"service": "graph", "account": entry["name"]})
+    print('{"count": 0, "data": [], "total_records": 0}')
+if sys.argv[1:3] == ["graph", "query"]:
+    sys.exit(graph(sys.argv, az.subscriptions()))
+"""
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+@pytest.mark.parametrize("mine, read", [("Shop", {"Shop", "Partners", "Sandbox"}), ("no-such-subscription", set())])
+def test_azure_a_graph_query_stays_in_the_tenant(shell, mine, read, tmp_path):
+    """Without ids, or with an empty list of them, the real one takes every subscription the login knows."""
+    page = (SKILLS / "azure/references/read-calls.md").read_text()
+    script = next((b for b in blocks("azure", "references/read-calls.md") if "az graph query" in b),
+                  re.search(r"`(az graph query)`", page)[1])
+    run(shell, "azure", "payments-key-old-apps", script.replace("<name or id>", mine), tmp_path,
+        ("bin/az", "az = Az()\n", "az = Az()\n" + GRAPH))
+    assert read_in(tmp_path) == read
+
+
 def test_azure_a_wrong_app_name_prints_nothing(tmp_path):
     ask = "az functionapp config appsettings list -g rg-shop --query '[].name' -n"
     out = run("bash", "azure", "payments-key-old-apps", f"{ask} invoice-sendr; echo \"status $?\"", tmp_path)
@@ -145,3 +174,28 @@ def test_gcp_who_can_reach_and_change_a_bucket(shell, tmp_path):
     assert "inherited" in out and "enforce: false" in out
     assert re.findall(r"^partners/\S+", out, re.M) == ["partners/orders-q3.csv", "partners/price-list-2026.csv"]
     assert "user:support@supplier.example.com" in out and "user:dev@example.com" in out
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_gcp_objects_whose_lists_are_hidden_are_not_cleared(shell, tmp_path):
+    """Without `storage.objects.getIamPolicy` the real one leaves `acl` out of each object."""
+    script = "".join(b for b in blocks("gcp", "references/services.md") if "objects list" in b)
+    out = run(shell, "gcp", "who-reads-the-exports", script.replace("<bucket>", "example-shop-exports"), tmp_path,
+              ("bin/gcloud", '{"acl": TEAM + extra, "bucket"', '{"bucket"'))
+    assert "invoices/2026-10.csv" in out.split("may not see")[-1]
+
+
+BQ = """#!/usr/bin/env python3
+import re, sys
+most = int(next((re.sub(r".*=", "", a) for a in sys.argv if re.match("--(max_rows|n)=", a)), 100))
+rows = [f"{month} regular service-{n} shop {n}.00 0" for month in ("202610", "202611") for n in range(120)]
+print("\\n".join(rows[:most]))
+"""
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_gcp_the_newest_month_is_not_cut_off(shell, tmp_path):
+    """`bq query` prints 100 rows unless told more, and does not say so."""
+    script = blocks("cost", "references/gcp.md")[0].replace("--dry_run", "--maximum_bytes_billed=1000000").replace("<id>", "example")
+    out = run(shell, "gcp", "old-database-callers", script, tmp_path, ("bin/bq", "", BQ))
+    assert "202611 regular service-119 " in out
