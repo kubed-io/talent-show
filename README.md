@@ -21,11 +21,12 @@ same folders.
 Draw and edit [draw.io](https://www.drawio.com) diagrams. With
 [lgazo/drawio-mcp-server](https://github.com/lgazo/drawio-mcp-server) connected, the agent works in
 the diagram you have open: one new box, one re-pointed arrow, while you watch. No editor? It writes a
-`.drawio` file instead.
+`.drawio` file instead. Connect the editor under [the name our agents expect](https://github.com/kubed-io/talent-show/blob/main/plugins/kubed-harness/skills/providers/claude/references/mcp.md#the-names-our-servers-go-by).
 
 - **Hand off the whole diagram.** `/drawio:draw`, `edit`, `tidy`, `style` and `review` run the
   `drawio:diagrammer` subagent on a brief, so its tool calls stay out of your conversation and you
   get a few lines back. The same briefs are prompts an agent can hand to the diagrammer itself.
+  It draws in draw.io first, and can also work in a [Lucid](https://lucid.co) document you give it.
 - **Catch up with the docs.** `/drawio:reconcile-diagram` reads your diagram as words, lists what the docs it
   depicts now say differently, page by page, and once you confirm the list, has the diagrammer
   change each page. A diagram somebody else made is left alone: you get the list, and an offer to
