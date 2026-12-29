@@ -83,11 +83,13 @@
 
 - [x] Tests: a served prompt answers when no served skill has the name, a skill wins when both exist, arguments go in, a menu name and a tool-style name stay "Unknown skill".
 
-### Task 8: a reader that can't follow (KBP-17)
+### Task 8: a reader that can't follow (KBP-17, KBP-19)
 
 **Files:** `hooks/agents.ts`, `hooks/register.ts` and their tests.
 
-- [x] `/kb-agents` lists the served agents with an address in their text or preloaded skills and no `ReadMcpResourceTool` in `tools`. If question 5 is answered yes, the agent gets `read_resource` and `ToolSearch` here, unless its `disallowedTools` names it.
+- [x] A served agent with an address in its text or preloaded skills, and nothing in its `tools` to read one with, gets `read_resource` and `ToolSearch`, unless its
+  `disallowedTools` names either or a rule keeps `ReadMcpResourceTool` from it. `/kb-agents` lists it, and those that can't be given it.
+- [x] The `read_resource` handler holds such an agent, and its forks, to the server that it came from.
 
 ### Task 9: said to agents (KBP-18), and shown
 
@@ -123,7 +125,7 @@
    **Answer:** Yes. The README says that a deny rule closes a name and that settings hooks on the Skill tool aren't asked.
 5. **May the mod add `read_resource` to a served agent whose text holds an address, if its author left it out?** It only reads, but from every connected server.
    Recommendation: yes for `read_resource` alone, limited to the server that the agent came from. `list_resources` and everything else stay the author's. Until it's answered, `/kb-agents` only names such agents.
-   **Answer:** No tool is added. `/kb-agents` names such an agent.
+   **Decision:** yes, `read_resource` with `ToolSearch`, which loads it, for the agent's own server alone (KBP-17, KBP-19).
 6. **`/<name>` without a plugin: leave it out?** Claude Code looks such a name up in managed, user, project, nested, added, synced and bundled places, with an order of its own. The mod would copy all of that.
    Recommendation: leave it out, and say so. An agent that has the Skill tool can load it.
    **Answer:** Left out, and the docs say so.
@@ -148,3 +150,5 @@
   until the line before the text said that it is already read. `body` stayed in `agents.ts`. An index row's `disable-model-invocation` counts since the indexes are read.
 - 2026-12-28: not solved: a `--plugin-dir` copy of an installed plugin can't be told from it, so the installed text is read (CC-8). The README says so.
 - 2026-12-28: an ask rule for one skill was passed over, in 0.11.1 too: `$.tool.check` doesn't report it, and the tests' stand-in for it did. It is read from the settings now.
+- 2026-12-28: question 5 was first answered no, then decided yes by the maintainer. A mod can tell which agent calls (CC-17), so the limit is checked at the call. How the mod
+  treats `tools` otherwise, other built-ins and other servers' names, is left for a later release.

@@ -82,6 +82,7 @@ function engine(
     readsTake = {} as Record<string, number>,
     rules = {} as Rules,
     commands = [] as { name: string; source: string }[],
+    agents = [] as { id: string; type: string; parentId?: string }[],
   } = {},
 ) {
   const clock = mock.clock(on)
@@ -100,6 +101,7 @@ function engine(
     e.tool_use_id === undefined ? verdictBy(session.rules, e.tool, e.input) : { decision: 'allow' },
   )
   on('command.list', () => ({ value: commands.map(c => ({ description: '', ...c })) }))
+  on('agent.list', () => ({ value: agents }))
   on('command.register', () => ({ value: { command: 'kb-agents' } }))
   on('tool.register', (_: any, e: any) => ({ value: { tool: `mcp__kb-agents__${e.name}` } }))
   on('ui.log', (_: any, e: any) => {
@@ -1839,31 +1841,91 @@ test('a rule that asks, and a prompt kept for a person: the Skill answer refuses
   expect((await asSkill($, 'alpha:one')).deny).toContain("Skill(stand:alpha_one) asks first, and kb-agents can't ask here")
 })
 
-test('/kb-agents names the agents whose text holds an address that they cannot open', OPTIONS, async ($, on) => {
-  const agent = (name: string, tools?: string[], skills = {}) => ({
-    name, uri: `agent://alpha/${name}.md`, description: name,
-    _meta: { 'io.kubed/agent': { name, frontmatter: { name, ...(tools ? { tools } : {}), skills: Object.keys(skills) }, skills } },
-  })
-  const text = 'Go on with prompt://alpha/one.md.'
-  const stand: Served = {
+// Agents whose text or preloaded skill has an address, and what their authors let them have.
+const kept = (name: string, tools?: string[], more: { skills?: Record<string, string>; disallowedTools?: string[] } = {}) => ({
+  name, uri: `agent://alpha/${name}.md`, description: name,
+  _meta: {
+    'io.kubed/agent': {
+      name,
+      frontmatter: { name, ...(tools ? { tools } : {}), ...(more.disallowedTools ? { disallowedTools: more.disallowedTools } : {}), skills: Object.keys(more.skills ?? {}) },
+      skills: more.skills ?? {},
+    },
+  },
+})
+const LEADS = 'Go on with prompt://alpha/one.md.'
+const FOLLOWERS: Record<string, Served> = {
+  stand: {
     list: PROMPTS.stand!.list,
     read: {
       ...PROMPTS.stand!.read,
       'agent://alpha/_index.json': JSON.stringify([
-        agent('stuck', ['Read']), agent('reader', ['Read', 'ReadMcpResourceTool']), agent('free'),
-        agent('plain', ['Read'], { style: 'skill://alpha/style/SKILL.md' }), agent('led', ['Read'], { lead: 'skill://alpha/lead/SKILL.md' }),
+        kept('stuck', ['Read']),
+        kept('led', ['Read'], { skills: { lead: 'skill://alpha/lead/SKILL.md' } }),
+        kept('reader', ['Read', 'ReadMcpResourceTool']),
+        kept('free'),
+        kept('plain', ['Read'], { skills: { style: 'skill://alpha/style/SKILL.md' } }),
+        kept('shut', ['Read'], { disallowedTools: ['ReadMcpResourceTool'] }),
+        kept('mute', ['Read'], { disallowedTools: ['ToolSearch'] }),
       ]),
-      'agent://alpha/stuck.md': text, 'agent://alpha/reader.md': text, 'agent://alpha/free.md': text,
-      'agent://alpha/plain.md': 'No address.', 'agent://alpha/led.md': 'No address.',
-      'skill://alpha/lead/SKILL.md': text,
+      ...Object.fromEntries(['stuck', 'reader', 'free', 'shut', 'mute'].map(name => [`agent://alpha/${name}.md`, LEADS])),
+      'agent://alpha/plain.md': 'No address.',
+      'agent://alpha/led.md': 'No address.',
+      'skill://alpha/lead/SKILL.md': LEADS,
     },
+  },
+  notes: PROMPTS.notes!,
+}
+const RUNNING = [
+  { id: 'a-stuck', type: 'kb-agents:stuck' },
+  { id: 'a-reader', type: 'kb-agents:reader' },
+  { id: 'a-local', type: 'general-purpose' },
+  { id: 'a-fork', type: 'fork', parentId: 'a-stuck' },
+  { id: 'a-fork-of-fork', type: 'fork', parentId: 'a-fork' },
+  { id: 'a-child', type: 'general-purpose', parentId: 'a-stuck' },
+]
+const GIVEN = 'given read_resource, for their own server alone, to open the addresses in their text: kb-agents:led (stand), kb-agents:stuck (stand)'
+
+test('an agent that could not open the addresses in its text is given read_resource and ToolSearch, and no other is', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: FOLLOWERS })
+  const tools = (name: string) => r.specs.filter(s => s.name === name).at(-1).tools
+  for (const name of ['stuck', 'led']) expect(tools(name)).toEqual(['Read', 'mcp__kb-agents__read_resource', 'ToolSearch'])
+  for (const name of ['plain', 'shut', 'mute']) expect(tools(name)).toEqual(['Read'])
+  expect(tools('free')).toBe(undefined)
+  const report = (await r.report()).split('\n')
+  expect(report).toContain(GIVEN)
+  expect(report).toContain("can't open the addresses in their text, having neither ReadMcpResourceTool nor Bash in their tools: kb-agents:mute (stand), kb-agents:shut (stand)")
+  expect((await r.report()).split('\n')).toContain(GIVEN)
+})
+
+test('an agent that was given read_resource reads from its own server alone; others are not limited', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: FOLLOWERS, agents: RUNNING })
+  const read = (agentId: string | undefined, server: string, uri: string) =>
+    r.call({ tool: 'mcp__kb-agents__read_resource', server, uri, ...(agentId ? { agentId } : {}) })
+  const limited = 'kb-agents gave stuck this tool to open the addresses in its text: it reads from the stand server alone'
+  for (const id of ['a-stuck', 'a-fork', 'a-fork-of-fork']) {
+    expect([id, await read(id, 'stand', ONE)]).toEqual([id, expect.stringContaining('Work on')])
+    expect([id, await read(id, 'notes', 'notes://a')]).toEqual([id, limited])
   }
-  const r = await routes($, on, {}, { served: { stand } })
-  const line = "can't open the addresses in their text, having neither ReadMcpResourceTool nor Bash in their tools: kb-agents:led (stand), kb-agents:stuck (stand)"
-  expect((await r.report()).split('\n')).toContain(line)
-  // Their tools are their author's: nothing is added.
-  expect(r.specs.find(s => s.name === 'stuck').tools).toEqual(['Read'])
-  expect(await r.report()).toContain(line)
+  for (const id of ['a-reader', 'a-local', 'a-child', undefined]) expect(await read(id, 'notes', 'notes://a')).toContain('"A"')
+  // An agent that no list names may be a copy of one that is limited.
+  expect(await read('a-unknown', 'stand', ONE)).toBe("kb-agents can't tell which agent asks, and some may read from their own server alone")
+  expect(r.reads.filter(x => x.startsWith('notes ')).length).toBe(4)
+})
+
+test('where no agent was given it, nobody is asked who they are', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: PROMPTS })
+  expect(await r.call({ tool: 'mcp__kb-agents__read_resource', server: 'stand', uri: ONE, agentId: 'a-unknown' })).toContain('Work on')
+})
+
+test('a rule about reading resources: no agent is given the tool for it, and one that has it reads nothing', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: FOLLOWERS, agents: RUNNING })
+  r.session.rules = { deny: ['ReadMcpResourceTool'] }
+  expect(await r.call({ tool: 'mcp__kb-agents__read_resource', server: 'stand', uri: ONE, agentId: 'a-stuck' })).toContain('the permission rule ReadMcpResourceTool denies it')
+  // A load while the rule stands takes it back.
+  const before = r.specs.length
+  r.session.rules = { ask: ['ReadMcpResourceTool'] }
+  await r.report()
+  expect(r.specs.slice(before).filter(s => s.tools?.includes('mcp__kb-agents__read_resource') && s.name !== 'reader')).toEqual([])
 })
 
 for (const rule of ['Skill(alpha:one)', 'Skill(alpha *)', 'Skill(mcp__stand__alpha_one)']) {

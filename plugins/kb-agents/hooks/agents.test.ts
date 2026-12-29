@@ -14,6 +14,7 @@ import {
   readOptions,
   mcpPrefix,
   LIST_RESOURCES,
+  mayGive,
   READ_RESOURCE,
   servesNamespace,
   sessionTool,
@@ -311,4 +312,25 @@ test('an agent that names tools and none to read an address with cannot follow o
   for (const text of ['Nothing here.', 'https://example.com/a', 'An address is skill://<library>/<skill>.']) {
     expect(cannot(['Read'], text), text).toBe(false)
   }
+})
+
+test("an agent is given the reader unless its author closed that or the tool that loads it", () => {
+  expect(mayGive({ tools: ['Read'] })).toBe(true)
+  expect(mayGive({ tools: ['Read'], disallowedTools: ['Bash', 'mcp__other__*', 'mcp__kb-agents__list_resources'] })).toBe(true)
+  for (const closed of [READ_RESOURCE, 'ToolSearch', 'mcp__kb-agents', 'mcp__kb-agents__*', 'mcp__*', '*']) {
+    expect([closed, mayGive({ tools: ['Read'], disallowedTools: ['Edit', closed] })]).toEqual([closed, false])
+  }
+  // Without a list it has every tool that its author didn't take away.
+  expect(mayGive({ disallowedTools: [READ_RESOURCE] })).toBe(false)
+  expect(mayGive({})).toBe(false)
+})
+
+test('given the reader, an agent has that and ToolSearch more, and is told its server', () => {
+  const row = { ...ROW, _meta: { 'io.kubed/agent': { frontmatter: { name: 'diagrammer', tools: ['Read'] } } } }
+  const [as, given] = [false, true].map(give => toSpec(row, FILE, 'drawio', o, { toolNames: new Set(), skills: {}, give }))
+  expect(as!.tools).toEqual(['Read'])
+  expect(given!.tools).toEqual(['Read', READ_RESOURCE, 'ToolSearch'])
+  expect(given!.prompt).toBe(
+    `You draw diagrams.\n\nRead an address in your text (prompt://, skill://) with ${READ_RESOURCE}, server \`drawio\`: you have it for that server alone.`,
+  )
 })

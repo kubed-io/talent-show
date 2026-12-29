@@ -9,6 +9,7 @@ import {
   type Listed,
   type Options,
   LIST_RESOURCES,
+  mayGive,
   offeredAgents,
   persistedPath,
   READ_RESOURCE,
@@ -98,6 +99,9 @@ const listings = new Map<string, Listed[]>()
 const agentsByServer = new Map<string, Found[]>()
 // The agent registered under each type name.
 const roster = new Map<string, Found>()
+// The agents registered with the mod's reader that their authors didn't list, by type name, and the
+// one server that each may read from: its own.
+const givenReader = new Map<string, string>()
 // Servers whose listing was still empty when the start stopped waiting.
 const unlisted = new Set<string>()
 // Servers whose last load found nothing listed, and those listed once more since, for a name.
@@ -482,6 +486,35 @@ function keepAgents(server: string, { found, indexed, failed }: ServerAgents) {
 const leftOut = (kind: string, copies: string[]) =>
   copies.length ? [`${kind} left out as duplicates: ${copies.join('; ')}`] : []
 
+// Whether the session's rules let a resource of this server be read, without a person asked.
+async function mayRead($: any, server: string, uri: string): Promise<boolean> {
+  try {
+    await allowed($, 'ReadMcpResourceTool', { server, uri })
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Why an agent may not read from this server with the mod's reader: one that was given it, or a fork
+// of such a one, which has its tools, may read from its own server alone.
+async function beyondItsServer($: any, agentId: unknown, server: string): Promise<string | undefined> {
+  if (typeof agentId !== 'string' || !givenReader.size) return undefined
+  const running: { id: string; type: string; parentId?: string }[] = await $.agent.list()
+  let agent = running.find(a => a.id === agentId)
+  for (let up = 0; agent?.type === 'fork' && agent.parentId && up < running.length; up++) {
+    const { parentId } = agent
+    agent = running.find(a => a.id === parentId)
+  }
+  // A fork of the main conversation has no parent here, and is not limited.
+  if (!agent) return "kb-agents can't tell which agent asks, and some may read from their own server alone"
+  const type = agent.type.replace(/^kb-agents:/, '')
+  const own = agent.type === type ? undefined : givenReader.get(type)
+  return own === undefined || own === server
+    ? undefined
+    : `kb-agents gave ${type} this tool to open the addresses in its text: it reads from the ${own} server alone`
+}
+
 // One register per agent offered that this load read, or that takes another's place. One no
 // server serves any more leaves the roster, which agent.offer then withholds. Claude Code answers
 // a register only once the session binds, so nothing here is timed.
@@ -489,6 +522,7 @@ async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> 
   const problems = [...loaded.problems]
   for (const [server, agents] of loaded.agents) keepAgents(server, agents)
   const { types, duplicates } = offeredAgents(inOrder(agentsByServer), roster)
+  // A type that no server has any more keeps its limit: an agent of it may still be running.
   for (const type of roster.keys()) if (!types.has(type)) roster.delete(type)
   let toolNames = new Set<string>()
   try {
@@ -499,12 +533,18 @@ async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> 
   const stuck = new Set<string>()
   for (const [type, agent] of types) {
     const { row, markdown, server, skills, refused } = agent
-    const spec = toSpec(row, markdown, server, o, { toolNames, skills, refused })
-    if (cannotFollow(spec, [markdown, ...Object.values(skills)].map(text => body(text ?? '')), o)) stuck.add(type)
-    if (roster.get(type) === agent) continue
+    const context = { toolNames, skills, refused }
+    let spec = toSpec(row, markdown, server, o, context)
+    const cannot = cannotFollow(spec, [markdown, ...Object.values(skills)].map(text => body(text ?? '')), o)
+    const give = cannot && mayGive(spec) && (await mayRead($, server, row.uri))
+    if (cannot && !give) stuck.add(type)
+    if (roster.get(type) === agent && givenReader.get(type) === (give ? server : undefined)) continue
+    if (give) spec = toSpec(row, markdown, server, o, { ...context, give })
     try {
       await $.agent.register({ ...spec, name: type })
       roster.set(type, agent)
+      if (give) givenReader.set(type, server)
+      else givenReader.delete(type)
     } catch (err) {
       problems.push(`${row.name} (${server}): ${(err as Error).message}`)
     }
@@ -512,11 +552,13 @@ async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> 
   const from = (type: string) => `kb-agents:${type} (${roster.get(type)?.server})`
   const offered = [...types.keys()].filter(type => roster.has(type)).sort()
   const now = offered.map(from)
+  const given = offered.filter(type => givenReader.has(type)).map(from)
   const cannot = offered.filter(type => stuck.has(type)).map(from)
   const rules = allRules()
   return [
     `${now.length} agents: ${now.join(', ') || 'none'}`,
     ...leftOut('agents', duplicates.map(d => `${d.row.uri} (${d.server}) is ${from(d.type)}`)),
+    ...(given.length ? [`given read_resource, for their own server alone, to open the addresses in their text: ${given.join(', ')}`] : []),
     ...(cannot.length
       ? [`can't open the addresses in their text, having neither ReadMcpResourceTool nor Bash in their tools: ${cannot.join(', ')}`]
       : []),
@@ -1067,6 +1109,8 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: READ_RESOURCE }, async ($, e) => {
     const { server, uri } = e as any
     if (typeof server !== 'string' || typeof uri !== 'string') return { deny: 'server and uri are both required' }
+    const beyond = await beyondItsServer($, (e as any).agentId, server)
+    if (beyond) return { deny: beyond }
     try {
       await allowedRead($, server, uri)
     } catch (err) {
