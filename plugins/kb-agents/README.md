@@ -26,13 +26,24 @@ and the skills it preloads, its own plugin's first, are read into its prompt. A 
 get `ReadMcpResourceTool` or `ListMcpResourcesTool`, so where an agent names them, in its
 `tools` or its text, it gets the mod's copies instead: `read_resource` and `list_resources`,
 offered to subagents only. Local agents are left as they are: one that should read resources
-in the background names the copies in its `tools`.
+in the background names the copies in its `tools`. A tool that an author
+didn't list is not added: one whose agent should read addresses lists `ReadMcpResourceTool`.
 
-A message whose first line is a `prompt://` URI (`kb+prompt://` behind a gateway), a new
-subagent's task or a SendMessage to a running agent, reaches that agent as the prompt's text, read
-through the same connections, with the caller's lines after it. The call itself stays as written,
-so auto mode reviews what was sent, and the caller never reads the prompt. Placeholders are left as
-written.
+A message whose first line names a prompt, a command or a skill, a new subagent's task or a
+SendMessage to a running agent, reaches that agent as its text, with the caller's lines after it.
+Any name works: `/<plugin>:<name> arguments`, installed or only served; a `prompt://` URI
+(`kb+prompt://` behind a gateway); the menu's `/<server>:<library>_<prompt> (MCP)`; and
+`/mcp__<server>__<library>_<prompt>`. A name without its `/` counts alone on the line. So a command
+can lead agents to prompts, and those to more, whether a plugin is installed or served. `/<name>`
+without a plugin stays text.
+
+The rest of the first line goes where the text has `$ARGUMENTS`, else after it. A line before the
+text says where it is from and which folder or address its links go from. Nothing in it is run: shell
+lines stay as written. The call itself stays as written too, so auto mode reviews what was sent, and
+the caller never reads the text. An installed plugin wins over a server. What only Claude Code can
+load, as a `--plugin-dir` plugin or one from a marketplace in a local folder, is left for the agent's
+Skill tool. A `--plugin-dir` copy of a plugin that is installed too can't be told apart: the installed
+text is read. A name that nothing has is refused, and no agent starts.
 
 A Bash command may name any resource a connected server serves where a file path goes:
 `python3 skill://drawio/xml/scripts/check.py f`, `jq .workflows n8n://instance/context`. The
@@ -41,9 +52,12 @@ can be searched with `jq` or `grep` instead of read whole. `http(s)://`, `file:/
 server lists are left to the command. Text resources only. In auto mode the first such call comes
 back once with the rewritten command, which the model sends again.
 
-A skill linked by name, `[style](drawio:style)`, loads with the Skill tool even when no
+A skill or a prompt linked by name, `[style](drawio:style)`, loads with the Skill tool even when no
 installed plugin has it: Claude Code answers "Unknown skill", and the mod answers instead with the
-`SKILL.md` a connected server serves as that plugin's, behind a line naming its address. A
+`SKILL.md` a connected server serves as that plugin's, else with its prompt, behind a line naming its
+address. On Team and Enterprise plans, where servers' skills are off, the app answers a name that
+starts like a connected server with "On the Team and Enterprise plans …". The mod leaves that answer
+alone; a `prompt://` address on a first line avoids it. A
 server on quick-mcp 0.16 or later names each skill's plugin on its listing row
 (`_meta["io.kubed/skill"]`); for an older one the mod goes by the address,
 `…/drawio/style/SKILL.md`: the plugin as a library of its own or as a folder in another.
@@ -51,12 +65,14 @@ server on quick-mcp 0.16 or later names each skill's plugin on its listing row
 Permission rules hold for all of this. Deny `ReadMcpResourceTool` and the mod reads nothing, the
 agents and rules at the start included; deny `ListMcpResourcesTool` and it lists nothing. A denied
 `Skill(drawio:style)` isn't served by its name or its address, and with `mcp__drawio` or
-`Skill(mcp__drawio__*)` denied no skill of that server is loaded by name. The answer is one line that
-names the rule, and `/kb-agents` has that line too when nothing loaded. Where a rule asks first, a
-`prompt://` line goes to the agent as written, so that Claude Code can ask, and everything else is
-refused. So is a skill or a prompt with `disable-model-invocation: true`, and all of it when the
-rules can't be checked. A server denied only with `--disallowedTools` isn't seen: put the rule in
-the settings.
+`Skill(mcp__drawio__*)` denied no skill or prompt of that server is loaded by name. A rule for one
+name closes them all: the plugin's, the menu's, the `mcp__` one and the address. The mod reads a
+brief itself, so your settings hooks on the Skill tool aren't asked: close a name with a deny rule.
+The answer is one line that names the rule, and `/kb-agents` has that line too when nothing loaded.
+Where a rule asks first, the first line goes to the agent as written, so that Claude Code can ask,
+and everything else is refused. So is a skill or a prompt with `disable-model-invocation: true`,
+and all of it when the rules can't be checked. A server denied only with `--disallowedTools` isn't
+seen: put the rule in the settings.
 
 The mod also applies the rules the servers serve (`rule://`), as Claude Code does its own: always-on
 rules from the first prompt and in each subagent's start, and a `paths:` rule with the call that
@@ -64,7 +80,7 @@ touches a matching file, once per context and again after a compaction. A subage
 loses the always-on rules until its next start. `/kb-agents` lists them, and the `rules` option
 turns it off; changing it takes a restart.
 
-The `kb-agents:resource-uris` skill tells every agent about both, in its description and in full.
+The `kb-agents:resource-uris` skill tells every agent about all this, in its description and in full.
 Bash, Agent and SendMessage also carry a line in their descriptions where Claude Code lets a mod
 add one: under `-p`, and for deferred tools.
 

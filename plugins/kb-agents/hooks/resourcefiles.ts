@@ -12,9 +12,10 @@ export const BASH_HINT =
 
 // Added to the Agent and SendMessage descriptions.
 export const PROMPT_HINT =
-  'kb-agents: a prompt or message whose first line is a prompt:// URI (kb+prompt:// behind a ' +
-  "gateway) reaches the agent as that MCP prompt's text, with your lines after the URI below " +
-  'it. Its placeholders stay as written.'
+  'kb-agents: a prompt or message whose first line names a prompt, a command or a skill reaches the ' +
+  'agent as its text, with your lines below it: /<plugin>:<name> and arguments, a prompt:// URI ' +
+  "(kb+prompt:// behind a gateway), or a server prompt's menu name, /<server>:<prompt> (MCP). Don't read " +
+  'it yourself first. /<name> without a plugin stays text.'
 
 // Schemes that are never a server's resource: a command passes them to the network or the disk.
 export const NEVER = new Set(['http', 'https', 'file', 'ftp', 'ftps', 'sftp', 'ws', 'wss', 'ssh', 'git', 'data'])
@@ -173,7 +174,8 @@ export function resourceText(text: string | undefined, uri: string): string {
   try {
     contents = JSON.parse(text ?? '').contents ?? []
   } catch {
-    throw new Error(`${uri}: the read answered something that isn't a resource`)
+    // Claude Code says in words, and not as an error, that a server has no such resource (2.1.358).
+    throw new Error(`${uri}: the read answered no resource, but: ${String(text).trim().slice(0, 200) || 'nothing'}`)
   }
   const c = contents[0]
   if (typeof c?.text === 'string') return c.text

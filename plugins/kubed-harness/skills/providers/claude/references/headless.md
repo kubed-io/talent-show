@@ -66,7 +66,7 @@ running headless agent, keep the MCP server as an inbox and add a
 |---|---|---|
 | Slash commands | Send `/<name> args` as the prompt; it resolves | Menu |
 | MCP sign-in | Impossible: OAuth servers that need it are skipped | Browser flow |
-| A subagent's resource tools | Listed (tested 2.1.316) | Missing in background subagents |
+| A background subagent's resource tools | Missing since 2.1.332 ([agents.md](agents.md)) | Missing |
 
 ## Cost
 

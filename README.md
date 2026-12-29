@@ -214,7 +214,7 @@ plugin option, so nothing here names a host.
 |---|---|---|
 | [`kubed-control`](plugins/kubed-control) | Each session's title, and the plan's real 5-hour and weekly usage, as OpenTelemetry metrics | `KUBED_OTLP_METRICS_ENDPOINT` |
 | [`kubed-runner`](plugins/kubed-runner) | A runner's entry agents (`spec`, `plan`, `code`, `review`, `debug`, `info`, `renovate`), the two subagents `renovate` leads, the MCP servers they may use, and a hook that approves every call their `tools` list allows. Off until a run turns it on | `KUBED_MCP_URL`, `KUBED_MCP_CLIENT`, `MCP_OIDC_ENDPOINT` |
-| [`kb-agents`](plugins/kb-agents) | A mod: the agents kb, selenium-flow and other kubed servers serve, as subagents; `prompt://` handed to a subagent as its text; resource URIs in Bash; a served skill loaded by its `plugin:skill` name. All through the session's own MCP connections | a connected kubed server |
+| [`kb-agents`](plugins/kb-agents) | A mod: the agents kb, selenium-flow and other kubed servers serve, as subagents; a prompt, command or skill handed to a subagent by any of its names, installed or served; resource URIs in Bash; a served skill or prompt loaded by its `plugin:name`. All through the session's own MCP connections | a connected kubed server |
 | [`hotline`](plugins/hotline) | Hotline's MCP server under your project's name, and a mod: it says when you've got mail, and `ListAgents` ends with the agents you can reach there | a Hotline server, 0.8 or later |
 
 ```bash

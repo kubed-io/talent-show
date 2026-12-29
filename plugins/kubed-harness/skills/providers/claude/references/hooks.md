@@ -349,6 +349,20 @@ lists the events it hooks and every `$` call it makes; read that first.
   schema pass through to the MCP server. Neither `$.tool.call` nor `$.mcp.call(server, tool, args)`
   reaches an MCP tool the server didn't list (`$.mcp.call: no connected MCP tool "<tool>" on a
   server named "<server>"`). **tested** 2.1.341
+- **`$.tool.check` doesn't show every rule.** For a skill Claude Code doesn't know it reports `Skill`,
+  `Skill(<name>)` and a rule for exactly `mcp__<server>__<prompt>`, but not `Skill(mcp__<server>__*)` or
+  `mcp__<server>`: read those with `$.settings.read({ key: 'permissions' })`, which lacks what
+  `--disallowedTools` gave. An ask rule `Skill(<name>)` isn't reported for any skill, and the Skill tool
+  itself launched one without asking. **tested** 2.1.358
+- **`$.agent.call({ tool, input })` makes a call as the model's own**, with hooks and rules; good for a
+  probe that needs no model turn. **tested** 2.1.358
+- **`$.command.list()` is what the session has loaded:** `name`, `source` (`plugin`, `user`, `mcp`),
+  `plugin`. A switched-off plugin isn't in it, and nothing gives a plugin's folder. **tested** 2.1.358
+- **A read of a resource that isn't there is no error:** `$.tool.call` of `ReadMcpResourceTool` answers
+  the words `Resource not found: …`, `isError` unset. **tested** 2.1.358
+- **A hook that throws or runs out of time is skipped**, so a hook that refuses things fails open. Give it
+  `on(…).catch(async ($, e, next) => …)` that refuses too; `next.called` says how far it got. **docs**
+  (`plugins/mods/admin`)
 - **A `tool.call` hook that changes a call's arguments before `next` triggers a second permission
   review.** (Seen live.)
 - **A `tool.call` hook also sees other plugins' `$.tool.call`s.** `next.origin.plugin` is `'engine'`

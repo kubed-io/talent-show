@@ -72,8 +72,11 @@ A server's `resources/list` is all it shows, so resources a server leaves unlist
 ## Skills served over MCP
 
 A server can serve skills as resources (`skill://<library>/<name>/SKILL.md`), as
-kubed-io/mcp-kb does. Claude Code reads them with the core resource tools only;
-it doesn't use the MCP skills extension (`skills/list`, `skills/get`). So:
+kubed-io/mcp-kb does. From 2.1.331 Claude Code loads such skills itself, as `<server>:<skill>`, in the
+terminal, the desktop app and the VS Code extension. Under `-p` it doesn't, and on Team and Enterprise
+plans not for a directly connected server unless managed settings turn it on; there a Skill call
+that starts with a connected server's name is answered "On the Team and Enterprise plans …", also for a
+name that nobody serves (**docs** `mcp`; the default changes on 2027-01-21). Read as plain resources they work everywhere:
 
 | Reader | Works |
 |---|---|

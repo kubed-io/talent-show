@@ -2,6 +2,7 @@
 // answers the Skill tool "Unknown skill", and a connected server may serve that very skill.
 
 import type { Listed } from './agents.ts'
+import { firstLine, type PluginName } from './names.ts'
 
 export type Qualified = { plugin: string; skill: string }
 export type Served = { server: string; uri: string }
@@ -13,6 +14,12 @@ const QUALIFIED = new RegExp(`^(${NAME}):(${NAME})$`)
 export function qualified(name: unknown): Qualified | undefined {
   const m = typeof name === 'string' ? QUALIFIED.exec(name.trim()) : null
   return m ? { plugin: m[1], skill: m[2] } : undefined
+}
+
+// The same for a prompt, whose name may have folders in it and more kinds of letters.
+export function pluginName(name: unknown): PluginName | undefined {
+  const line = typeof name === 'string' ? firstLine(`/${name.trim()}`) : undefined
+  return line?.form === 'plugin' && line.name === String(name).trim() ? line : undefined
 }
 
 // Whether a Skill call failed only because Claude Code knows no skill by that name: its own error,

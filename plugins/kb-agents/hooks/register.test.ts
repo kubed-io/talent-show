@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { fresh } from './register.ts'
+import { fresh, unchecked } from './register.ts'
 
 const OPTIONS = { options: { timeout_ms: 5000 } }
 
@@ -60,7 +60,9 @@ type Rules = { deny?: string[]; ask?: string[] } | 'unreadable'
 function verdictBy(rules: Rules, tool: string, input: any) {
   const covers = (rule: string) => rule === tool || (tool === 'Skill' && rule === `Skill(${input.skill})`)
   for (const kind of ['deny', 'ask'] as const) {
-    const rule = rules === 'unreadable' ? undefined : rules[kind]?.find(covers)
+    // An ask rule for one skill isn't reported, by the check or by the Skill tool itself.
+    const said = rules === 'unreadable' ? [] : (rules[kind] ?? []).filter(rule => kind === 'deny' || !/^Skill\(/.test(rule))
+    const rule = said.find(covers)
     if (rule) return { decision: kind, reason: 'by a rule', rule }
   }
   return tool === 'Skill' ? { decision: 'ask', reason: `Execute skill: ${input.skill}` } : { decision: 'allow' }
@@ -79,12 +81,15 @@ function engine(
     toolsAt = 0,
     readsTake = {} as Record<string, number>,
     rules = {} as Rules,
+    commands = [] as { name: string; source: string }[],
   } = {},
 ) {
   const clock = mock.clock(on)
   const logs: string[] = []
   const specs: any[] = []
   const reads: string[] = []
+  // The servers asked for their listing, '' for all of them.
+  const lists: string[] = []
   // The Bash commands that ran, as the mod passed them on.
   const ran: string[] = []
   const session = { rules }
@@ -94,6 +99,7 @@ function engine(
   on('tool.check', (_: any, e: any) =>
     e.tool_use_id === undefined ? verdictBy(session.rules, e.tool, e.input) : { decision: 'allow' },
   )
+  on('command.list', () => ({ value: commands.map(c => ({ description: '', ...c })) }))
   on('command.register', () => ({ value: { command: 'kb-agents' } }))
   on('tool.register', (_: any, e: any) => ({ value: { tool: `mcp__kb-agents__${e.name}` } }))
   on('ui.log', (_: any, e: any) => {
@@ -144,6 +150,7 @@ function engine(
       return { deny: `$.tool.call: no tool named "${e.tool}" in this session` }
     }
     if (e.tool === 'ListMcpResourcesTool') {
+      lists.push(e.server ?? '')
       if (s?.refuses) return { isError: true, result: undefined, text: s.refuses }
       const ready = (server: string) => clock.now() >= (listsAt[server] ?? 0)
       const names = e.server ? (s ? [e.server] : []) : Object.keys(served)
@@ -154,7 +161,11 @@ function engine(
       if (readsTake[e.uri]) await clock.sleep(readsTake[e.uri])
       reads.push(`${e.server} ${e.uri}`)
       const text = s?.read[e.uri]
-      if (text === undefined) return { isError: true, result: undefined, text: `Resource not found: ${e.uri}` }
+      // No error to Claude Code, only its words in place of a resource (2.1.358).
+      if (text === undefined) {
+        const gone = `Resource not found: ${e.uri} — it may have been deleted or the URI is stale. Re-run ListMcpResourcesTool to refresh.`
+        return { result: gone, text: gone }
+      }
       return { result: { contents: [{ uri: e.uri, text }] } }
     }
     if (e.tool === 'Bash') {
@@ -195,7 +206,7 @@ function engine(
       ...(clock.now() >= toolsAt ? [{ name: 'ListMcpResourcesTool' }, { name: 'ReadMcpResourceTool' }] : []),
     ],
   }))
-  return { clock, logs, specs, reads, ran, messages, session }
+  return { clock, logs, specs, reads, lists, ran, messages, session }
 }
 
 test('the start loads every connected server through its resources, and no URL is involved', OPTIONS, async ($, on) => {
@@ -400,7 +411,7 @@ test('read_resource answers as ReadMcpResourceTool does, for any URI', OPTIONS, 
   expect(JSON.parse(r.result).contents[0].text).toBe(JSON.stringify([DRAWIO_ROW]))
   expect(reads.at(-1)).toBe('drawio kb+agent://drawio/_index.json')
   const missing: any = await $.tool.call({ tool: 'mcp__kb-agents__read_resource', server: 'drawio', uri: 'x://nope' } as any)
-  expect(missing.deny).toBe('Resource not found: x://nope')
+  expect(missing.result).toContain('Resource not found: x://nope')
   const bare: any = await $.tool.call({ tool: 'mcp__kb-agents__read_resource', uri: 'x://nope' } as any)
   expect(bare.deny).toBe('server and uri are both required')
 })
@@ -443,7 +454,7 @@ test("a prompt:// URI reaches the subagent it starts, or the agent it is sent to
   const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
   await clock.advance(2_000)
   await started
-  const expanded = 'kb-agents read this prompt from prompt://selenium-flow/build_flow.md:\n\nBuild a selenium-flow flow.\n\nTask: x'
+  const expanded = 'Below is the text of prompt://selenium-flow/build_flow.md, which kb-agents has already read from the selenium-flow MCP server. Its relative links go from that address.\n\nBuild a selenium-flow flow.\n\nTask: x'
   const spawn = (prompt: string) =>
     $.agent.spawn({ tool_use_id: 't1', prompt, description: 'd', subagentType: 'general-purpose', provider: { plugin: 'engine' } } as any) as any
 
@@ -451,7 +462,9 @@ test("a prompt:// URI reaches the subagent it starts, or the agent it is sent to
   await spawn('Just do the task.')
   expect(spawned).toEqual([expanded, 'Just do the task.'])
   expect(reads.at(-1)).toBe('selenium-flow prompt://selenium-flow/build_flow.md')
-  expect((await spawn('prompt://selenium-flow/nope.md')).deny).toContain("kb-agents couldn't read prompt://selenium-flow/nope.md")
+  expect((await spawn('prompt://selenium-flow/nope.md')).deny).toBe(
+    'kb-agents found no prompt at prompt://selenium-flow/nope.md, on selenium-flow.',
+  )
 
   await $.session.send({ to: 'worker', text: 'prompt://selenium-flow/build_flow.md\nTask: x' } as any)
   expect(sent).toEqual([expanded])
@@ -623,8 +636,8 @@ test('Bash, Agent and SendMessage say what the mod adds to them; other tools are
   const describe = async (tool: string) =>
     ((await $.tool.describe({ tool, description: `${tool} does things.`, provider: { plugin: 'engine' } } as any)) as any).description
   expect(await describe('Bash')).toContain('kb-agents: where a file path goes, a command may name an MCP resource')
-  expect(await describe('Agent')).toContain('first line is a prompt:// URI')
-  expect(await describe('SendMessage')).toContain('first line is a prompt:// URI')
+  expect(await describe('Agent')).toContain('first line names a prompt, a command or a skill')
+  expect(await describe('SendMessage')).toContain('first line names a prompt, a command or a skill')
   expect(await describe('Read')).toBe('Read does things.')
 })
 
@@ -877,9 +890,9 @@ test("a subagent's prompt ends with the always-on rules; a fork's does not", OPT
     `Do the task.\n\n${HOUSE_BLOCK}`,
     `Do another.\n\n${HOUSE_BLOCK}`,
     'Carry on.',
-    `kb-agents read this prompt from prompt://selenium-flow/build_flow.md:\n\nBuild a selenium-flow flow.\n\nTask: x\n\n${HOUSE_BLOCK}`,
+    `Below is the text of prompt://selenium-flow/build_flow.md, which kb-agents has already read from the selenium-flow MCP server. Its relative links go from that address.\n\nBuild a selenium-flow flow.\n\nTask: x\n\n${HOUSE_BLOCK}`,
   ])
-  expect((await spawnWith($, 'prompt://selenium-flow/nope.md')).deny).toContain("kb-agents couldn't read")
+  expect((await spawnWith($, 'prompt://selenium-flow/nope.md')).deny).toContain('kb-agents found no prompt at')
 })
 
 test('with rules off, prompts and subagents are passed on as they came', { options: { rules: false } }, async ($, on) => {
@@ -1275,6 +1288,9 @@ const BETA: Record<string, Served> = {
       'skill://beta/style/references/more.md': '# SERVED more',
       'prompt://beta/one.md': '---\ndescription: One\n---\nSERVED one.',
       'prompt://beta/closed.md': '---\ndisable-model-invocation: true\n---\nSERVED closed.',
+      // As a server answers `?arguments=`: rendered, so without its front matter.
+      'prompt://beta/one.md?arguments=%7B%7D': 'RENDERED one.',
+      'prompt://beta/closed.md?arguments=%7B%7D': 'RENDERED closed.',
       'agent://beta/_index.json': JSON.stringify([
         {
           name: 'beta_helper',
@@ -1298,8 +1314,8 @@ const BETA: Record<string, Served> = {
 
 // A started session with these rules, and one function per route: what reached the agent, or the
 // line in its place.
-async function routes($: any, on: any, rules: Rules) {
-  const kit = engine(on, { served: BETA, rules })
+async function routes($: any, on: any, rules: Rules, { files = {}, ...over }: { files?: Record<string, string>; [key: string]: unknown } = {}) {
+  const kit = engine(on, { served: BETA, rules, ...over })
   const prompts = spawns(on)
   const messages: string[] = []
   on('session.send', (_: any, e: any) => {
@@ -1307,8 +1323,20 @@ async function routes($: any, on: any, rules: Rules) {
     return { isDelivered: true }
   })
   on('fs.write', () => ({ value: undefined }))
-  on('fs.list', () => ({ value: [] }))
-  on('fs.stat', () => ({ value: undefined }))
+  const below = (path: string) => Object.keys(files).filter(f => f.startsWith(`${path}/`))
+  on('fs.list', (_: any, e: any) => ({
+    value: [...new Set(below(e.path).map(f => f.slice(e.path.length + 1).split('/')[0]!))].map(name => ({ name, kind: `${e.path}/${name}` in files ? 'file' : 'dir' })),
+  }))
+  on('fs.stat', (_: any, e: any) => {
+    const kind = e.path in files ? 'file' : below(e.path).length ? 'dir' : undefined
+    return kind ? { value: { kind, isLink: false, size: 0, mtimeMs: 0, realPath: e.path } } : { deny: 'ENOENT' }
+  })
+  const opened: string[] = []
+  on('fs.read', (_: any, e: any) => {
+    opened.push(e.path)
+    return e.path in files ? { value: files[e.path] } : { deny: 'ENOENT' }
+  })
+  on('env.get', (_: any, e: any) => ({ value: e.name === 'CLAUDE_CODE_PLUGIN_CACHE_DIR' ? '/p' : undefined }))
   const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
   await kit.clock.advance(3_000)
   await started
@@ -1321,6 +1349,8 @@ async function routes($: any, on: any, rules: Rules) {
   }
   return {
     ...kit,
+    opened,
+    prompts,
     report,
     call,
     first: async (prompt: string) => {
@@ -1409,8 +1439,8 @@ test('a rule for another skill or server stops nothing', OPTIONS, async ($, on) 
 test('a rule that asks: the first line is handed on, and every other route refuses', OPTIONS, async ($, on) => {
   const r = await routes($, on, { ask: ['ReadMcpResourceTool'] })
   const line =
-    'kb-agents left this address as written, since the permission rule ReadMcpResourceTool asks first. ' +
-    'Read it with ReadMcpResourceTool, so that Claude Code can ask.'
+    'kb-agents left this line as written, since the permission rule ReadMcpResourceTool asks first. ' +
+    'Read prompt://beta/one.md with ReadMcpResourceTool, server beta, so that Claude Code can ask.'
   expect(await r.first('prompt://beta/one.md\nGo.')).toBe(`prompt://beta/one.md\n${line}\nGo.`)
   expect(await r.message('prompt://beta/one.md\nGo.')).toBe(`prompt://beta/one.md\n${line}\nGo.`)
   const why = "the permission rule ReadMcpResourceTool asks first, and kb-agents can't ask here"
@@ -1452,3 +1482,368 @@ test('a served brief that its author closed to the model is refused', OPTIONS, a
   expect(await r.skill('beta:closed')).toBe(`kb-agents didn't load beta:closed: ${why}`)
   expect(r.specs[0].prompt).toContain(`Your closed skill isn't loaded: ${why}.`)
 })
+
+test("an address with the server's own arguments is still closed by its front matter", OPTIONS, async ($, on) => {
+  const r = await routes($, on, {})
+  expect(await r.first('prompt://beta/one.md?arguments=%7B%7D\nGo.')).toContain('RENDERED one.\n\nGo.')
+  const why = 'its disable-model-invocation keeps it for a person'
+  const uri = 'prompt://beta/closed.md?arguments=%7B%7D'
+  expect(await r.first(uri)).toBe(`kb-agents didn't hand over ${uri}: ${why}`)
+  expect(await r.message(uri)).toBe(`kb-agents didn't hand over ${uri}: ${why}`)
+  expect(r.reads.filter(x => x.includes('closed.md?'))).toEqual([])
+})
+
+// Prompts as servers index them: a library with another plugin in a folder, one behind a gateway,
+// one on a server whose name isn't its library's, and servers that have none.
+const promptRowOf = (uri: string, name: string, more: object = {}) => ({ name, uri, description: name, _meta: { 'io.kubed/prompt': { name, uri, arguments: [], ...more } } })
+const PROMPTS: Record<string, Served> = {
+  stand: {
+    list: ['skill://alpha/style/SKILL.md', 'skill://alpha/beta/uml/SKILL.md', 'skill://alpha/both/SKILL.md'],
+    read: {
+      'prompt://alpha/_index.json': JSON.stringify([
+        promptRowOf('prompt://alpha/one.md', 'alpha_one'),
+        promptRowOf('prompt://alpha/both.md', 'alpha_both'),
+        promptRowOf('prompt://alpha/shut.md', 'alpha_shut', { 'disable-model-invocation': true }),
+        folderRow('alpha/beta', 'prompt://alpha/beta'),
+      ]),
+      'prompt://alpha/beta/_index.json': JSON.stringify([promptRowOf('prompt://alpha/beta/one.md', 'alpha_one@beta')]),
+      'prompt://alpha/one.md': '---\ndescription: One\n---\nWork on [$ARGUMENTS].',
+      'prompt://alpha/both.md': 'The prompt both.',
+      'prompt://alpha/shut.md': 'Not marked in the text.',
+      'prompt://alpha/beta/one.md': "Beta's one.",
+      'skill://alpha/style/SKILL.md': '---\nname: style\n---\nThe style.',
+      'skill://alpha/both/SKILL.md': '---\nname: both\n---\nThe skill both.',
+    },
+  },
+  gate: {
+    list: ['skill://kb/gamma/style/SKILL.md'],
+    read: {
+      'kb+prompt://gamma/_index.json': JSON.stringify([promptRowOf('kb+prompt://gamma/one.md', 'gamma_one')]),
+      'kb+prompt://gamma/one.md': 'Behind a gateway.',
+    },
+  },
+  'my.tools v2': {
+    list: ['skill://delta/x/SKILL.md'],
+    read: {
+      'prompt://delta/_index.json': JSON.stringify([promptRowOf('prompt://delta/one.md', 'delta_one')]),
+      'prompt://delta/one.md': 'Delta one.',
+    },
+  },
+  notes: { list: ['notes://a'], read: { 'notes://a': 'A' } },
+  jina: { list: [], read: {} },
+}
+const from = (name: string, server: string, uri: string) => `Below is the text of ${name}, which kb-agents has already read from the ${server} MCP server, at ${uri}. Its relative links go from that address.`
+const ONE = 'prompt://alpha/one.md'
+
+for (const [line, text] of [
+  ['/alpha:one docs/x', `${from('alpha:one', 'stand', ONE)}\n\nWork on [docs/x].`],
+  ['alpha:one', `${from('alpha:one', 'stand', ONE)}\n\nWork on [].`],
+  ['/stand:alpha_one (MCP) docs/x', `${from('stand:alpha_one', 'stand', ONE)}\n\nWork on [docs/x].`],
+  ['/stand:alpha_one docs/x', `${from('stand:alpha_one', 'stand', ONE)}\n\nWork on [docs/x].`],
+  ['/mcp__stand__alpha_one docs/x', `${from('mcp__stand__alpha_one', 'stand', ONE)}\n\nWork on [docs/x].`],
+  ['mcp__stand__alpha_one', `${from('mcp__stand__alpha_one', 'stand', ONE)}\n\nWork on [].`],
+  ['prompt://alpha/one.md', `Below is the text of ${ONE}, which kb-agents has already read from the stand MCP server. Its relative links go from that address.\n\nWork on [].`],
+  ['/beta:one', `${from('beta:one', 'stand', 'prompt://alpha/beta/one.md')}\n\nBeta's one.`],
+  ['/stand:alpha_one@beta (MCP)', `${from('stand:alpha_one@beta', 'stand', 'prompt://alpha/beta/one.md')}\n\nBeta's one.`],
+  ['/gamma:one', `${from('gamma:one', 'gate', 'kb+prompt://gamma/one.md')}\n\nBehind a gateway.`],
+  ['/gate:kb_gamma_one (MCP)', `${from('gate:kb_gamma_one', 'gate', 'kb+prompt://gamma/one.md')}\n\nBehind a gateway.`],
+  ['/mcp__my_tools_v2__delta_one', `${from('mcp__my_tools_v2__delta_one', 'my.tools v2', 'prompt://delta/one.md')}\n\nDelta one.`],
+  ['/alpha:style now', `${from('alpha:style', 'stand', 'skill://alpha/style/SKILL.md')}\n\nThe style.\n\nARGUMENTS: now`],
+  // On a first line a plugin's prompt comes before its skill of that name.
+  ['/alpha:both', `${from('alpha:both', 'stand', 'prompt://alpha/both.md')}\n\nThe prompt both.`],
+]) {
+  test(`served: ${line}`, { options: { rules: false } }, async ($, on) => {
+    const r = await routes($, on, {}, { served: PROMPTS })
+    expect(await r.first(`${line}\nGo.`)).toBe(`${text}\n\nGo.`)
+    expect(await r.message(`${line}\nGo.`)).toBe(`${text}\n\nGo.`)
+  })
+}
+
+// A skill four parts deep may be behind a gateway, which costs one read that misses.
+const INDEXES = ['stand prompt://alpha/_index.json', 'stand alpha+prompt://beta/_index.json', 'stand prompt://alpha/beta/_index.json']
+const EVERY_SERVER = { options: { servers: Object.keys(PROMPTS), timeout_ms: 1000 } }
+
+test('a name reads the indexes of the servers that list its plugin, and only the first time', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: PROMPTS })
+  const since = async (line: string) => {
+    const before = r.reads.length
+    await r.first(line)
+    return r.reads.slice(before)
+  }
+  expect(await since('/alpha:one')).toEqual([...INDEXES, `stand ${ONE}`])
+  expect(await since('/beta:one')).toEqual(['stand prompt://alpha/beta/one.md'])
+  expect(await since('/mcp__my_tools_v2__delta_one')).toEqual(['my.tools v2 prompt://delta/_index.json', 'my.tools v2 prompt://delta/one.md'])
+  // A load reads them anew.
+  await r.report()
+  expect(await since('/beta:one')).toEqual([...INDEXES, 'stand prompt://alpha/beta/one.md'])
+})
+
+test('a name whose plugin no server lists is refused in one line, and nothing is read', EVERY_SERVER, async ($, on) => {
+  const r = await routes($, on, {}, { served: PROMPTS })
+  const [reads, lists] = [r.reads.length, r.lists.length]
+  const line = 'kb-agents found nothing named nope:nothing: no installed plugin has it, and no connected server lists its plugin.'
+  expect(await r.first('/nope:nothing\nGo.')).toBe(line)
+  expect(await r.message('/nope:nothing\nGo.')).toBe(line)
+  expect(r.reads.length).toBe(reads)
+  // The one server that had listed nothing is listed once more, no other.
+  expect(r.lists.slice(lists)).toEqual(['jina'])
+  await r.first('/nope:other')
+  expect(r.lists.slice(lists)).toEqual(['jina'])
+})
+
+test('a name that its plugin or server lacks is refused, and the servers asked are named', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: PROMPTS })
+  const lacks = (name: string, server: string) => `kb-agents found nothing named ${name}: no installed plugin has it, and neither does ${server}.`
+  expect(await r.first('/alpha:nothing')).toBe(lacks('alpha:nothing', 'stand'))
+  expect(await r.first('alpha:nothing')).toBe(lacks('alpha:nothing', 'stand'))
+  expect(await r.first('/gate:gamma_two (MCP)')).toBe(lacks('gate:gamma_two', 'gate'))
+  expect(await r.first('/mcp__stand__alpha_two')).toBe(lacks('mcp__stand__alpha_two', 'stand'))
+  expect(await r.first('/gone:alpha_one (MCP)')).toBe('kb-agents found nothing named gone:alpha_one: no connected server has that name.')
+})
+
+test('a server that had not listed at the start is listed once more for a name', EVERY_SERVER, async ($, on) => {
+  const r = await routes($, on, {}, { served: PROMPTS, listsAt: { 'my.tools v2': 60_000 } })
+  expect(await r.first('/alpha:one')).toContain('Work on')
+  await r.clock.advance(60_000)
+  expect(await r.first('/delta:one')).toContain('Delta one.')
+})
+
+test("a prompt that its server gives no address is refused with that reason", OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: PROMPTS, commands: [{ name: 'notes:tidy (MCP)', source: 'mcp' }] })
+  const why = "the notes server gives it no address, and a mod can't ask for a prompt by its name."
+  expect(await r.first('/notes:tidy (MCP)')).toBe(`kb-agents couldn't read notes:tidy: ${why}`)
+  expect(await r.first('/mcp__notes__tidy')).toBe(`kb-agents couldn't read mcp__notes__tidy: ${why}`)
+})
+
+test('a prompt that its index row closes to the model is refused unread', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: PROMPTS })
+  const why = 'its disable-model-invocation keeps it for a person'
+  expect(await r.first('/alpha:shut')).toBe(`kb-agents didn't hand over alpha:shut: ${why}`)
+  expect(await r.first('/stand:alpha_shut (MCP)')).toBe(`kb-agents didn't hand over stand:alpha_shut: ${why}`)
+  expect(r.reads.filter(x => x.includes('shut.md'))).toEqual([])
+})
+
+// Each name of one served prompt, and each rule that a person may close it with.
+const NAMES_OF_ONE = ['/alpha:one', 'alpha:one', '/stand:alpha_one (MCP)', '/stand:alpha_one', '/mcp__stand__alpha_one', ONE]
+for (const rule of ['Skill(alpha:one)', 'Skill(stand:alpha_one)', 'Skill(stand:alpha_one (MCP))', 'Skill(mcp__stand__alpha_one)', 'Skill', 'ReadMcpResourceTool']) {
+  test(`${rule} denied: the prompt is refused by all its names`, OPTIONS, async ($, on) => {
+    const r = await routes($, on, { deny: [rule] }, { served: PROMPTS })
+    for (const line of NAMES_OF_ONE) {
+      const said = `kb-agents didn't hand over ${line.replace(/^\/| \(MCP\)$/g, '')}: the permission rule ${rule} denies it`
+      expect([line, await r.first(line)]).toEqual([line, said])
+      expect([line, await r.message(line)]).toEqual([line, said])
+    }
+    expect(await r.call({ tool: 'mcp__kb-agents__read_resource', server: 'stand', uri: ONE })).toContain(`the permission rule ${rule} denies it`)
+    expect(r.reads.filter(x => x.endsWith(ONE))).toEqual([])
+  })
+}
+
+for (const rule of ['Skill(mcp__stand__*)', 'mcp__stand', 'mcp__stand__*']) {
+  test(`${rule} denied: a prompt found by a name is refused, its address is read`, OPTIONS, async ($, on) => {
+    const r = await routes($, on, { deny: [rule] }, { served: PROMPTS })
+    for (const line of NAMES_OF_ONE.slice(0, -1)) expect(await r.first(line)).toContain(`the permission rule ${rule} denies it`)
+    expect(await r.first(ONE)).toContain('Work on [].')
+  })
+}
+
+test('a rule that asks: a served name goes on as written, with how to have it asked about', OPTIONS, async ($, on) => {
+  const r = await routes($, on, { ask: ['Skill(alpha:one)'] }, { served: PROMPTS })
+  const line = 'kb-agents left this line as written, since the permission rule Skill(alpha:one) asks first. Load alpha:one with the Skill tool, so that Claude Code can ask.'
+  expect(await r.first('/stand:alpha_one (MCP) x\nGo.')).toBe(`/stand:alpha_one (MCP) x\n${line}\nGo.`)
+  r.session.rules = { ask: ['ReadMcpResourceTool'] }
+  expect(await r.first('/alpha:one')).toContain(`Read ${ONE} with ReadMcpResourceTool, server stand, so that Claude Code can ask.`)
+  // Its index isn't read either: where to look is all that can be said.
+  await r.report()
+  expect(await r.first('/alpha:one')).toContain('Read prompt://alpha/_index.json with ReadMcpResourceTool, server stand, to find its address, so that')
+  // A deny for one name comes before an ask for another.
+  r.session.rules = { ask: ['Skill(alpha:one)'], deny: ['Skill(mcp__stand__alpha_one)'] }
+  expect(await r.first('/alpha:one')).toContain('the permission rule Skill(mcp__stand__alpha_one) denies it')
+})
+
+// Installed plugins: `ours`, that no server has, and `alpha`, that a server has too. `side` is
+// loaded from a folder that no record names, as with --plugin-dir.
+const plugged = (...names: string[]) => names.map(name => ({ name, source: 'plugin', plugin: name.split(':')[0] }))
+const INSTALLED = {
+  served: PROMPTS,
+  commands: [
+    ...plugged('ours:architecture', 'ours:tidy', 'ours:front', 'ours:person', 'ours:hooked', 'alpha:one', 'side:one'),
+    { name: 'db:migrate', source: 'user' },
+  ],
+  files: {
+    '/p/installed_plugins.json': JSON.stringify({
+      plugins: { 'ours@m': [{ scope: 'user', installPath: '/p/ours' }], 'alpha@m': [{ scope: 'user', installPath: '/p/alpha' }] },
+    }),
+    '/p/ours/commands/architecture.md': '---\ndescription: d\n---\nReconcile [$ARGUMENTS] by [rules](../references/rules.md).\n!`git status`',
+    '/p/ours/commands/person.md': '---\ndisable-model-invocation: true\n---\nFor a person.',
+    '/p/ours/commands/hooked.md': '---\ndisable-model-invocation: true\nhooks:\n  Stop: []\n---\nFor a person too.',
+    '/p/ours/skills/tidy/SKILL.md': '---\nname: tidy\n---\nTidy from ${CLAUDE_SKILL_DIR}.',
+    '/p/ours/skills/front/SKILL.md': '---\nname: other\n---\nListed by its folder.',
+    '/p/alpha/commands/one.md': 'The installed one.',
+  },
+}
+const LEFT = 'Left as written: 1 shell line, not run.'
+const inFolder = (name: string, folder: string) => `Below is the text of ${name}, which kb-agents has already read from the installed plugin, in ${folder}. Its relative links go from that folder.`
+const RECONCILE = (args: string) => `Reconcile [${args}] by [rules](../references/rules.md).\n!\`git status\``
+
+for (const [line, text] of [
+  ['/ours:architecture ARCHITECTURE.md', `${inFolder('ours:architecture', '/p/ours/commands')} ${LEFT}\n\n${RECONCILE('ARCHITECTURE.md')}`],
+  ['ours:architecture', `${inFolder('ours:architecture', '/p/ours/commands')} ${LEFT}\n\n${RECONCILE('')}`],
+  ['/ours:tidy', `${inFolder('ours:tidy', '/p/ours/skills/tidy')}\n\nTidy from /p/ours/skills/tidy.`],
+  ['prompt://ours/architecture.md', `${inFolder('prompt://ours/architecture.md', '/p/ours/commands')} ${LEFT}\n\n${RECONCILE('')}`],
+  // Both have it: a name is the installed one's, an address the served one's.
+  ['/alpha:one', `${inFolder('alpha:one', '/p/alpha/commands')} The stand server has one too.\n\nThe installed one.`],
+  [ONE, `Below is the text of ${ONE}, which kb-agents has already read from the stand MCP server. Its relative links go from that address.\n\nWork on [].`],
+  ['/side:one now', "/side:one now\nkb-agents left that line as it is, since its plugin's folder isn't known: load side:one with the Skill tool, with the rest of the line as its arguments."],
+  ['/db:migrate', "/db:migrate\nkb-agents left that line as it is, since no plugin has it, only Claude Code itself: load db:migrate with the Skill tool."],
+]) {
+  test(`installed: ${line}`, { options: { rules: false } }, async ($, on) => {
+    const r = await routes($, on, {}, INSTALLED)
+    expect(await r.first(`${line}\nGo.`)).toBe(`${text}\n\nGo.`)
+    expect(await r.message(`${line}\nGo.`)).toBe(`${text}\n\nGo.`)
+  })
+}
+
+test('a plugin that is switched off is not there: the served one is read', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { ...INSTALLED, commands: [] })
+  expect(await r.first('/alpha:one')).toContain('Work on [].')
+  expect(await r.first('/ours:architecture')).toContain('found nothing named ours:architecture')
+  expect(await r.first('prompt://ours/architecture.md')).toBe('kb-agents found no prompt at prompt://ours/architecture.md, on stand, gate, my.tools v2.')
+})
+
+test("a name that its installed plugin lacks is refused; one whose plugin nobody has is text", OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, INSTALLED)
+  for (const line of ['/ours:nothing', 'ours:nothing']) {
+    expect(await r.first(line)).toBe('kb-agents found nothing named ours:nothing: the installed plugin ours has no such command or skill, and no connected server lists its plugin.')
+  }
+  expect(await r.first('note:this\nGo.')).toMatch(/^note:this\nGo\./)
+  expect(await r.first('mcp__gone__list\nGo.')).toMatch(/^mcp__gone__list\nGo\./)
+})
+
+test('text reaches the agent unchanged, and nothing is looked up for it', { options: { rules: false } }, async ($, on) => {
+  const r = await routes($, on, {}, INSTALLED)
+  const before = [r.reads.length, r.lists.length, r.opened.length]
+  for (const text of ['/etc/hosts is wrong, fix it', 'note: read this first', 'localhost:8080', '/docs-reconcile now', 'alpha:one is broken', `${ONE} and more`]) {
+    expect(await r.first(text)).toBe(text)
+    expect(await r.message(text)).toBe(text)
+  }
+  expect([r.reads.length, r.lists.length, r.opened.length]).toEqual(before)
+})
+
+for (const rule of ['Skill', 'Skill(alpha:one)', 'Skill(stand:alpha_one)', 'Skill(mcp__stand__alpha_one)']) {
+  test(`${rule} denied: the installed twin of a served prompt is refused too`, OPTIONS, async ($, on) => {
+    const r = await routes($, on, { deny: [rule] }, INSTALLED)
+    for (const line of ['/alpha:one', 'alpha:one', ONE, '/stand:alpha_one (MCP)']) {
+      expect(await r.first(line)).toContain(`the permission rule ${rule} denies it`)
+      expect(await r.message(line)).toContain(`the permission rule ${rule} denies it`)
+    }
+    expect(r.opened.filter(path => path.startsWith('/p/alpha'))).toEqual([])
+  })
+}
+
+test('a denied name closes an installed brief by its address, handed on, and by its other name', OPTIONS, async ($, on) => {
+  const r = await routes($, on, { deny: ['Skill(ours:architecture)', 'Skill(side:one)', 'Skill(ours:other)', 'Skill(db:migrate)'] }, INSTALLED)
+  expect(await r.first('prompt://ours/architecture.md')).toBe(
+    "kb-agents didn't hand over prompt://ours/architecture.md: the permission rule Skill(ours:architecture) denies it",
+  )
+  expect(await r.first('/side:one')).toContain('the permission rule Skill(side:one) denies it')
+  expect(await r.first('/ours:front')).toContain('the permission rule Skill(ours:other) denies it')
+  expect(await r.first('/db:migrate')).toContain('the permission rule Skill(db:migrate) denies it')
+  expect(await r.first('/ours:tidy')).toContain('Tidy from')
+})
+
+test("an installed brief kept for a person is refused, one that would be handed on too", OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, INSTALLED)
+  for (const name of ['ours:person', 'ours:hooked']) {
+    expect(await r.first(`/${name}`)).toBe(`kb-agents didn't hand over ${name}: its disable-model-invocation keeps it for a person`)
+    expect(await r.message(`/${name}`)).toContain('keeps it for a person')
+  }
+})
+
+test("a rule that asks: an installed brief is handed on by the name that Claude Code asks about, else refused", OPTIONS, async ($, on) => {
+  const r = await routes($, on, { ask: ['Skill(ours:architecture)', 'Skill(stand:alpha_one)'] }, INSTALLED)
+  expect(await r.first('/ours:architecture x')).toContain(
+    'kb-agents left that line as it is, since the permission rule Skill(ours:architecture) asks first: load ours:architecture with the Skill tool, with the rest',
+  )
+  expect(await r.first('/alpha:one')).toBe("kb-agents didn't hand over alpha:one: the permission rule Skill(stand:alpha_one) asks first, and kb-agents can't ask here")
+})
+
+test("an installed brief is not a server's: a rule against reading resources leaves it", OPTIONS, async ($, on) => {
+  const r = await routes($, on, { deny: ['ReadMcpResourceTool', 'mcp__stand'] }, INSTALLED)
+  expect(await r.first('/ours:tidy')).toContain('Tidy from')
+  expect(await r.first('/alpha:one')).toContain('The installed one.')
+  // An address is a server's first: what a rule keeps from being read there isn't looked for here.
+  expect(await r.first('prompt://ours/architecture.md')).toContain('the permission rule ReadMcpResourceTool denies it')
+})
+
+test("a resumed agent's prompt is left alone: its message came through session.send", OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, INSTALLED)
+  await spawnWith($, '/nope:nothing', { resume: { agentId: 'a1' } })
+  expect(r.prompts.at(-1)).toBe('/nope:nothing')
+})
+
+test('the always-on rules end a prompt that was put in place of a name', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { ...INSTALLED, served: { ...PROMPTS, ...BETA } })
+  expect(await r.first('/ours:tidy\nGo.')).toMatch(/Tidy from .*\n\nGo\.\n\nContents of rule:\/\/beta\/house\.md:/)
+})
+
+test("a fault of the mod's own starts no agent on a name, and leaves text alone", OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { ...INSTALLED, commands: { map: () => { throw new Error('no list') } } })
+  const said = await r.first('/ours:tidy')
+  expect(said).toMatch(/^kb-agents couldn't read ours:tidy: .+$/)
+  expect(await r.message('/ours:tidy')).toBe(said)
+  expect(await r.first('Go.')).toMatch(/^Go\./)
+  // What the hooks' own `.catch` answers, for a fault outside that.
+  expect(unchecked('/ours:tidy x\nGo.')).toBe("kb-agents failed before it had checked ours:tidy, so it handed nothing over.")
+  expect(unchecked(ONE)).toBe(`kb-agents failed before it had checked ${ONE}, so it handed nothing over.`)
+  expect(unchecked('Go.')).toBeUndefined()
+})
+
+const asSkill = ($: any, skill: string, args?: string) => $.tool.call({ tool: 'Skill', skill, ...(args === undefined ? {} : { args }) } as any) as Promise<any>
+
+test('an unknown skill that a server has as a prompt is answered with it, its arguments put in', OPTIONS, async ($, on) => {
+  await routes($, on, {}, { served: PROMPTS })
+  const one = await asSkill($, 'alpha:one', 'docs/x')
+  expect(one.result).toEqual({ success: true, commandName: 'alpha:one', status: 'inline', fromMcpServer: true })
+  expect(one.context).toEqual([`${from('alpha:one', 'stand', ONE)}\n\nWork on [docs/x].`])
+  expect((await asSkill($, 'alpha:one')).context).toEqual([`${from('alpha:one', 'stand', ONE)}\n\nWork on [].`])
+  expect((await asSkill($, 'gamma:one')).context[0]).toContain('Behind a gateway.')
+})
+
+test('in the place of the Skill tool a served skill wins over a prompt of its name', OPTIONS, async ($, on) => {
+  await routes($, on, {}, { served: PROMPTS })
+  const both = (await asSkill($, 'alpha:both')).context.join()
+  expect(both).toContain('The skill both.')
+  expect(both).not.toContain('The prompt both.')
+})
+
+test("a menu name, a tool-style name and a name that nothing has stay Claude Code's to answer", OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: PROMPTS })
+  for (const name of ['stand:alpha_one', 'stand:alpha_one (MCP)', 'mcp__stand__alpha_one', 'alpha:nothing', 'nope:nothing']) {
+    expect((await asSkill($, name)).text).toBe(`<tool_use_error>Unknown skill: ${name}</tool_use_error>`)
+  }
+  expect(r.reads.filter(x => x.endsWith(ONE))).toEqual([])
+})
+
+for (const rule of ['Skill(alpha:one)', 'Skill(stand:alpha_one)', 'Skill(mcp__stand__alpha_one)', 'Skill(mcp__stand__*)', 'mcp__stand', 'ReadMcpResourceTool', 'ListMcpResourcesTool']) {
+  test(`${rule} denied: the Skill answer has no prompt`, OPTIONS, async ($, on) => {
+    const r = await routes($, on, { deny: [rule] }, { served: PROMPTS })
+    expect((await asSkill($, 'alpha:one')).deny).toBe(`kb-agents didn't load alpha:one: the permission rule ${rule} denies it`)
+    expect(r.reads.filter(x => x.endsWith(ONE))).toEqual([])
+  })
+}
+
+test('a rule that asks, and a prompt kept for a person: the Skill answer refuses', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {}, { served: PROMPTS })
+  expect((await asSkill($, 'alpha:shut')).deny).toBe("kb-agents didn't load alpha:shut: its disable-model-invocation keeps it for a person")
+  r.session.rules = { ask: ['Skill(stand:alpha_one)'] }
+  expect((await asSkill($, 'alpha:one')).deny).toContain("Skill(stand:alpha_one) asks first, and kb-agents can't ask here")
+})
+for (const rule of ['Skill(alpha:one)', 'Skill(alpha *)', 'Skill(mcp__stand__alpha_one)']) {
+  test(`${rule} asks: no route reads the prompt past it`, OPTIONS, async ($, on) => {
+    const r = await routes($, on, { ask: [rule] }, { served: PROMPTS })
+    for (const line of NAMES_OF_ONE) expect(await r.first(line)).toContain(`left this line as written, since the permission rule ${rule} asks first`)
+    expect((await asSkill($, 'alpha:one')).deny).toContain(`${rule} asks first, and kb-agents can't ask here`)
+    expect(await r.call({ tool: 'mcp__kb-agents__read_resource', server: 'stand', uri: ONE })).toContain(`${rule} asks first`)
+    expect(r.reads.filter(x => x.endsWith(ONE))).toEqual([])
+  })
+}
