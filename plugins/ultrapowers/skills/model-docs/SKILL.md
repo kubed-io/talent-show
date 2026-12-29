@@ -107,7 +107,7 @@ most once per diagram (BPMN 2.0.2 §12.2.1, [p. 398][b-398]). UML DI does the sa
 `modelElement` (UML 2.5.1 B.2.2, [p. 730][u-730]).
 
 The drawio [draw](drawio:draw) and [edit](drawio:edit) briefs set `spec` on each cell whose ID a
-task gives, and [reconcile](drawio:reconcile) finds drift by these IDs before it falls back to
+task gives, and [reconcile-diagram](drawio:reconcile-diagram) finds drift by these IDs before it falls back to
 labels.
 
 ## The living plan
@@ -170,7 +170,7 @@ Run it before a change to a spec folder is called done.
 | [uml](modeling:uml) | you write a state machine, or a sequence for an exchange |
 | [sysml](modeling:sysml) | you write the system, the requirements table, a trace matrix or a full viewpoint header |
 | [editor](drawio:editor) | you are about to touch the diagram in a live draw.io editor |
-| [reconcile](drawio:reconcile) | the diagram no longer matches the spec |
+| [reconcile-diagram](drawio:reconcile-diagram) | the diagram is ours and no longer matches the spec |
 | [brainstorming](superpowers:brainstorming) | there is no spec yet, and what to build is still open |
 | [writing-plans](superpowers:writing-plans) | you write any plan; the living plan above overlays it |
 | [reconcile-docs](ultrapowers:reconcile-docs) | the folder is stale, contradicts itself or carries history |

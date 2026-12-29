@@ -25,6 +25,8 @@ What the heading holds, for a workspace that wants to set it:
 - MCP server: `lucid`
 - Skill: `modeling:drawing-tools`
 - Changing a document needs a go-ahead.
+- Ours: the documents in the folder `Team docs`. Every other one is somebody else's.
+- New drawings go in: the folder `Team docs`.
 ```
 
 Where a change needs a go-ahead, say what you would change and wait. Reading needs none.
@@ -64,3 +66,14 @@ A shared drawing is somebody's work, and often a customer's.
 - Never share, publish, copy, rename or delete a document unless the task says so.
 - Leave everything the task doesn't name where it is and as it is.
 - Read it again just before a change: somebody may have it open.
+
+### Whose is it?
+
+Bringing a drawing back in line with its docs rewrites what it says, so do it only to one that is the user's own **and** belongs to those docs.
+
+- **The user's own:** they say so, or the workspace's `## Diagrams` lists it as ours, or the tool names them as the owner, or they made it (`git log --follow --format='%an' -- <file> | tail -1`, against `git config user.name`). Being able to edit it, having it open, or finding it in a shared folder or repository proves nothing.
+- **Belongs to the docs:** it lives beside them, or one names the other.
+
+Can't tell? Ask. If it is somebody else's, or shows something other than these docs, leave it as it is. [Review](references/review.md) it, tell the user what differs, and offer to **make our own beside it**: a new drawing that answers what the user needs and the other one doesn't, saved where `## Diagrams` says new ones go, or where the user says. Link to theirs, and don't copy it.
+
+For draw.io, [reconcile-diagram](drawio:reconcile-diagram) does the work. When the docs are stale too, start from [reconcile-docs](ultrapowers:reconcile-docs).
