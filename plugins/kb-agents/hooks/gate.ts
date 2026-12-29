@@ -16,7 +16,7 @@ export class Refused extends Error {
   }
 }
 
-const oneLine = (text: unknown) => String(text).replace(/\s+/g, ' ').trim().slice(0, 200)
+export const oneLine = (text: unknown) => String(text).replace(/\s+/g, ' ').trim().slice(0, 200)
 
 const unread = (why: unknown): Refusal => ({ kind: 'unread', why: `the permission rules couldn't be checked (${oneLine(why)})` })
 
@@ -83,10 +83,10 @@ export function denied(
   return found && name ? { ...found, skill: name } : found
 }
 
-// A served brief's path as its server may resolve it: escapes decoded, dots and empty parts gone.
-function pathParts(path: string): string[] {
+// An address's path as its server may resolve it: escapes decoded, dots and empty parts gone.
+export function addressParts(uri: string): string[] {
   const out: string[] = []
-  for (const raw of path.split('/')) {
+  for (const raw of uri.replace(/^[^:]*:\/\//, '').replace(/[?#].*$/, '').split('/')) {
     let part = raw
     try {
       part = decodeURIComponent(raw)
@@ -105,7 +105,7 @@ function pathParts(path: string): string[] {
 export function briefNames(uri: string, { plugin, server }: { plugin?: string; server?: string } = {}): string[] {
   const m = /^(?:[a-z][a-z0-9.-]*\+)?(skill|prompt):\/\/([^?#]+)/i.exec(uri)
   if (!m) return []
-  const parts = pathParts(m[2] ?? '')
+  const parts = addressParts(uri)
   let leaf = parts.pop() ?? ''
   if (m[1]?.toLowerCase() === 'skill') {
     if (leaf !== 'SKILL.md') return []
@@ -118,6 +118,29 @@ export function briefNames(uri: string, { plugin, server }: { plugin?: string; s
   // A server may read the library's name in any case.
   return [...new Set([...names, ...names.map(n => n.toLowerCase())])]
 }
+
+// The MCP names that a server may give the prompt at an address, for one whose index has no row for
+// it: by its library and its path, alone, or with its plugin where the name was taken; behind a
+// gateway, its target first too.
+export function promptNames(uri: string): string[] {
+  const m = /^(?:([a-z][a-z0-9.-]*)\+)?prompt:\/\//i.exec(uri)
+  const parts = m ? addressParts(uri) : []
+  const leaf = (parts.pop() ?? '').replace(/\.md$/, '')
+  const [library] = parts
+  if (!leaf || leaf.startsWith('_') || !library) return []
+  const names = [[...parts, leaf].join('_'), `${library}_${leaf}`, leaf]
+  if (parts.length > 1) names.push(`${library}_${leaf}@${parts.at(-1)}`)
+  return [...new Set([...names, ...(m?.[1] ? names.map(n => `${m[1]}_${n}`) : [])])]
+}
+
+// How Claude Code names a server's prompt or skill, and so how a Skill rule may: in the menu, as
+// the menu shows it, and in the style of a tool.
+export function mcpForms(server: string, name: string): string[] {
+  return [`${server}:${name}`, `${server}:${name} (MCP)`, `${mcpPrefix(server)}${name}`]
+}
+
+// A flag as front matter or an index row has it.
+export const isTrue = (value: unknown) => /^true$/i.test(String(value))
 
 // Whether its author kept the brief for a person.
 export function closedToModel(markdown: string): boolean {

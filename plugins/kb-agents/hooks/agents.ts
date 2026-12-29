@@ -106,18 +106,18 @@ export function listedRows(text: string): Listed[] {
     })
 }
 
-const ADDRESS = /^(?:([a-z][a-z0-9.-]*)\+)?(skill|agent|rule):\/\/([^?#]+)$/
+const ADDRESS = /^(?:([a-z][a-z0-9.-]*)\+)?(skill|agent|rule|prompt):\/\/([^?#]+)$/
 
 // The namespace an agent or rule index sits in: `kb+agent://drawio/_index.json` is in `drawio`.
 export function namespaceOf(index: string): string {
   return (ADDRESS.exec(index)?.[3] ?? '').split('/')[0] ?? ''
 }
 
-// Every agent index (or rule index, for `kind` rule) the listed URIs could point at. A skill,
-// agent or rule URI names its namespace first; a gateway's skill URI names its target first and
+// Every agent index (or rule or prompt index, by `kind`) the listed URIs could point at. A skill,
+// agent, rule or prompt URI names its namespace first; a gateway's skill URI names its target first and
 // the namespace second, so a skill four segments deep may be either, and both are tried. A miss
 // costs one read.
-export function indexUris(uris: readonly string[], kind: 'agent' | 'rule' = 'agent'): string[] {
+export function indexUris(uris: readonly string[], kind: 'agent' | 'rule' | 'prompt' = 'agent'): string[] {
   const out = new Set<string>()
   for (const uri of uris) {
     const m = ADDRESS.exec(uri)
@@ -363,29 +363,10 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
   return spec
 }
 
-// A subagent prompt whose first line is a prompt:// URI (a gateway may prefix it, as in
-// kb+prompt://): the URI, the namespace it names, and the lines after it.
-export type PromptRef = { uri: string; target?: string; namespace: string; rest: string }
-
-export function promptRef(prompt: unknown): PromptRef | undefined {
-  if (typeof prompt !== 'string') return undefined
-  const [first = '', ...rest] = prompt.trimStart().split('\n')
-  const m = /^(?:([a-z][a-z0-9.-]*)\+)?prompt:\/\/([^\s/]+)\/\S+$/.exec(first.trim())
-  if (!m || m[2] === '.' || m[2] === '..') return undefined
-  return { uri: first.trim(), target: m[1], namespace: m[2] ?? '', rest: rest.join('\n').trim() }
-}
-
-// What the receiving agent gets: where the text came from, the served prompt's body, then what
-// the caller wrote after the URI.
-export function expandedPrompt(uri: string, served: string, rest: string): string {
-  const text = `kb-agents read this prompt from ${uri}:\n\n${body(served)}`
-  return rest ? `${text}\n\n${rest}` : text
-}
-
 // Whether a listed URI is in this namespace, in the spelling its server uses: direct
 // (`skill://drawio/…`, `prompt://drawio/…`) or through a gateway target (`skill://kb/drawio/…`,
 // `kb+prompt://drawio/…`).
-export function servesNamespace(listed: string, ref: Pick<PromptRef, 'target' | 'namespace'>): boolean {
+export function servesNamespace(listed: string, ref: { target?: string; namespace: string }): boolean {
   const ns = ref.namespace
   if (ref.target) {
     return listed.startsWith(`${ref.target}+`) ? listed.includes(`://${ns}/`) : listed.includes(`://${ref.target}/${ns}/`)

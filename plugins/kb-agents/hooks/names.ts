@@ -1,5 +1,9 @@
 // Which form a message's first line has: the address of a served prompt, or a name for a brief.
-// Only the letters are looked at. Whether something has the name is for the caller to find out.
+// `firstLine` looks at the letters alone; the functions below it find a name among the rows of the
+// servers' prompt indexes.
+
+import { type Listed, mcpPrefix, type Row } from './agents.ts'
+import { addressParts, isTrue } from './gate.ts'
 
 type Line = {
   // The line as written, for a reader that gets it back.
@@ -71,4 +75,62 @@ export function firstLine(text: unknown): FirstLine | undefined {
   // `localhost:8080` and `12:30`: a number after the colon is a port or a time.
   if (!bare || /:\d+$/.test(first)) return undefined
   return named(first, { first, args: '', rest, maybe: true })
+}
+
+// A served prompt as its index row has it: `name` is its MCP name.
+export type PromptRow = { server: string; uri: string; name: string; closed: boolean }
+
+export function promptRow(server: string, { uri, name, _meta }: Row): PromptRow {
+  return { server, uri, name, closed: isTrue(_meta?.['io.kubed/prompt']?.['disable-model-invocation']) }
+}
+
+const targetOf = (uri: string) => /^([a-z][a-z0-9.-]*)\+/.exec(uri)?.[1]
+
+// The names its server may show it by: a gateway may put its target before the MCP name.
+export function mcpNames({ uri, name }: PromptRow): string[] {
+  const target = targetOf(uri)
+  return target ? [name, `${target}_${name}`] : [name]
+}
+
+const pathOf = (uri: string) => addressParts(uri).join('/').replace(/\.md$/, '')
+
+// The rows that are a plugin's prompt, best first: in its own library, in a folder of another, then
+// by an MCP name alone, `<library>_<name>`, or `<library>_<name>@<plugin>` where that was taken.
+export function promptsNamed(rows: readonly PromptRow[], { plugin, path }: { plugin: string; path: string[] }): PromptRow[] {
+  const at = [plugin, ...path].join('/')
+  const name = path.join('_')
+  const rank = (row: PromptRow) => {
+    const own = pathOf(row.uri)
+    if (own === at) return 0
+    if (own.endsWith(`/${at}`)) return 1
+    return row.name === `${plugin}_${name}` || row.name.endsWith(`_${name}@${plugin}`) ? 2 : 3
+  }
+  return [0, 1, 2].flatMap(n => rows.filter(row => rank(row) === n))
+}
+
+// The rows at an address, in whatever spelling.
+export function promptsAt(rows: readonly PromptRow[], uri: string): PromptRow[] {
+  const same = (x: string) => `${targetOf(x) ?? ''} ${pathOf(x).toLowerCase()}`
+  return rows.filter(row => same(row.uri) === same(uri))
+}
+
+// What a menu name or a tool-style name asks of which server, by the servers' own names. A menu name
+// without ` (MCP)` is spelled as a plugin name is, so `line` may be one of those.
+export function atServers(line: PluginName | PromptName, servers: readonly string[]): { server: string; prompt: string }[] {
+  return servers.flatMap(server => {
+    const before = line.form === 'tool' ? mcpPrefix(server) : `${server}:`
+    const prompt = line.name.slice(before.length)
+    return prompt && line.name.startsWith(before) ? [{ server, prompt }] : []
+  })
+}
+
+// Whether a server lists anything of a plugin or library: a folder of an address has its name, or a
+// skill's row says that it is the plugin's.
+export function listsPlugin(rows: readonly Listed[], plugin: string): boolean {
+  return rows.some(row => {
+    if (row.plugin === plugin) return true
+    const m = /^(?:[a-z][a-z0-9.-]*\+)?(?:skill|agent|rule|prompt):\/\/([^?#]+)/.exec(row.uri)
+    const parts = (m?.[1] ?? '').split('/')
+    return parts.slice(0, parts.at(-1) === 'SKILL.md' ? -2 : -1).includes(plugin)
+  })
 }

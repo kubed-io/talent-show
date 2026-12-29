@@ -67,10 +67,10 @@
 
 **Files:** `hooks/names.ts`, `hooks/register.ts` and their tests.
 
-- [ ] Tests: `alpha:one` at `prompt://alpha/one.md` and at `prompt://beta/alpha/one.md`, own library first; `mcp__<server>__…` with a server name that has a dot or a space; a gateway that puts its target before the MCP name; `<name>@<plugin>` rows; a skill when there is no prompt.
-- [ ] Indexes are read when a name first needs one and kept until the server's next load. `walk` does the reading.
-- [ ] Tests that count reads: a name whose plugin no server lists reads nothing; a server that hadn't listed yet is listed once more.
-- [ ] `servedPrompt` errors become one line that names the servers asked.
+- [x] Tests: `alpha:one` at `prompt://alpha/one.md` and at `prompt://beta/alpha/one.md`, own library first; `mcp__<server>__…` with a server name that has a dot or a space; a gateway that puts its target before the MCP name; `<name>@<plugin>` rows; a skill when there is no prompt.
+- [x] Indexes are read when a name first needs one and kept until the server's next load. `walk` does the reading.
+- [x] Tests that count reads: a name whose plugin no server lists reads nothing; a server that hadn't listed yet is listed once more.
+- [x] `servedPrompt` errors become one line that names the servers asked.
 
 ### Task 6: the first line, wired (KBP-5 to KBP-15)
 

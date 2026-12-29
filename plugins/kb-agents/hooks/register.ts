@@ -1,6 +1,5 @@
 import type { Register } from 'claude-code'
 import {
-  expandedPrompt,
   indexRows,
   indexUris,
   inScope,
@@ -10,8 +9,6 @@ import {
   LIST_RESOURCES,
   offeredAgents,
   persistedPath,
-  promptRef,
-  type PromptRef,
   READ_RESOURCE,
   readOptions,
   type Row,
@@ -21,7 +18,34 @@ import {
   typeNames,
   withOwnSkills,
 } from './agents.ts'
-import { allowed, allowedSkill, briefNames, closedToModel, type Refusal, Refused, refusedLine, toolMissing } from './gate.ts'
+import {
+  allowed,
+  allowedSkill,
+  briefNames,
+  closedToModel,
+  mcpForms,
+  oneLine,
+  promptNames,
+  type Refusal,
+  Refused,
+  refusedLine,
+  toolMissing,
+} from './gate.ts'
+import {
+  type Address,
+  atServers,
+  type FirstLine,
+  firstLine,
+  listsPlugin,
+  mcpNames,
+  type PluginName,
+  type PromptName,
+  promptRow,
+  type PromptRow,
+  promptsAt,
+  promptsNamed,
+} from './names.ts'
+import { render } from './render.ts'
 import {
   BASH_HINT,
   isResourceUri,
@@ -52,7 +76,7 @@ import {
   settledAfter,
   touchedPaths,
 } from './rules.ts'
-import { qualified, servedSkill, skillAnswer, unknownSkill } from './skills.ts'
+import { qualified, type Served, servedSkill, skillAnswer, unknownSkill } from './skills.ts'
 
 // Agents come only through the session's own MCP connections, with the resource built-ins: each
 // server's sign-in is Claude Code's, and no URL is ever configured here.
@@ -73,6 +97,11 @@ const agentsByServer = new Map<string, Found[]>()
 const roster = new Map<string, Found>()
 // Servers whose listing was still empty when the start stopped waiting.
 const unlisted = new Set<string>()
+// Servers whose last load found nothing listed, and those listed once more since, for a name.
+const silent = new Set<string>()
+const askedAgain = new Set<string>()
+// Each server's prompt indexes, read when a name first needs them and kept until its next load.
+const promptsByServer = new Map<string, Promise<Prompts>>()
 let started = false
 let retried = false
 // The registrations under way, one load's after the last's.
@@ -120,23 +149,39 @@ async function toolText($: any, r: any): Promise<string> {
   return path ? await $.fs.read(path) : text
 }
 
-// Every read the mod makes: the rules first, those for the Skill tool too where the resource is a
-// skill's or a prompt's own text.
-async function allowedRead($: any, server: string, uri: string): Promise<void> {
+// What a brief was asked for by, where that wasn't its address: the server's own rules count then.
+type Asked = { name: string; args?: string }
+
+// Every name a rule may know a skill or a prompt by, whichever of them it was asked for by. None for
+// any other resource.
+async function namesOf($: any, server: string, uri: string): Promise<string[]> {
   const plugin = listings.get(server)?.find(r => r.uri === uri)?.plugin
-  let asks: unknown
-  try {
-    await allowed($, 'ReadMcpResourceTool', { server, uri })
-  } catch (err) {
-    if (!(err instanceof Refused) || err.refusal.kind !== 'ask') throw err
-    asks = err // a deny for its name comes first
+  const names = briefNames(uri, { plugin, server })
+  if (!names.length) return []
+  let mcp = [(names[0] ?? '').split(':').at(-1) ?? '']
+  if (promptNames(uri).length) {
+    const rows = promptsAt((await promptsOf($, server)).rows, uri)
+    mcp = rows.length ? rows.flatMap(mcpNames) : promptNames(uri)
   }
-  await allowedSkill($, briefNames(uri, { plugin, server }))
+  return [...new Set([...names, ...mcp.flatMap(name => mcpForms(server, name))])]
+}
+
+// Every read the mod makes: the rules first, those for the Skill tool too where the resource is a
+// skill's or a prompt's own text. A deny comes before an ask.
+async function allowedRead($: any, server: string, uri: string, asked?: Asked): Promise<void> {
+  const names = await namesOf($, server, uri)
+  let asks: unknown
+  const heed = (err: unknown) => {
+    if (!(err instanceof Refused) || err.refusal.kind !== 'ask') throw err
+    asks ??= err
+  }
+  await allowed($, 'ReadMcpResourceTool', { server, uri }).catch(heed)
+  await allowedSkill($, asked ? [...new Set([asked.name, ...names])] : names, asked?.args, asked && server).catch(heed)
   if (asks) throw asks
 }
 
-async function readResource($: any, server: string, uri: string): Promise<string> {
-  await allowedRead($, server, uri)
+async function readResource($: any, server: string, uri: string, asked?: Asked): Promise<string> {
+  await allowedRead($, server, uri, asked)
   const r = await $.tool.call({ tool: 'ReadMcpResourceTool', server, uri })
   if (r.deny || r.isError) throw new Error(`${server}: ${r.deny ?? r.text}`)
   return resourceText(await toolText($, r), uri)
@@ -148,6 +193,13 @@ async function listServer($: any, server: string): Promise<Listed[]> {
   // An error is the server's answer, not a listing still on its way: no use waiting for it.
   if (r.deny || r.isError) throw new Error(`listing refused: ${String(r.deny ?? r.text).slice(0, 200)}`)
   return listedRows(await toolText($, r))
+}
+
+// Notes what a server lists. Its prompt indexes are read anew if that has changed.
+function heard(server: string, rows: Listed[]) {
+  if (JSON.stringify(rows) !== JSON.stringify(listings.get(server))) promptsByServer.delete(server)
+  listings.set(server, rows)
+  silent.delete(server)
 }
 
 // A server Claude Code provides itself (`claude-artifacts`) connects and has tools, but isn't
@@ -233,7 +285,7 @@ async function readSkills($: any, server: string, row: Row): Promise<Skills> {
 }
 
 // What `read` makes of each file row below an index, in the index's order, its folders' after its
-// own; undefined when the index didn't read. Everything on one level is read side by side. A
+// own; undefined when the index didn't read, which `none` hears of. Everything on one level is read side by side. A
 // folder an index listed must be there, so one that doesn't read is handed to `missed`, and so is
 // a refusal.
 async function walk<T>(
@@ -243,6 +295,7 @@ async function walk<T>(
   read: (row: Row) => Promise<T | undefined>,
   missed: (index: string, err: Error) => void,
   depth = 0,
+  none: (err: Error) => void = () => {},
 ): Promise<T[] | undefined> {
   let text: string
   let rows: Row[]
@@ -251,6 +304,7 @@ async function walk<T>(
     rows = indexRows(text) // an error body read as text is no index
   } catch (err) {
     if (depth > 0 || err instanceof Refused) missed(index, err as Error)
+    else none(err as Error)
     return undefined
   }
   const folders = depth < FOLDER_DEPTH ? folderUris(text) : []
@@ -391,8 +445,10 @@ async function pollServer(
       rows = [] // no server serving resources has connected yet: not listed, so far
     }
     const uris = rows.map(r => r.uri)
+    promptsByServer.delete(server)
+    askedAgain.delete(server)
     if (uris.length) {
-      listings.set(server, rows)
+      heard(server, rows)
       if (indexUris(uris).length) clock.lastNew = await $.clock.now()
       const [agents, rules] = await Promise.all([
         loadAgents($, o, server, rows, loaded.problems),
@@ -405,6 +461,7 @@ async function pollServer(
     const now = await $.clock.now()
     if (now >= clock.deadline || (!o.servers.length && now - clock.lastNew >= QUIET_MS)) {
       left.push(server)
+      silent.add(server)
       return
     }
     await $.clock.sleep(POLL_MS)
@@ -663,45 +720,194 @@ const closed = () => new Refused({ kind: 'deny', why: CLOSED })
 
 // A brief's text at its address, unless its author closed it to the model. With `?arguments=` a
 // server answers the rendered text, without the front matter that says so: the file is read first.
-async function readBrief($: any, server: string, uri: string): Promise<string> {
+async function readBrief($: any, server: string, uri: string, asked?: Asked): Promise<string> {
   const plain = uri.replace(/[?#].*$/, '')
-  const file = await readResource($, server, plain)
+  const file = await readResource($, server, plain, asked)
   if (closedToModel(file)) throw closed()
-  return plain === uri ? file : await readResource($, server, uri)
+  return plain === uri ? file : await readResource($, server, uri, asked)
 }
 
-// A prompt:// URI's text, from the servers whose listing serves its namespace, else those that
-// served agents, else every connected one.
-async function readPrompt($: any, ref: PromptRef): Promise<string> {
-  const listed = [...listings].filter(([, rows]) => rows.some(r => servesNamespace(r.uri, ref))).map(([s]) => s)
-  const problems: string[] = []
-  for (const server of new Set([...listed, ...agentServers(), ...connected])) {
+// What a server answers for a resource that it doesn't have, in the words of the servers we know.
+const notThere = (err: unknown) => /not found|unknown resource|no such/i.test((err as Error)?.message ?? '')
+
+// `refused`: why the rules let an index not be read, and which one it was.
+type Prompts = { rows: PromptRow[]; refused?: { index: string; server: string; err: Refused } }
+
+// A server's prompts, by its indexes. Kept, unless one didn't read for another reason than that the
+// server has none there: then the next name asks again.
+function promptsOf($: any, server: string): Promise<Prompts> {
+  const held = promptsByServer.get(server)
+  if (held) return held
+  const reading: Promise<Prompts> = readPrompts($, server).then(({ whole, ...prompts }) => {
+    if (!whole && promptsByServer.get(server) === reading) promptsByServer.delete(server)
+    return prompts
+  })
+  promptsByServer.set(server, reading)
+  return reading
+}
+
+async function readPrompts($: any, server: string): Promise<Prompts & { whole: boolean }> {
+  let whole = true
+  let refused: Prompts['refused']
+  const missed = (index: string, err: Error) => {
+    whole = false
+    if (err instanceof Refused) refused ??= { index, server, err }
+    else $.ui.log(`kb-agents: ${index}: ${oneLine(err.message)}`, { to: 'debug' })
+  }
+  const none = (err: Error) => {
+    if (!notThere(err)) whole = false
+  }
+  const read = async (row: Row) => promptRow(server, row)
+  const indexes = indexUris((listings.get(server) ?? []).map(r => r.uri), 'prompt')
+  const walked = await Promise.all(indexes.map(index => walk($, server, index, read, missed, 0, none)))
+  return { rows: walked.flatMap(rows => rows ?? []), whole, ...(refused ? { refused } : {}) }
+}
+
+// Every server that is known, the first that connected first.
+const servers = () => [...new Set([...connected, ...listings.keys(), ...silent])]
+const listed = (): [string, Listed[]][] => servers().flatMap(s => (listings.has(s) ? [[s, listings.get(s)!]] : []))
+
+// The servers whose listing passes. If none does, those that had listed nothing are listed once
+// more, until their next load: a gateway's listing may have come in since.
+async function serversThat($: any, lists: (rows: Listed[]) => boolean): Promise<string[]> {
+  const passing = () => listed().filter(([, rows]) => lists(rows)).map(([server]) => server)
+  const first = passing()
+  const late = first.length ? [] : servers().filter(s => !listings.has(s) && !askedAgain.has(s))
+  await Promise.all(
+    late.map(async server => {
+      askedAgain.add(server)
+      const rows = await listServer($, server).catch(() => [])
+      if (rows.length) heard(server, rows)
+    }),
+  )
+  return late.length ? passing() : first
+}
+
+// The briefs that servers have under a name, best first, and the servers asked. Only a server that
+// lists the plugin, or that a menu or tool-style name begins with, is asked.
+type ServedAs = { briefs: (Served & { closed?: boolean })[]; asked: string[]; refused?: Prompts['refused'] }
+
+async function servedAs($: any, line: PluginName | PromptName): Promise<ServedAs> {
+  const found: ServedAs = { briefs: [], asked: [] }
+  const rowsOf = async (server: string) => {
+    if (!found.asked.includes(server)) found.asked.push(server)
+    const { rows, refused } = await promptsOf($, server)
+    found.refused ??= refused
+    return rows
+  }
+  if (line.form === 'plugin') {
+    const { plugin, path } = line
+    const rows = await Promise.all((await serversThat($, rows => listsPlugin(rows, plugin))).map(rowsOf))
+    found.briefs.push(...promptsNamed(rows.flat(), line))
+    // On a first line a plugin's prompt wins over its skill of that name, as an installed one does.
+    if (path.length === 1) found.briefs.push(...servedSkill(listed(), { plugin, skill: path[0]! }))
+  }
+  for (const { server, prompt } of found.briefs.length ? [] : atServers(line, servers())) {
+    if (!listings.has(server)) await serversThat($, () => false) // it may have listed since
+    found.briefs.push(...(await rowsOf(server)).filter(row => mcpNames(row).includes(prompt)))
+  }
+  return found
+}
+
+// The first of these briefs that reads, as the text for a reader. A refusal ends it: another
+// server's copy would be a way round it.
+async function firstServed($: any, briefs: ServedAs['briefs'], line: { name: string; args?: string; rest: string }): Promise<string | undefined> {
+  for (const { server, uri, closed: isClosed } of briefs) {
     try {
-      return await readBrief($, server, ref.uri)
+      if (isClosed) throw closed()
+      const text = await readBrief($, server, uri, line)
+      $.ui.log(`kb-agents: ${line.name} from ${server} at ${uri}`, { to: 'debug' })
+      return render({ name: line.name, server, at: uri }, text, { args: line.args ?? '', rest: line.rest })
     } catch (err) {
-      if (err instanceof Refused) throw err
-      problems.push((err as Error).message)
+      if (err instanceof Refused) throw new RefusedBrief(err.refusal, server, uri)
+      $.ui.log(`kb-agents: ${uri}: ${oneLine((err as Error).message)}`, { to: 'debug' })
     }
   }
-  throw new Error(problems.length ? problems.join('; ') : 'no connected server serves it')
+  return undefined
 }
 
-// What an agent gets for a first line that names a prompt, or why it gets nothing. Where a rule
-// asks for a person, the line goes on as written: the agent's own call is one Claude Code can ask about.
-async function handOver($: any, ref: PromptRef): Promise<{ text: string } | { refused: string }> {
-  try {
-    return { text: expandedPrompt(ref.uri, await readPrompt($, ref), ref.rest) }
-  } catch (err) {
-    if (!(err instanceof Refused)) return { refused: `kb-agents couldn't read ${ref.uri}: ${(err as Error).message}` }
-    if (err.refusal.kind === 'ask') return { text: handedOn(ref, err.refusal) }
-    return { refused: refusedLine(`hand over ${ref.uri}`, err.refusal) }
+// A refusal of a brief that was found: where it is, for a reader that can have it asked about.
+class RefusedBrief extends Refused {
+  readonly server: string
+  readonly uri: string
+  constructor(refusal: Refusal, server: string, uri: string) {
+    super(refusal)
+    this.server = server
+    this.uri = uri
   }
 }
 
-function handedOn(ref: PromptRef, { why, skill }: Refusal): string {
-  const how = skill ? `Load ${skill} with the Skill tool` : 'Read it with ReadMcpResourceTool'
-  const line = `kb-agents left this address as written, since ${why}. ${how}, so that Claude Code can ask.`
-  return [ref.uri, line, ref.rest].filter(Boolean).join('\n')
+// What an agent gets in place of a first line, or why it gets nothing; undefined where the line is
+// text, which stays as it is.
+type Handed = { text: string } | { refused: string } | undefined
+
+async function handOver($: any, message: unknown): Promise<Handed> {
+  const line = firstLine(message)
+  if (!line) return undefined
+  const what = line.form === 'address' ? line.uri : line.name
+  try {
+    return line.form === 'address' ? await byAddress($, line) : await byName($, line)
+  } catch (err) {
+    if (!(err instanceof Refused)) return { refused: `kb-agents couldn't read ${what}: ${oneLine((err as Error).message)}` }
+    if (err.refusal.kind === 'ask' && err instanceof RefusedBrief) return { text: leftToAsk(line, err) }
+    return { refused: refusedLine(`hand over ${what}`, err.refusal) }
+  }
+}
+
+// A rule asks for a person, which only a call of the reader's own can bring about.
+function leftToAsk(line: FirstLine, { refusal: { why, skill }, server, uri }: RefusedBrief): string {
+  const read = `Read ${uri} with ReadMcpResourceTool, server ${server}`
+  const how = skill ? `Load ${briefNames(uri)[0] ?? skill} with the Skill tool` : uri.endsWith('/_index.json') ? `${read}, to find its address` : read
+  const said = `kb-agents left this line as written, since ${why}. ${how}, so that Claude Code can ask.`
+  return [line.first, said, line.rest].filter(Boolean).join('\n')
+}
+
+// The servers whose listing has the address's library, else those that list any skill. Where the
+// listings aren't known, as under a rule that denies them, every connected one.
+async function byAddress($: any, line: Address): Promise<Handed> {
+  const { uri, args, rest } = line
+  let asked = await serversThat($, rows => rows.some(r => servesNamespace(r.uri, line)))
+  if (!asked.length) asked = listed().filter(([, rows]) => rows.some(r => r.uri.startsWith('skill://'))).map(([s]) => s)
+  if (!asked.length && !listings.size) asked = servers()
+  let problem: string | undefined
+  for (const server of asked) {
+    try {
+      const text = await readBrief($, server, uri)
+      $.ui.log(`kb-agents: ${uri} from ${server}`, { to: 'debug' })
+      // The server has put its own `?arguments=` in; without them no placeholder may stay.
+      return { text: render({ name: uri, server, at: uri }, text, { rest, ...(args === undefined ? { args: '' } : {}) }) }
+    } catch (err) {
+      if (err instanceof Refused) throw new RefusedBrief(err.refusal, server, uri)
+      if (!notThere(err)) problem ??= oneLine((err as Error).message)
+    }
+  }
+  if (problem) throw new Error(problem)
+  return { refused: `kb-agents found no prompt at ${uri}${asked.length ? `, on ${asked.join(', ')}` : ': no connected server lists any'}.` }
+}
+
+async function byName($: any, line: PluginName | PromptName): Promise<Handed> {
+  const { name } = line
+  const commands: { name: string; source: string }[] = await $.command.list()
+  const { briefs, asked, refused } = await servedAs($, line)
+  const text = await firstServed($, briefs, line)
+  if (text !== undefined) return { text }
+  // Without a slash it was a name only if its plugin or its server is there.
+  if (line.maybe && !asked.length) return undefined
+  if (briefs.length) return { refused: `kb-agents couldn't read ${name} from ${asked.join(', ')}.` }
+  const stop = refused ?? (await listingRefused($))
+  if (stop instanceof Refused) throw stop
+  if (stop) throw new RefusedBrief(stop.err.refusal, stop.server, stop.index)
+  const unaddressed = commands.filter(c => c.source === 'mcp').map(c => c.name.replace(/ \(MCP\)$/, ''))
+  const owner = atServers(line, servers()).find(({ server, prompt }) => unaddressed.includes(`${server}:${prompt}`))
+  if (owner) {
+    return { refused: `kb-agents couldn't read ${name}: the ${owner.server} server gives it no address, and a mod can't ask for a prompt by its name.` }
+  }
+  const why = asked.length
+    ? `no installed plugin has it, and neither does ${asked.join(', ')}`
+    : line.form === 'plugin'
+      ? 'no installed plugin has it, and no connected server lists its plugin'
+      : 'no connected server has that name'
+  return { refused: `kb-agents found nothing named ${name}: ${why}.` }
 }
 
 export const register: Register = (on, options) => {
@@ -827,13 +1033,9 @@ export const register: Register = (on, options) => {
   // A new subagent's task ends with the always-on rules: its context starts empty. A fork's
   // copies its parent's, rules and all, and a resume's rewrite is ignored.
   on('agent.spawn', async ($, e, next) => {
-    const ref = promptRef(e.prompt)
-    let prompt = e.prompt
-    if (ref) {
-      const handed = await handOver($, ref)
-      if ('refused' in handed) return { deny: handed.refused }
-      prompt = handed.text
-    }
+    const handed = await handOver($, e.prompt)
+    if (handed && 'refused' in handed) return { deny: handed.refused }
+    let prompt = handed?.text ?? e.prompt
     let blocks: string[] = []
     if (o.rules && !e.fork && !e.resume) {
       try {
@@ -846,9 +1048,8 @@ export const register: Register = (on, options) => {
     return prompt === e.prompt ? next(e) : next({ ...e, prompt })
   })
   on('session.send', async ($, e, next) => {
-    const ref = promptRef(e.text)
-    if (!ref) return next(e)
-    const handed = await handOver($, ref)
+    const handed = await handOver($, e.text)
+    if (!handed) return next(e)
     return 'refused' in handed ? { isDelivered: false, reason: handed.refused } : next({ ...e, text: handed.text })
   })
 
@@ -912,7 +1113,7 @@ export const register: Register = (on, options) => {
       if (!found.length) {
         for (const server of await knownServers($, o)) {
           try {
-            listings.set(server, await listServer($, server))
+            heard(server, await listServer($, server))
           } catch (err) {
             if (err instanceof Refused) return refuse(err.refusal)
             // a server that lists nothing serves no skill

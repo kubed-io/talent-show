@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { allowed, allowedSkill, briefNames, closedToModel, coversServer, denied, Refused, refusedLine, verdictRefusal } from './gate.ts'
+import { allowed, allowedSkill, briefNames, closedToModel, coversServer, denied, mcpForms, promptNames, Refused, refusedLine, verdictRefusal } from './gate.ts'
 
 const ALLOW = { decision: 'allow' }
 // What Claude Code says of any name it doesn't know, with no rule about it (2.1.358).
@@ -129,4 +129,13 @@ test('without the Skill tool, a rule for it refuses and no rule does not', async
   expect(await outcome(allowedSkill(session(NO_TOOL), ['alpha:one']))).toBe('allowed')
   expect(await outcome(allowedSkill(session(NO_TOOL, { deny: ['Bash'] }), ['alpha:one']))).toBe('allowed')
   expect(await outcome(allowedSkill(session(NO_TOOL, { deny: ['Skill(alpha:one)'] }), ['alpha:one']))).toContain('no Skill tool to check Skill(alpha:one) with')
+})
+
+test("a served prompt's names: the menu's and the tool-style one, by its MCP name", () => {
+  expect(mcpForms('my server', 'alpha_one')).toEqual(['my server:alpha_one', 'my server:alpha_one (MCP)', 'mcp__my_server__alpha_one'])
+  // Where its index doesn't say, its address does: a server names a prompt by its library and its path.
+  expect(promptNames('prompt://alpha/one.md')).toEqual(['alpha_one', 'one'])
+  expect(promptNames('prompt://beta/alpha/one.md?arguments=x')).toEqual(['beta_alpha_one', 'beta_one', 'one', 'beta_one@alpha'])
+  expect(promptNames('kb+prompt://alpha/one.md')).toEqual(['alpha_one', 'one', 'kb_alpha_one', 'kb_one'])
+  expect(promptNames('skill://alpha/one/SKILL.md')).toEqual([])
 })

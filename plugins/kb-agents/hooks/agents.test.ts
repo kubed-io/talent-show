@@ -2,7 +2,6 @@ import { expect, test } from 'claude-code/testing'
 import {
   agentName,
   body,
-  expandedPrompt,
   indexRows,
   indexUris,
   inScope,
@@ -11,7 +10,6 @@ import {
   namespaceOf,
   offeredAgents,
   persistedPath,
-  promptRef,
   readOptions,
   mcpPrefix,
   LIST_RESOURCES,
@@ -172,27 +170,6 @@ test('an agent that names no tools gets no tools list: every MCP tool, the copie
   expect(spec.tools).toBe(undefined)
 })
 
-test('a prompt that starts with a prompt:// URI names it; anything else is left alone', async () => {
-  expect(promptRef('prompt://selenium-flow/build_flow.md\nTask: open the orders page')).toEqual({
-    uri: 'prompt://selenium-flow/build_flow.md',
-    target: undefined,
-    namespace: 'selenium-flow',
-    rest: 'Task: open the orders page',
-  })
-  expect(promptRef('  kb+prompt://drawio/explain.md  ')).toMatchObject({ uri: 'kb+prompt://drawio/explain.md', target: 'kb', namespace: 'drawio', rest: '' })
-  expect(promptRef('/projects/x is a path')).toBe(undefined)
-  expect(promptRef('Read prompt://a/b.md first')).toBe(undefined)
-  expect(promptRef('prompt://a')).toBe(undefined)
-  expect(promptRef(undefined)).toBe(undefined)
-})
-
-test("the served prompt's body goes first, named by its URI, the caller's lines after it", async () => {
-  expect(expandedPrompt('prompt://a/b.md', '---\ndescription: d\n---\nBuild a flow.\n', 'Task: x')).toBe(
-    'kb-agents read this prompt from prompt://a/b.md:\n\nBuild a flow.\n\nTask: x',
-  )
-  expect(expandedPrompt('prompt://a/b.md', 'Build a flow.', '')).toBe('kb-agents read this prompt from prompt://a/b.md:\n\nBuild a flow.')
-})
-
 test('a listed URI serves a namespace in its own spelling, direct or through a gateway', async () => {
   const direct = { namespace: 'selenium-flow' }
   const gateway = { target: 'kb', namespace: 'drawio' }
@@ -208,6 +185,11 @@ test('rule indexes come from the same listed skills as agent indexes', () => {
   expect(indexUris(['skill://kb/grafana/grafana-house/SKILL.md'], 'rule'))
     .toEqual(['rule://kb/_index.json', 'kb+rule://grafana/_index.json'])
   expect(namespaceOf('kb+rule://grafana/_index.json')).toBe('grafana')
+})
+test('prompt indexes come from the listed skills and prompts', () => {
+  expect(indexUris(['skill://alpha/style/SKILL.md', 'prompt://beta/one.md', 'kb+prompt://gamma/one.md'], 'prompt')).toEqual([
+    'prompt://alpha/_index.json', 'prompt://beta/_index.json', 'kb+prompt://gamma/_index.json',
+  ])
 })
 test('the rules option is on unless set off', () => {
   expect(readOptions({}).rules).toBe(true)

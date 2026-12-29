@@ -1,6 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { promptRef } from './agents.ts'
-import { firstLine } from './names.ts'
+import { atServers, firstLine, listsPlugin, mcpNames, promptRow, promptsAt, promptsNamed } from './names.ts'
 
 const plugin = (name: string, more: object = {}) => {
   const [plugin, ...path] = name.split(':')
@@ -33,13 +32,6 @@ test("an address keeps the server's own arguments in its URI, and says what they
   })
   expect(firstLine('prompt://alpha/one.md?arguments=100%')).toMatchObject({ args: '100%' })
   expect(firstLine('prompt://alpha/one.md?arguments=')).toMatchObject({ args: '' })
-})
-
-test('every address that promptRef takes is one here, with the same parts', () => {
-  for (const text of ['prompt://alpha/one.md', '\n kb+prompt://alpha/one.md \r\nrest', 'prompt://alpha/x?arguments=a']) {
-    const { uri, target, namespace, rest } = promptRef(text)!
-    expect(firstLine(text)).toMatchObject({ uri, target, namespace, rest })
-  }
 })
 
 test('a plugin name after a slash is meant as a name, whatever has it', () => {
@@ -125,4 +117,72 @@ test('text stays text', () => {
   }
   expect(firstLine(undefined)).toBeUndefined()
   expect(firstLine(7)).toBeUndefined()
+})
+
+const row = (server: string, uri: string, name: string, more: object = {}) =>
+  promptRow(server, { uri, name, _meta: { 'io.kubed/prompt': { name, ...more } } })
+const uris = (rows: { server: string; uri: string }[]) => rows.map(r => `${r.server} ${r.uri}`)
+
+test("an index row: its MCP name, and its author's word that it is a person's", () => {
+  expect(row('stand', 'prompt://alpha/one.md', 'alpha_one')).toEqual({ server: 'stand', uri: 'prompt://alpha/one.md', name: 'alpha_one', closed: false })
+  expect(row('stand', 'prompt://alpha/one.md', 'alpha_one', { 'disable-model-invocation': true }).closed).toBe(true)
+  expect(row('stand', 'prompt://alpha/one.md', 'alpha_one', { 'disable-model-invocation': 'True' }).closed).toBe(true)
+  expect(promptRow('stand', { uri: 'prompt://alpha/one.md', name: 'alpha_one' }).closed).toBe(false)
+})
+
+test("a plugin's prompt is found by its address, in its own library before another's, then by server", () => {
+  const rows = [
+    row('first', 'prompt://beta/alpha/one.md', 'beta_one'),
+    row('second', 'prompt://alpha/one.md', 'alpha_one'),
+    row('third', 'kb+prompt://alpha/one.md', 'alpha_one'),
+    row('third', 'prompt://alpha/db/one.md', 'alpha_db_one'),
+    row('third', 'prompt://gamma/one.md', 'gamma_one'),
+  ]
+  expect(uris(promptsNamed(rows, { plugin: 'alpha', path: ['one'] }))).toEqual([
+    'second prompt://alpha/one.md', 'third kb+prompt://alpha/one.md', 'first prompt://beta/alpha/one.md',
+  ])
+  expect(uris(promptsNamed(rows, { plugin: 'alpha', path: ['db', 'one'] }))).toEqual(['third prompt://alpha/db/one.md'])
+  expect(promptsNamed(rows, { plugin: 'alpha', path: ['two'] })).toEqual([])
+})
+
+test("a name that a server had to change still names its plugin's prompt", () => {
+  const rows = [row('stand', 'prompt://beta/x/one.md', 'beta_one@alpha'), row('stand', 'prompt://alpha/sub/two.md', 'alpha_two')]
+  expect(uris(promptsNamed(rows, { plugin: 'alpha', path: ['one'] }))).toEqual(['stand prompt://beta/x/one.md'])
+  expect(uris(promptsNamed(rows, { plugin: 'alpha', path: ['two'] }))).toEqual(['stand prompt://alpha/sub/two.md'])
+})
+
+test('a gateway may put its target before the MCP name', () => {
+  expect(mcpNames(row('gate', 'kb+prompt://alpha/one.md', 'alpha_one'))).toEqual(['alpha_one', 'kb_alpha_one'])
+  expect(mcpNames(row('stand', 'prompt://alpha/one.md', 'alpha_one'))).toEqual(['alpha_one'])
+})
+
+test('a menu name or a tool-style name is split by the names of the servers', () => {
+  const servers = ['beta', 'my.server v2', 'plugin:gamma:mail', 'beta__x']
+  const at = (text: string) => atServers(firstLine(text) as any, servers)
+  expect(at('/beta:alpha_one (MCP)')).toEqual([{ server: 'beta', prompt: 'alpha_one' }])
+  expect(at('/beta:alpha_one')).toEqual([{ server: 'beta', prompt: 'alpha_one' }])
+  expect(at('/plugin:gamma:mail:one (MCP)')).toEqual([{ server: 'plugin:gamma:mail', prompt: 'one' }])
+  expect(at('/mcp__my_server_v2__alpha_one')).toEqual([{ server: 'my.server v2', prompt: 'alpha_one' }])
+  expect(at('mcp__beta__x__alpha_one')).toEqual([{ server: 'beta', prompt: 'x__alpha_one' }, { server: 'beta__x', prompt: 'alpha_one' }])
+  expect(at('/nope:alpha_one (MCP)')).toEqual([])
+})
+
+test('a row is found by any spelling of its address', () => {
+  const rows = [row('stand', 'prompt://alpha/one.md', 'alpha_one'), row('stand', 'kb+prompt://alpha/one.md', 'alpha_one')]
+  for (const uri of ['prompt://alpha/one.md', 'prompt://ALPHA/%6Fne.md', 'prompt://alpha/x/../one.md?arguments=a']) {
+    expect(uris(promptsAt(rows, uri)), uri).toEqual(['stand prompt://alpha/one.md'])
+  }
+})
+
+test('a server lists a plugin by the folders of its addresses, or by what a row says', () => {
+  const lists = (plugin: string, ...rows: { uri: string; plugin?: string }[]) => listsPlugin(rows, plugin)
+  expect(lists('alpha', { uri: 'skill://alpha/style/SKILL.md' })).toBe(true)
+  expect(lists('alpha', { uri: 'skill://kb/beta/alpha/style/SKILL.md' })).toBe(true)
+  expect(lists('alpha', { uri: 'skill://beta/style/SKILL.md', plugin: 'alpha' })).toBe(true)
+  expect(lists('alpha', { uri: 'skill://alpha/_index.md' })).toBe(true)
+  expect(lists('alpha', { uri: 'kb+prompt://alpha/one.md' })).toBe(true)
+  // A skill or a file of that name is no plugin.
+  expect(lists('style', { uri: 'skill://alpha/style/SKILL.md' })).toBe(false)
+  expect(lists('alpha', { uri: 'notes://alpha/x.md' }, { uri: 'skill://beta/x/SKILL.md' })).toBe(false)
+  expect(lists('alpha')).toBe(false)
 })
