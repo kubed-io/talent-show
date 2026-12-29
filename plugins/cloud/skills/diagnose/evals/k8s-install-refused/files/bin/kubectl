@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+import sys
+
+from shop import logs, objects
+from standin_kubectl import Kubectl
+
+sys.exit(Kubectl(objects, logs).run())

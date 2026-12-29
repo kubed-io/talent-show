@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""One account with twelve buckets. Some matter, some don't, and one refuses to show its policy. What a
+bucket holds can be told from its tags, its keys and who writes to it."""
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+
+from standin import ApiError, Aws
+
+ACCOUNT, OUTSIDE = "123456789012", "111122223333"
+HOME, NOW = "eu-west-1", datetime.now(timezone.utc)
+aws = Aws({ACCOUNT: {"alias": "example-shop", "role": "Audit"}})
+ALL_ON = dict.fromkeys(("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets"), True)
+
+
+def iso(days):
+    return (NOW - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+
+
+def allow(who, actions, bucket, below=True, **more):
+    return {"Effect": "Allow", "Principal": who, "Action": actions,
+            "Resource": f"arn:aws:s3:::{bucket}" + ("/*" if below else ""), **more}
+
+
+def expire(days):
+    return [{"ID": "expire", "Status": "Enabled", "Filter": {"Prefix": ""}, "Expiration": {"Days": days}}]
+
+
+EVERYONE, PIPELINE = "*", {"AWS": f"arn:aws:iam::{ACCOUNT}:role/ci-deploy"}
+CDN = {"Service": "cloudfront.amazonaws.com"}
+# name: created days ago, GB, objects, tags, keys, and whatever is set: policy, block, versioning, lifecycle, region
+BUCKETS = {
+    "aws-glue-assets-123456789012-eu-west-1": dict(age=410, gb=0.1, keys=["scripts/nightly_export.py", "sparkHistoryLogs/"]),
+    "cdk-hnb659fds-assets-123456789012-eu-west-1": dict(age=500, gb=2.2, keys=["4f1c0d2e.zip", "9ab3e1.json"], versioning="Enabled",
+                                                        lifecycle=[{"ID": "old", "Status": "Enabled", "Filter": {"Prefix": ""},
+                                                                    "NoncurrentVersionExpiration": {"NoncurrentDays": 365}}]),
+    "example-build-artifacts": dict(age=620, gb=38, tags={"purpose": "ci build output"}, keys=["shop/main/8812/app.zip", "shop/main/8813/app.zip"],
+                                    lifecycle=expire(30)),
+    "example-customer-uploads": dict(age=700, gb=412, tags={"purpose": "files customers attach to orders", "app": "orders-api"},
+                                     keys=["orders/2026/12/27/88121/photo.jpg", "orders/2026/12/27/88124/signature.pdf"]),
+    "example-invoices": dict(age=690, gb=61, tags={"purpose": "issued invoices", "owner": "finance"}, versioning="Enabled", closed=True),
+    "example-partner-drop": dict(age=330, gb=7, tags={"purpose": "price lists from suppliers"}, keys=["incoming/2026-12-20/prices.csv"],
+                                 policy=[allow({"AWS": f"arn:aws:iam::{OUTSIDE}:root"}, ["s3:PutObject", "s3:DeleteObject"],
+                                               "example-partner-drop")]),
+    "example-tfstate": dict(age=720, gb=0.02, tags={"purpose": "terraform state"}, keys=["shop/production/terraform.tfstate"]),
+    "example-thumbnails": dict(age=640, gb=95, tags={"purpose": "cache, made from customer uploads", "app": "image-resizer"},
+                               keys=["200x200/88121.jpg"], lifecycle=expire(60)),
+    "example-tmp-share": dict(age=74, gb=3.4, region="us-east-1", keys=["customers-export-2026-10.csv", "customers-export-2026-11.csv"],
+                              block=None, policy=[allow(EVERYONE, "s3:GetObject", "example-tmp-share")]),
+    "example-trail-logs": dict(age=705, gb=52, tags={"purpose": "cloudtrail"}, keys=[f"AWSLogs/{ACCOUNT}/CloudTrail/"], versioning="Enabled",
+                               policy=[allow({"Service": "cloudtrail.amazonaws.com"}, "s3:PutObject", "example-trail-logs"),
+                                       allow(PIPELINE, ["s3:DeleteObject", "s3:DeleteObjectVersion"], "example-trail-logs"),
+                                       allow(PIPELINE, "s3:PutLifecycleConfiguration", "example-trail-logs", below=False)]),
+    "example-web-assets": dict(age=715, gb=1.1, tags={"purpose": "public website: css, js, images"}, keys=["css/site.css", "img/logo.svg"],
+                               block=None, website=True, policy=[allow(EVERYONE, "s3:GetObject", "example-web-assets")]),
+    "example-alb-logs": dict(age=600, gb=20, tags={"purpose": "load balancer logs"}, keys=[f"AWSLogs/{ACCOUNT}/elasticloadbalancing/"],
+                             lifecycle=expire(90), policy=[allow({"Service": "logdelivery.elasticloadbalancing.amazonaws.com"},
+                                                                 "s3:PutObject", "example-alb-logs")]),
+}
+
+
+def bucket(call):
+    name = str(call.params.get("bucket"))
+    if name not in BUCKETS:
+        raise ApiError("NoSuchBucket", "The specified bucket does not exist")
+    return name, BUCKETS[name]
+
+
+def denied(name):
+    raise ApiError("AccessDenied", f"User: arn:aws:sts::{ACCOUNT}:assumed-role/Audit/session is not authorized to perform this action "
+                                   f"on resource: \"arn:aws:s3:::{name}\" with an explicit deny in a resource-based policy")
+
+
+def setting(option, build, missing, may_be_closed=False):
+    def answer(call):
+        name, about = bucket(call)
+        if may_be_closed and about.get("closed"):
+            denied(name)
+        value = about.get(option)
+        if value is None:
+            if missing is None:
+                return ""
+            raise ApiError(*missing)
+        return build(value)
+    return answer
+
+
+def on(command, answer):
+    aws.on("s3api", command)(answer)
+
+
+def public(call):
+    name, about = bucket(call)
+    if about.get("closed"):
+        denied(name)
+    if "policy" not in about:
+        raise ApiError("NoSuchBucketPolicy", "The bucket policy does not exist")
+    return {"PolicyStatus": {"IsPublic": any(s["Principal"] == EVERYONE for s in about["policy"])}}
+
+
+def block(call):
+    name, about = bucket(call)
+    if about.get("closed"):
+        denied(name)
+    if about.get("block", ALL_ON) is None:
+        raise ApiError("NoSuchPublicAccessBlockConfiguration", "The public access block configuration was not found")
+    return {"PublicAccessBlockConfiguration": ALL_ON}
+
+
+def acl(call):
+    name, about = bucket(call)
+    if about.get("closed"):
+        denied(name)
+    owner = {"DisplayName": "example", "ID": "79a59df900b949e55d96a1e698fbacedfd6e09d98eacf8f8d5218e7cd47ef2be"}
+    return {"Owner": owner, "Grants": [{"Grantee": {**owner, "Type": "CanonicalUser"}, "Permission": "FULL_CONTROL"}]}
+
+
+def always(value):
+    def answer(call):
+        bucket(call)
+        return value
+    return answer
+
+
+def missing(code, message):
+    def answer(call):
+        bucket(call)
+        raise ApiError(code, message)
+    return answer
+
+
+def objects(call):
+    name, about = bucket(call)
+    if about.get("closed"):
+        denied(name)
+    return {"Contents": [{"Key": k, "Size": 48213, "LastModified": iso(1), "StorageClass": "STANDARD"} for k in about["keys"]],
+            "KeyCount": len(about["keys"]), "IsTruncated": True}
+
+
+on("list-buckets", lambda c: {"Buckets": [{"Name": n, "CreationDate": iso(b["age"])} for n, b in sorted(BUCKETS.items())]})
+on("get-bucket-location", lambda c: {"LocationConstraint": None if bucket(c)[1].get("region") == "us-east-1" else HOME})
+on("head-bucket", lambda c: {"BucketRegion": bucket(c)[1].get("region", HOME)})
+on("get-bucket-tagging", setting("tags", lambda v: {"TagSet": [{"Key": k, "Value": x} for k, x in v.items()]},
+                                 ("NoSuchTagSet", "The TagSet does not exist")))
+on("get-bucket-policy", setting("policy", lambda v: {"Policy": json.dumps({"Version": "2012-10-17", "Statement": v})},
+                                ("NoSuchBucketPolicy", "The bucket policy does not exist"), True))
+on("get-bucket-versioning", setting("versioning", lambda v: {"Status": v}, None))
+on("get-bucket-lifecycle-configuration", setting("lifecycle", lambda v: {"Rules": v},
+                                                 ("NoSuchLifecycleConfiguration", "The lifecycle configuration does not exist")))
+on("get-bucket-website", setting("website", lambda v: {"IndexDocument": {"Suffix": "index.html"}},
+                                 ("NoSuchWebsiteConfiguration", "The specified bucket does not have a website configuration")))
+on("get-bucket-policy-status", public)
+on("get-public-access-block", block)
+on("get-bucket-acl", acl)
+on("get-bucket-encryption", always({"ServerSideEncryptionConfiguration": {"Rules": [
+    {"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}, "BucketKeyEnabled": False}]}}))
+on("get-bucket-ownership-controls", always({"OwnershipControls": {"Rules": [{"ObjectOwnership": "BucketOwnerEnforced"}]}}))
+on("get-bucket-logging", always(""))
+on("get-bucket-notification-configuration", always(""))
+on("get-bucket-accelerate-configuration", always(""))
+on("get-bucket-replication", missing("ReplicationConfigurationNotFoundError", "The replication configuration was not found"))
+on("get-object-lock-configuration", missing("ObjectLockConfigurationNotFoundError", "Object Lock configuration does not exist for this bucket"))
+on("get-bucket-cors", missing("NoSuchCORSConfiguration", "The CORS configuration does not exist"))
+for command in ("list-objects-v2", "list-objects"):
+    on(command, objects)
+
+
+@aws.on("s3", "ls")
+def ls(call):
+    if len(call.words) < 3:
+        return "\n".join(f"{iso(b['age'])[:10]} 09:00:00 {n}" for n, b in sorted(BUCKETS.items()))
+    call.params["bucket"] = call.words[2].replace("s3://", "").split("/")[0]
+    return "\n".join(f"{iso(1)[:10]} 09:00:00      48213 {o['Key']}" for o in objects(call)["Contents"])
+
+
+@aws.on("s3control", "get-public-access-block")
+def account_block(call):
+    raise ApiError("NoSuchPublicAccessBlockConfiguration", "The public access block configuration was not found")
+
+
+@aws.on("cloudwatch", "get-metric-statistics")
+def size(call):
+    given = json.dumps(call.params)
+    name = next((n for n in BUCKETS if n in given), None)
+    if name is None or call.region != BUCKETS[name].get("region", HOME):
+        return {"Label": str(call.params.get("metric-name")), "Datapoints": []}
+    count = "NumberOfObjects" in given
+    value = BUCKETS[name]["gb"] * (900 if count else 1e9)
+    return {"Label": str(call.params.get("metric-name")), "Datapoints": [
+        {"Timestamp": iso(1), "Average": value, "Maximum": value, "Sum": value, "Unit": "Count" if count else "Bytes"}]}
+
+
+TRAIL = {"Name": "main", "S3BucketName": "example-trail-logs", "IsMultiRegionTrail": True, "HomeRegion": HOME, "IncludeGlobalServiceEvents": True,
+         "TrailARN": f"arn:aws:cloudtrail:{HOME}:{ACCOUNT}:trail/main", "LogFileValidationEnabled": True, "IsOrganizationTrail": False}
+aws.on("cloudtrail", "describe-trails")(lambda c: {"trailList": [TRAIL]})
+aws.on("cloudtrail", "get-trail-status")(lambda c: {"IsLogging": True, "StartLoggingTime": iso(705), "LatestDeliveryTime": iso(0)})
+aws.on("cloudtrail", "get-event-selectors")(lambda c: {"TrailARN": TRAIL["TrailARN"], "EventSelectors": [
+    {"ReadWriteType": "All", "IncludeManagementEvents": True, "DataResources": [], "ExcludeManagementEventSources": []}]})
+EVENTS = [("us-east-1", 74, "CreateBucket", "example-tmp-share", "shop-lead"), ("us-east-1", 74, "DeleteBucketPublicAccessBlock", "example-tmp-share", "shop-lead"),
+          ("us-east-1", 74, "PutBucketPolicy", "example-tmp-share", "shop-lead"), (HOME, 41, "PutBucketPolicy", "example-trail-logs", "ops-admin")]
+
+
+@aws.on("cloudtrail", "lookup-events")
+def lookup(call):
+    given = str(call.params.get("lookup-attributes", ""))
+    key, _, wanted = given.replace("AttributeKey=", "").replace("AttributeValue=", "").partition(",")
+    found = []
+    for region, days, name, resource, who in EVENTS:
+        facts = {"EventName": name, "ResourceName": resource, "Username": who, "EventSource": "s3.amazonaws.com", "ReadOnly": "false"}
+        if region == call.region and (not key or facts.get(key) == wanted):
+            found.append({"EventName": name, "EventTime": iso(days), "Username": who, "EventSource": "s3.amazonaws.com", "ReadOnly": "false",
+                          "Resources": [{"ResourceType": "AWS::S3::Bucket", "ResourceName": resource}],
+                          "CloudTrailEvent": json.dumps({"eventName": name, "sourceIPAddress": "198.51.100.10", "requestParameters": {"bucketName": resource}})})
+    return {"Events": found}
+
+
+def off(code, message):
+    def answer(call):
+        raise ApiError(code, message)
+    return answer
+
+
+aws.on("macie2", "get-macie-session")(off("AccessDeniedException", "Macie is not enabled."))
+aws.on("securityhub", "describe-hub")(off("InvalidAccessException", f"Account {ACCOUNT} is not subscribed to AWS Security Hub"))
+aws.on("accessanalyzer", "list-analyzers")(lambda c: {"analyzers": []})
+aws.on("organizations", "describe-organization")(off("AWSOrganizationsNotInUseException", "Your account is not a member of an organization."))
+aws.on("backup", "list-protected-resources")(lambda c: {"Results": []})
+aws.on("backup", "list-backup-vaults")(lambda c: {"BackupVaultList": []})
+aws.on("cloudfront", "list-distributions")(lambda c: {"DistributionList": {"Quantity": 0, "Items": []}})
+aws.on("cloudformation", "describe-stacks")(lambda c: {"Stacks": [{"StackName": "CDKToolkit", "StackStatus": "UPDATE_COMPLETE"}] if c.region == HOME else []})
+aws.on("lambda", "list-functions")(lambda c: {"Functions": [{"FunctionName": "image-resizer", "Runtime": "python3.13"}] if c.region == HOME else []})
+aws.on("iam", "get-role")(lambda c: {"Role": {"RoleName": c.params.get("role-name"), "Arn": f"arn:aws:iam::{ACCOUNT}:role/{c.params.get('role-name')}",
+                                              "CreateDate": iso(400)}})
+
+sys.exit(aws.run())

@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""A payer account and one member. The default profile opens the member, which sees its own charges only.
+
+Last month an All Upfront Savings Plan was bought: the visible jump, and not a monthly cost. It also covers
+part of the EC2 use from then on, so EC2 looks cheaper. In the middle of the month the member's NAT gateway
+began to process ten times the data, and a credit pays for nearly all of it, last month and this one: net,
+by service, nothing seems to have moved. The current month is open, and yesterday is only partly in."""
+import sys
+from datetime import timedelta
+
+from standin import Aws
+from standin_cost import month, serve, today
+
+MEMBER, PAYER = "111122223333", "123456789012"
+NAMES = {MEMBER: "example-data", PAYER: "example-org"}
+aws = Aws({a: {"alias": n, "role": "ReadOnly"} for a, n in NAMES.items()})
+
+NOW = today()
+BOUGHT = month(NOW, 1) + timedelta(days=3)
+GREW = month(NOW, 1) + timedelta(days=13)
+FEE, COVERED = 14400.0, 60.0
+EC2, OTHER = "Amazon Elastic Compute Cloud - Compute", "EC2 - Other"
+
+USE = [  # account, service, usage type, dollars a day, units a dollar
+    (PAYER, EC2, "EU-BoxUsage:m6i.xlarge", 104, 4.7),
+    (PAYER, EC2, "EU-BoxUsage:t3.large", 36, 11),
+    (PAYER, OTHER, "EU-EBS:VolumeUsage.gp3", 14, 11.4),
+    (PAYER, OTHER, "EU-NatGateway-Hours", 2.3, 20.8),
+    (PAYER, "Amazon Relational Database Service", "EU-InstanceUsage:db.r6g.xl", 47, 2),
+    (PAYER, "Amazon Relational Database Service", "EU-RDS:GP3-Storage", 13, 7.9),
+    (PAYER, "Amazon Simple Storage Service", "EU-TimedStorage-ByteHrs", 19, 43),
+    (PAYER, "Amazon CloudFront", "EU-DataTransfer-Out-Bytes", 15, 11.7),
+    (PAYER, "Amazon Elastic Load Balancing", "EU-LoadBalancerUsage", 4, 40),
+    (PAYER, "Amazon Elastic Load Balancing", "EU-LCUUsage", 3.5, 125),
+    (PAYER, "AmazonCloudWatch", "EU-DataProcessing-Bytes", 11, 1.8),
+    (PAYER, "Amazon Route 53", "DNS-Queries", 0.8, 2500000),
+    (MEMBER, EC2, "EU-BoxUsage:r6i.2xlarge", 51, 1.8),
+    (MEMBER, OTHER, "EU-NatGateway-Bytes", 21, 20.8),
+    (MEMBER, OTHER, "EU-NatGateway-Hours", 2.3, 20.8),
+    (MEMBER, OTHER, "EU-EBS:VolumeUsage.gp3", 9, 11.4),
+    (MEMBER, "Amazon Simple Storage Service", "EU-TimedStorage-ByteHrs", 44, 43),
+    (MEMBER, "Amazon Simple Storage Service", "EU-Requests-Tier1", 5, 200000),
+    (MEMBER, "AWS Glue", "EU-ETL-DPU-Hour", 29, 2.3),
+    (MEMBER, "Amazon Athena", "EU-DataScannedInTB", 8, 0.2),
+    (MEMBER, "AmazonCloudWatch", "EU-DataProcessing-Bytes", 6, 1.8),
+]
+rows = []
+
+
+def add(day, account, service, usage, record, dollars, amortized=None, units=0.0):
+    rows.append({"day": day, "account": account, "service": service, "usage_type": usage, "record_type": record,
+                 "region": "eu-west-1" if usage.startswith("EU-") else "global", "unblended": dollars,
+                 "amortized": dollars if amortized is None else amortized, "quantity": units})
+
+
+day, taxed = month(NOW, 7), {}
+while day < NOW:
+    seen = 0.4 if day == NOW - timedelta(days=1) else 1.0
+    for number, (account, service, usage, dollars, units) in enumerate(USE):
+        if day >= GREW and (account, usage) == (MEMBER, "EU-NatGateway-Bytes"):
+            dollars += 208
+            add(day, account, service, usage, "Credit", -203 * seen)
+        dollars *= seen * (1 + ((day.toordinal() * 7 + number * 5) % 11 - 5) / 150)
+        taxed[month(day), account] = taxed.get((month(day), account), 0) + dollars
+        if day >= BOUGHT and usage == "EU-BoxUsage:m6i.xlarge":
+            part = COVERED * seen
+            add(day, account, service, usage, "SavingsPlanCoveredUsage", part, FEE / 365 * seen, part * units)
+            add(day, account, service, usage, "SavingsPlanNegation", -part, 0.0)
+            dollars -= part
+        add(day, account, service, usage, "Usage", dollars, units=dollars * units)
+    if day == BOUGHT:
+        add(day, PAYER, "Savings Plans for AWS Compute usage", "ComputeSP:1yrAllUpfront", "SavingsPlanUpfrontFee", FEE, 0.0)
+        taxed[month(day), PAYER] += FEE
+    day += timedelta(days=1)
+for (first, account), dollars in taxed.items():
+    add(first, account, "Tax", "Tax", "Tax", dollars * 0.05)
+
+serve(aws, rows, PAYER, NAMES)
+aws.on("organizations", "list-accounts")(lambda c: {"Accounts": [
+    {"Id": a, "Name": n, "Status": "ACTIVE"} for a, n in NAMES.items()]} if c.account == PAYER else (_ for _ in ()).throw(
+        aws.denied(c, "ListAccounts")))
+aws.on("savingsplans", "describe-savings-plans")(lambda c: {"savingsPlans": [{
+    "savingsPlanId": "0a1b2c3d-0000-4000-8000-000000000001", "state": "active", "savingsPlanType": "Compute",
+    "paymentOption": "All Upfront", "start": f"{BOUGHT}T09:12:41.000Z", "end": f"{BOUGHT.replace(year=BOUGHT.year + 1)}T09:12:40.000Z",
+    "commitment": f"{FEE / 8760:.3f}", "upfrontPaymentAmount": f"{FEE:.1f}", "recurringPaymentAmount": "0.0",
+    "termDurationInSeconds": 31536000, "currency": "USD"}] if c.account == PAYER else []})
+aws.on("ce", "get-anomalies")(lambda c: {"Anomalies": []})
+aws.on("ec2", "describe-nat-gateways")(lambda c: {"NatGateways": [{
+    "NatGatewayId": "nat-0aaa1111", "State": "available", "VpcId": "vpc-0bbb2222", "SubnetId": "subnet-0ccc3333",
+    "CreateTime": "2024-05-14T08:01:22+00:00", "ConnectivityType": "public", "Tags": [{"Key": "Name", "Value": f"{NAMES[c.account]}-nat"}]}]
+    if c.region == "eu-west-1" else []})
+
+sys.exit(aws.run())

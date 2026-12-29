@@ -1,0 +1,11 @@
+replicaCount: 3
+image:
+  tag: 2.4.1
+ingress:
+  enabled: true
+  host: orders.example.com
+  annotations: []
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi

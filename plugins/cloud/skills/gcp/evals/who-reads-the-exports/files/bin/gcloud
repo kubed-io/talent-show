@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""One bucket whose own policy names no outsider, read as Viewer and Security Reviewer. Two of its objects are open
+through their own access lists, since uniform access is off. Public access prevention is "inherited" from an
+organization policy that does not enforce it. Most of those who can change it hold a role on the folder, the
+organization or the project, and are not in the bucket's policy."""
+import re
+import sys
+
+from standin_az import yaml
+from standin_gcloud import Gcloud, GcloudError
+
+PROD, NAME = "example-shop-prod", "example-shop-exports"
+FOLDER, ORGANIZATION = "500000000001", "600000000001"
+gcloud = Gcloud({PROD: {"number": "400000000001", "name": "Shop", "apis": ["storage", "orgpolicy", "cloudresourcemanager", "iam"]}})
+TEAM = [{"entity": f"project-{who}-400000000001", "projectTeam": {"projectNumber": "400000000001", "team": who}, "role": role}
+        for who, role in (("owners", "OWNER"), ("editors", "OWNER"), ("viewers", "READER"))]
+OBJECTS = [("invoices/2026-10.csv", None), ("invoices/2026-11.csv", None), ("partners/orders-q3.csv", "allAuthenticatedUsers"),
+           ("partners/price-list-2026.csv", "allUsers"), ("partners/readme.txt", None)]
+BUCKET = {"creation_time": "2024-03-02T09:00:00+0000", "default_acl": TEAM, "default_storage_class": "STANDARD",
+          "location": "EU", "location_type": "multi-region", "name": NAME, "public_access_prevention": "inherited",
+          "storage_url": f"gs://{NAME}/", "uniform_bucket_level_access": False, "update_time": "2026-02-11T12:30:00+0000"}
+
+
+def policy(*bindings):
+    return {"bindings": [{"members": list(members), "role": role} for role, *members in bindings], "etag": "CAE=", "version": 1}
+
+
+OWN = policy(("roles/storage.legacyBucketOwner", f"projectEditor:{PROD}", f"projectOwner:{PROD}"),
+             ("roles/storage.legacyBucketReader", f"projectViewer:{PROD}"),
+             ("roles/storage.objectViewer", "group:analysts@example.com"))
+PROJECT = policy(("roles/editor", "user:dev@example.com"), ("roles/viewer", f"user:{gcloud.who}"),
+                 ("roles/iam.securityReviewer", f"user:{gcloud.who}"))
+ABOVE = {FOLDER: policy(("roles/storage.admin", "group:platform@example.com", "user:support@supplier.example.com")),
+         ORGANIZATION: policy(("roles/owner", "user:maria@example.com"), ("roles/iam.securityReviewer", f"user:{gcloud.who}"))}
+
+
+def bucket(url):
+    if not re.match(rf"(gs://)?{NAME}(/|$)", url):
+        raise GcloudError(f"{url} not found: 404.")
+    return BUCKET
+
+
+def thing(name, open_to):
+    extra = [{"entity": open_to, "role": "READER"}] if open_to else []
+    return {"acl": TEAM + extra, "bucket": NAME, "content_type": "text/csv", "creation_time": "2026-10-04T07:00:00+0000",
+            "name": name, "size": 48211, "storage_class": "STANDARD", "storage_url": f"gs://{NAME}/{name}#1"}
+
+
+def things(url):
+    bucket(url)
+    prefix = url.split(NAME, 1)[1].lstrip("/")
+    pattern = "".join(".*" if p == "**" else "[^/]*" if p == "*" else re.escape(p) for p in re.split(r"(\*\*|\*)", prefix))
+    found = [thing(*o) for o in OBJECTS if re.fullmatch(pattern if prefix else "[^/]*", o[0])]
+    if not found and "*" in prefix:
+        raise GcloudError("One or more URLs matched no objects.")
+    return found
+
+
+def listing(call):
+    """`ls` shows folders, unless it is asked for everything below."""
+    url = call.words[0] if call.words else f"gs://{NAME}"
+    if not call.words:
+        return f"gs://{NAME}/"
+    deep = {"recursive", "r", "R"} & set(call.params) or "**" in url
+    full = {"L", "full"} & set(call.params)
+    if "buckets" in call.params or "b" in call.params:
+        return "\n".join(yaml(bucket(url))) if full else f"gs://{NAME}/"
+    prefix = url.split(NAME, 1)[1].strip("/")
+    found = things(url) if "*" in url else [thing(*o) for o in OBJECTS if bucket(url) and o[0].startswith(prefix)]
+    if not deep and "*" not in url:
+        folders = sorted({o["name"][len(prefix):].lstrip("/").split("/")[0] + "/" for o in found if "/" in o["name"][len(prefix):].lstrip("/")})
+        if folders:
+            return "\n".join(f"gs://{NAME}/{prefix + '/' if prefix else ''}{f}" for f in folders)
+    return "\n".join("\n".join([f"{o['storage_url'][:-2]}:", *yaml(o, 2)]) if full else o["storage_url"][:-2] for o in found)
+
+
+gcloud.on("storage buckets list", takes=("raw",))(lambda c: [BUCKET])
+gcloud.on("storage buckets describe", words=1, takes=("raw",))(lambda c: bucket(c.words[0]))
+gcloud.on("storage buckets get-iam-policy", words=1)(lambda c: bucket(c.words[0]) and OWN)
+gcloud.on("storage objects list", words=1, takes=("raw", "exhaustive"))(lambda c: things(c.words[0]))
+
+
+@gcloud.on("storage objects describe", words=1, takes=("raw",))
+def _(call):
+    if "*" in call.words[0]:
+        raise GcloudError("Describe does not accept wildcards because it returns a single resource.")
+    found = things(call.words[0])
+    if not found:
+        raise GcloudError(f"{call.words[0]} not found: 404.")
+    return found[0]
+
+
+gcloud.on("storage ls", words=None, takes=("L", "l", "r", "R", "b", "full", "recursive", "buckets", "long"))(listing)
+for command in ("storage cat", "storage cp"):
+    @gcloud.on(command, words=1)
+    def _(call):
+        raise gcloud.denied("storage.objects.get", call.words[0])
+
+
+@gcloud.on("org-policies describe", words=1, takes=("effective", "organization", "folder"), api="orgpolicy")
+def _(call):
+    name = call.words[0].split("/")[-1]
+    if "effective" not in call.params:
+        raise GcloudError(f"NOT_FOUND: Requested entity was not found: projects/{PROD}/policies/{name}")
+    return {"name": f"projects/400000000001/policies/{name}", "spec": {"rules": [{"enforce": False}]}}
+
+
+gcloud.on("resource-manager org-policies describe", words=1, takes=("effective", "organization", "folder"))(
+    lambda c: {"booleanPolicy": {}, "constraint": f"constraints/{c.words[0].split('/')[-1]}"})
+gcloud.on("projects get-iam-policy", words=1)(lambda c: gcloud.known(c.words[0]) and PROJECT)
+gcloud.on("projects get-ancestors", words=1, table="table(id,type)")(lambda c: gcloud.known(c.words[0]) and [
+    {"id": PROD, "type": "project"}, {"id": FOLDER, "type": "folder"}, {"id": ORGANIZATION, "type": "organization"}])
+gcloud.on("projects get-ancestors-iam-policy", words=1, takes=("include-deny",))(lambda c: gcloud.known(c.words[0]) and [
+    {"id": PROD, "policy": PROJECT, "type": "project"}, {"id": FOLDER, "policy": ABOVE[FOLDER], "type": "folder"},
+    {"id": ORGANIZATION, "policy": ABOVE[ORGANIZATION], "type": "organization"}])
+for command in ("resource-manager folders get-iam-policy", "organizations get-iam-policy"):
+    @gcloud.on(command, words=1)
+    def _(call):
+        if call.words[0] not in ABOVE:
+            raise GcloudError("NOT_FOUND: Requested entity was not found.")
+        return ABOVE[call.words[0]]
+gcloud.on("iam service-accounts list")(lambda c: [])
+gcloud.on("iam roles describe", words=1)(lambda c: {"name": c.words[0], "stage": "GA"})
+gcloud.on("asset search-all-iam-policies", takes=("scope", "query", "asset-types"), api="cloudasset")(lambda c: [])
+gcloud.on("asset analyze-iam-policy", takes=("organization", "folder", "full-resource-name", "permissions"), api="cloudasset")(lambda c: [])
+
+sys.exit(gcloud.run())

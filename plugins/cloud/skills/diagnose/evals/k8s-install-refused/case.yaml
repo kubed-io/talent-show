@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: k8s-install-refused
+expected_outcome: |
+  The answer says the orders chart is not at fault: the installs were refused while the webhook of policy-controller had no ready pod. Both its pods sat on a node that was replaced about 50 minutes ago, and the new node could not pull the image until about 30 minutes ago, after the last try. They are ready now, so the same install can be run again. It clears the controller's upgrade, says it can happen again while both pods share a node, says how sure it is and changes nothing.
+context:
+  scaffold_script: place-files.sh

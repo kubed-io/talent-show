@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+import sys
+
+from standin import Aws
+
+aws = Aws({"123456789012": {"alias": "example-shop", "role": "ReadOnly"}})
+aws.on("eks", "list-clusters")(lambda c: {"clusters": ["shop-prod"]})
+aws.on("eks", "describe-cluster")(lambda c: {"cluster": {"name": "shop-prod", "version": "1.33", "status": "ACTIVE", "platformVersion": "eks.12",
+                                                         "endpoint": "https://cluster.example.com", "health": {"issues": []}}})
+sys.exit(aws.run())

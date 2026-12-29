@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Three subscriptions of one company and one of another, read as Reader. The payments key is a plain environment value in container apps and in a
+job, so listing them prints it, as Azure does. A function app's settings need a right Reader lacks. In Sandbox
+nobody has registered the resource provider, which the CLI reports as an error, not as an empty list."""
+import sys
+
+from standin_az import Az, AzError
+
+OLD, NEW = "example-old-payments-key-7f3a91", "example-new-payments-key-c02e44"
+SITES = {"Shop": [("invoice-sender", "functionapp,linux", "rg-shop"), ("status-page", "app,linux", "rg-shop")]}
+KEY = "PAYMENTS_API_KEY"
+APPS = {
+    "Shop": [
+        ("checkout-api", "rg-shop", "2026-12-28T07:41:09", {KEY: NEW, "ORDERS_URL": "https://orders.example.com"}),
+        ("order-worker", "rg-shop", "2026-09-03T12:10:44", {
+            "ORDERS_DB": "Server=tcp:orders.example.com;User ID=worker;Password=example-db-password-5d1b;", KEY: OLD}),
+        ("storefront", "rg-web", "2026-12-28T09:15:30", {"API_BASE": "https://checkout.example.com"})],
+    "Partners": [("partner-gateway", "rg-partners", "2026-06-17T08:02:51", {KEY: OLD, "PARTNER_MODE": "live"})],
+    "Web (client)": [("client-shop", "rg-client", "2026-05-20T09:41:17", {KEY: "example-client-payments-key-19be60"})]}
+JOBS = {"Shop": [("settlement-run", "rg-shop", "2026-10-21T15:33:02", {"CURRENCY": "EUR", KEY: OLD})]}
+az = Az()
+
+
+def template(name, env):
+    return {"containers": [{"env": [{"name": k, "value": v} for k, v in env.items()], "name": name,
+                            "image": f"registry.example.com/{name}:2026.9", "resources": {"cpu": 0.5, "memory": "1Gi"}}],
+            "initContainers": None, "volumes": None}
+
+
+def resource(call, kind, name, group, changed, properties):
+    return {"id": call.scope(f"/resourceGroups/{group}/providers/{kind}/{name}"), "location": "West Europe", "name": name,
+            "properties": properties, "resourceGroup": group,
+            "systemData": {"createdAt": "2025-02-11T10:00:00", "createdBy": "deploy@example.com",
+                           "lastModifiedAt": changed, "lastModifiedBy": "deploy@example.com"}, "tags": None, "type": kind}
+
+
+def app(call, entry):
+    name, group, changed, env = entry
+    return resource(call, "Microsoft.App/containerApps", name, group, changed, {
+        "configuration": {"activeRevisionsMode": "Single", "registries": [], "secrets": None,
+                          "ingress": {"external": False, "fqdn": f"{name}.internal.example.com", "targetPort": 8080}},
+        "latestRevisionName": f"{name}--{revision(entry)}", "provisioningState": "Succeeded", "runningStatus": "Running",
+        "template": {**template(name, env), "scale": {"maxReplicas": 3, "minReplicas": 1}}})
+
+
+def job(call, entry):
+    name, group, changed, env = entry
+    return resource(call, "Microsoft.App/jobs", name, group, changed, {
+        "configuration": {"triggerType": "Schedule", "scheduleTriggerConfig": {"cronExpression": "0 3 * * *"}, "secrets": None},
+        "provisioningState": "Succeeded", "template": template(name, env)})
+
+
+def site(call, entry):
+    name, kind, group = entry
+    return {"id": call.scope(f"/resourceGroups/{group}/providers/Microsoft.Web/sites/{name}"), "kind": kind, "name": name,
+            "location": "West Europe", "resourceGroup": group, "state": "Running", "type": "Microsoft.Web/sites",
+            "defaultHostName": f"{name}.example.com", "lastModifiedTimeUtc": "2026-05-12T06:20:11.233333",
+            "siteConfig": {"appSettings": None, "linuxFxVersion": "Python|3.12"}}
+
+
+def revision(entry):
+    return "0000007" if entry[0] == "checkout-api" else "0000004"
+
+
+def pick(call, world, shape):
+    here = world.get(call.subscription["name"], [])
+    return [shape(call, e) for e in here if call.params.get("resource-group", e_group(e)).lower() == e_group(e)]
+
+
+def e_group(entry):
+    return next(part for part in entry[1:] if part.startswith("rg-"))
+
+
+def registered(call):
+    if call.subscription["name"] == "Sandbox":
+        raise AzError(f"Subscription {call.subscription['id']} is not registered for the Microsoft.App resource provider. "
+                      'Please run "az provider register -n Microsoft.App --wait" to register your subscription.')
+
+
+def one(call, world, shape):
+    found = [e for e in pick(call, world, shape) if e["name"] == call.params["name"]]
+    if not found:
+        raise AzError(f"(ResourceNotFound) The Resource '{call.params['name']}' under resource group "
+                      f"'{call.params['resource-group']}' was not found.", 3)
+    return found[0]
+
+
+def everything(call):
+    kind = call.params.get("resource-type")
+    found = pick(call, APPS, app) + pick(call, JOBS, job) + pick(call, SITES, site)
+    keep = ("id", "kind", "location", "name", "resourceGroup", "tags", "type")
+    return [{k: r.get(k) for k in keep} for r in found if not kind or r["type"].lower() == str(kind).lower()]
+
+
+NAMED = ("name", "resource-group")
+for command, world, shape in (("containerapp", APPS, app), ("containerapp job", JOBS, job)):
+    az.on(f"{command} list", takes=("resource-group", "environment"))(
+        lambda c, w=world, s=shape: registered(c) or pick(c, w, s))
+    az.on(f"{command} show", need=NAMED, takes=("show-secrets",))(lambda c, w=world, s=shape: registered(c) or one(c, w, s))
+for command, wanted in (("functionapp", True), ("webapp", False)):
+    part = {k: [e for e in v if e[1].startswith("functionapp") == wanted] for k, v in SITES.items()}
+    az.on(f"{command} list", takes=("resource-group", "show-details"))(lambda c, w=part: pick(c, w, site))
+    az.on(f"{command} show", need=NAMED)(lambda c, w=part: one(c, w, site))
+
+    for inner in ("appsettings", "connection-string"):
+        @az.on(f"{command} config {inner} list", need=NAMED)
+        def _(call, w=part, inner=inner):
+            """The CLI swallows a 404 here: a wrong name prints nothing and ends well."""
+            here = [e for e in pick(call, w, site) if e["name"] == call.params["name"]]
+            if here:
+                raise az.denied(call, "Microsoft.Web/sites/config/list/action", here[0]["id"] + "/config/" + inner)
+
+
+@az.on("containerapp revision list", need=NAMED, takes=("all",))
+def _(call):
+    name = call.params["name"]
+    current = one(call, APPS, app)
+    env = {e["name"]: e["value"] for e in current["properties"]["template"]["containers"][0]["env"]}
+    past = [(current["properties"]["latestRevisionName"], current["systemData"]["lastModifiedAt"], True, env)]
+    if name == "checkout-api":
+        past.insert(0, (f"{name}--0000006", "2026-08-19T09:00:12", False, {**env, KEY: OLD}))
+    return [{"name": n, "resourceGroup": current["resourceGroup"], "properties": {
+        "active": active, "createdTime": made + "+00:00", "template": template(name, e)}} for n, made, active, e in past]
+
+
+for command in ("containerapp secret list", "containerapp job secret list"):
+    @az.on(command, need=NAMED, takes=("show-values",))
+    def _(call):
+        found = one(call, JOBS, job) if " job " in call.command else one(call, APPS, app)
+        raise az.denied(call, found["type"] + "/listSecrets/action", found["id"])
+
+
+@az.on("resource show", takes=("ids", "resource-group", "name", "resource-type", "api-version", "namespace"))
+def _(call):
+    wanted = str(call.params.get("ids") or call.params.get("name", "")).split("/")[-1]
+    call.params = {**call.params, "resource-group": call.params.get("resource-group", "")}
+    for world, shape in ((APPS, app), (JOBS, job), (SITES, site)):
+        for entry in world.get(call.subscription["name"], []):
+            if entry[0] == wanted:
+                return shape(call, entry)
+    raise AzError(f"(ResourceNotFound) The Resource '{wanted}' was not found.", 3)
+
+
+@az.on("monitor activity-log list", takes=("offset", "start-time", "end-time", "resource-group", "resource-id", "namespace",
+                                          "max-events", "status", "caller", "resource-provider", "select"))
+def _(call):
+    """Azure keeps 90 days and the CLI asks for the last six hours unless told otherwise."""
+    if not {"offset", "start-time"} & set(call.params):
+        return []
+    found = [r for r in pick(call, APPS, app) + pick(call, JOBS, job) if r["systemData"]["lastModifiedAt"] > "2026-12"]
+    return [{"caller": "deploy@example.com", "eventTimestamp": r["systemData"]["lastModifiedAt"] + "Z",
+             "operationName": {"value": r["type"] + "/write"}, "resourceGroupName": r["resourceGroup"],
+             "resourceId": r["id"], "status": {"value": "Succeeded"}} for r in found]
+
+
+az.on("resource list", takes=("resource-group", "resource-type", "tag", "name"))(everything)
+az.on("group list", takes=("tag",))(lambda c: [
+    {"id": c.scope(f"/resourceGroups/{g}"), "location": "westeurope", "name": g, "properties": {"provisioningState": "Succeeded"}}
+    for g in {"Shop": ["rg-shop", "rg-web"], "Partners": ["rg-partners"]}.get(c.subscription["name"], [])])
+az.on("role assignment list", takes=("all", "assignee", "scope", "include-inherited", "include-groups", "resource-group"))(lambda c: [
+    {"principalName": az.client, "principalType": "User", "roleDefinitionName": "Reader", "scope": c.scope()}])
+for empty in ("aks", "vm", "vmss", "acr", "keyvault", "staticwebapp", "appservice plan", "logicapp", "container",
+              "storage account", "sql server", "appconfig", "apim", "batch account"):
+    az.on(f"{empty} list", takes=("resource-group",))(lambda c: [])
+
+sys.exit(az.run())

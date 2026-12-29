@@ -1,0 +1,3 @@
+[core]
+account = reader@example.com
+project = example-shop-prod
