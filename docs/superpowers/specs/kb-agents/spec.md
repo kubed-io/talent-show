@@ -216,7 +216,7 @@ names them; otherwise it gets the text of a first line and can't open an address
 | SYS-3 | Skill answer | hook on `tool.call` for Skill | `hooks/register.ts`, `hooks/skills.ts` |
 | SYS-4 | installed briefs | functions: a plugin's folder and its files | `hooks/installed.ts` *(proposed)* |
 | SYS-5 | renderer | function: a brief and arguments to text | `hooks/render.ts` *(proposed)* |
-| SYS-6 | gate | function: may this name be handed over | `hooks/gate.ts` *(proposed)* |
+| SYS-6 | gate | function: may this name be handed over | `hooks/gate.ts` |
 | SYS-7 | agent loader | function `toSpec` | `hooks/agents.ts` |
 | SYS-8 | resource-uris | skill that tells agents all this | `skills/resource-uris/SKILL.md` |
 
@@ -228,11 +228,11 @@ names them; otherwise it gets the text of a first line and can't open an address
 
 **KBP-3.** *Served skill.* A Skill call that ends in "Unknown skill" must be answered with the `SKILL.md` that a server has under that plugin name.
 
-**KBP-4.** *(proposed)* *Refusals stand.* No refusal may be got round, by a first line, a Skill answer, `read_resource`, `list_resources` or a resource in a Bash command.
+**KBP-4.** *Refusals stand.* No refusal may be got round, by a first line, a Skill answer, `read_resource`, `list_resources` or a resource in a Bash command.
 If the verdict is "ask" by a rule, the first line must be handed on, so that Claude Code asks. "Ask" without a rule is what Claude Code says of any name it doesn't know,
 and of a command with `allowed-tools`, which is not granted here: the brief is handed over.\
-Mismatch: the code asks no rule. With `Skill(<name>)` denied it still served that skill, and with `ReadMcpResourceTool` denied it still read a prompt and a skill (tested,
-0.11.0). It also looks for "Unknown skill" anywhere in the answer, a hook's words included.
+Mismatch: a server that only `--disallowedTools` denies is not seen, so its skill is still served by name (tested, 0.11.1). The settings that a mod can read don't hold that
+rule.
 
 **KBP-5.** *(proposed)* *Installed brief.* A plugin name on a first line must reach the reader as the text of the installed command or skill. `${CLAUDE_PLUGIN_ROOT}`,
 `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PROJECT_DIR}` and `${CLAUDE_SESSION_ID}` are filled in, and other variables stay as written.
@@ -278,7 +278,7 @@ happens to arguments.
 | [KBP-1](#requirements) | Address | SYS-1, SYS-2 | `register.test.ts` (test) | RULE-9 | |
 | [KBP-2](#requirements) | Caller stays clear | SYS-2 | `register.test.ts`; auto mode, 2.1.332 (demonstration) | RULE-13 | |
 | [KBP-3](#requirements) | Served skill | SYS-3 | `register.test.ts`, `skills.test.ts` (test) | RULE-2, RULE-8 | |
-| [KBP-4](#requirements) | Refusals stand | SYS-6 | each deny rule against each route (test), and with `claude -p` (demonstration) | RULE-1 to RULE-4 | *(proposed)* |
+| [KBP-4](#requirements) | Refusals stand | SYS-6 | each deny rule against each route (test), and with `claude -p` (demonstration) | RULE-1 to RULE-4 | |
 | [KBP-5](#requirements) | Installed brief | SYS-1, SYS-4, SYS-5 | a throwaway plugin (test) | RULE-6, RULE-7 | *(proposed)* |
 | [KBP-6](#requirements) | Served by name | SYS-1 | direct and behind a gateway (test) | RULE-6, RULE-8 | *(proposed)* |
 | [KBP-7](#requirements) | Installed by address | SYS-1, SYS-4 | with and without a server that has it (test) | RULE-6 | *(proposed)* |

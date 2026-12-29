@@ -12,7 +12,7 @@
 ## Where we are
 
 - An address on a first line works, and a served skill answers "Unknown skill" (KBP-1 to KBP-3). 128 tests pass.
-- The mod asks no permission rule. A denied skill and a denied resource read both went through in a test (KBP-4).
+- Since 0.11.1 the mod asks the permission rules before it reads, lists or hands over (KBP-4).
 - `readPrompt` looks at servers only, and the Skill answer at `skill://` rows only.
 - Placeholders are left as letters, and both the README and the `resource-uris` skill say so.
 - In the app on a Team plan, a Skill call named like a connected server gets another message than "Unknown skill" (CC-5). Question 1 is about it. No task waits for the answer: until then the code leaves that message alone.
@@ -31,12 +31,12 @@
 
 **Files:** `hooks/gate.ts`, `hooks/gate.test.ts` (new); `hooks/skills.ts`, `hooks/register.ts` and their tests; `plugin.json` (0.11.1).
 
-- [ ] Tests for `unknownSkill(result, name)`: true only for an error whose text, without its `<tool_use_error>` tags, is `Unknown skill: <name>`. False for a `deny` that has those words, for each other text in CC-4 and CC-5, and for another name.
-- [ ] Tests for `denied(verdicts, denyRules, { name, server })`: `Skill`, `Skill(alpha:one)`, `Skill(mcp__beta__*)`, `mcp__beta`, `mcp__beta__*`, `ReadMcpResourceTool`; a rule for another server doesn't count.
-- [ ] Tests for each route with a rule in place: a first line, a SendMessage, the Skill answer, `read_resource`, `list_resources`, a resource in Bash. Each is refused in one line that names the rule, and nothing is read.
-- [ ] A served skill or prompt with `disable-model-invocation: true` is refused, by its index row or its front matter.
-- [ ] Code: `$.tool.check` for the verdicts, `$.settings.read({ key: 'permissions' })` for the server rules that it doesn't report.
-- [ ] Demonstrate with `claude -p`, a stand-in server and `Skill(beta:style)`, then `ReadMcpResourceTool`, denied.
+- [x] Tests for `unknownSkill(result, name)`: true only for an error whose text, without its `<tool_use_error>` tags, is `Unknown skill: <name>`. False for a `deny` that has those words, for each other text in CC-4 and CC-5, and for another name.
+- [x] Tests for `denied(verdicts, denyRules, { name, server })`: `Skill`, `Skill(alpha:one)`, `Skill(mcp__beta__*)`, `mcp__beta`, `mcp__beta__*`, `ReadMcpResourceTool`; a rule for another server doesn't count.
+- [x] Tests for each route with a rule in place: a first line, a SendMessage, the Skill answer, `read_resource`, `list_resources`, a resource in Bash. Each is refused in one line that names the rule, and nothing is read.
+- [x] A served skill or prompt with `disable-model-invocation: true` is refused, by its index row or its front matter.
+- [x] Code: `$.tool.check` for the verdicts, `$.settings.read({ key: 'permissions' })` for the server rules that it doesn't report.
+- [x] Demonstrate with `claude -p`, a stand-in server and `Skill(beta:style)`, then `ReadMcpResourceTool`, denied.
 
 ### Task 2: which form is it (RULE-9, KBP-14)
 
@@ -104,7 +104,7 @@
 
 | In the spec | Fixed by |
 |---|---|
-| KBP-4: no rule is asked, "Unknown skill" is looked for anywhere | Task 1 |
+| KBP-4: a server denied only by `--disallowedTools` is not seen | no task: a mod can't read that rule |
 | KBP-13: every server is asked, and each one's error given | Task 5 |
 
 ## Questions for the maintainer
@@ -137,3 +137,6 @@
 ## Log
 
 - 2026-12-28: drafted from tests on 2.1.358 and the 0.11.0 code.
+- 2026-12-28: task 1 built as 0.11.1. Question 7 was answered yes, for `ListMcpResourcesTool` too. The name rules hold for every route, so `read_resource`, a Bash command and
+  a skill that an agent preloads don't give out a denied skill's `SKILL.md` by its address. `disable-model-invocation` is read from the front matter: a skill's row doesn't have
+  it, and a prompt's row is in an index that nothing reads before task 5. Shown with `claude -p`, each rule on 0.11.0 and on 0.11.1.

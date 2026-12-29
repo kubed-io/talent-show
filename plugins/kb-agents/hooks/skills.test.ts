@@ -11,11 +11,25 @@ test('a qualified name is plugin and skill; anything else is not one', () => {
   expect(qualified(undefined)).toBeUndefined()
 })
 
-test('only an unknown name counts; a refusal does not', () => {
-  expect(unknownSkill({ isError: true, text: '<tool_use_error>Unknown skill: drawio:style</tool_use_error>' })).toBe(true)
-  expect(unknownSkill({ deny: 'Unknown skill: drawio:style' })).toBe(true)
-  expect(unknownSkill({ deny: 'Permission to use Skill denied' })).toBe(false)
-  expect(unknownSkill({ result: 'Launching skill: drawio:style' })).toBe(false)
+test('only Claude Code\'s own "Unknown skill" for that name counts', () => {
+  const says = (text: string) => ({ isError: true, text })
+  const unknown = '<tool_use_error>Unknown skill: drawio:style</tool_use_error>'
+  expect(unknownSkill(says(unknown), 'drawio:style')).toBe(true)
+  expect(unknownSkill(says(unknown), 'drawio:xml')).toBe(false)
+  expect(unknownSkill({ deny: 'Unknown skill: drawio:style' }, 'drawio:style')).toBe(false)
+  expect(unknownSkill({ result: 'Unknown skill: drawio:style' }, 'drawio:style')).toBe(false)
+  expect(unknownSkill(undefined, 'drawio:style')).toBe(false)
+  for (const other of [
+    'Unknown skill: drawio:style', // a hook's own text comes without the tag
+    '<tool_use_error>Unknown skill: drawio:style. Ask an administrator.</tool_use_error>',
+    'PreToolUse:Skill hook error: Unknown skill: drawio:style',
+    'Skill execution blocked by permission rules',
+    '<tool_use_error>Skill drawio:style cannot be used with Skill tool due to disable-model-invocation.</tool_use_error>',
+    '<tool_use_error>Skill drawio:style is disabled for model invocation in skillOverrides settings</tool_use_error>',
+    'On the Team and Enterprise plans, this app uses the skills of an MCP server that it connects to directly only if managed settings turn them on',
+  ]) {
+    expect([other, unknownSkill(says(other), 'drawio:style')]).toEqual([other, false])
+  }
 })
 
 test("a plugin's skill is found as its own library and as a folder in another, its own first", () => {

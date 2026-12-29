@@ -290,8 +290,12 @@ export function withOwnSkills(row: Row, listed: Listed[]): Row {
 }
 
 // What the mod read for one agent, beside its file: the session's tool names and the text of
-// each served skill it preloads (a skill whose read failed has none).
-export type Context = { toolNames: ReadonlySet<string>; skills: Record<string, string | undefined> }
+// each served skill it preloads (a skill whose read failed has none), or why it was refused.
+export type Context = {
+  toolNames: ReadonlySet<string>
+  skills: Record<string, string | undefined>
+  refused?: Record<string, string>
+}
 
 function names(value: unknown): string[] | undefined {
   if (Array.isArray(value)) return value.map(String)
@@ -344,6 +348,12 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
   for (const name of skills ?? []) {
     const uri = served[name]
     if (!uri) continue
+    const why = ctx?.refused?.[name]
+    if (why) {
+      // Not where to read it: that would be a way round the refusal.
+      spec.prompt += `\n\nYour ${name} skill isn't loaded: ${why}.`
+      continue
+    }
     const text = ctx?.skills[name]
     spec.prompt += text
       ? `\n\n<skill name="${name}" uri="${uri}">\n${body(text)}\n</skill>`
