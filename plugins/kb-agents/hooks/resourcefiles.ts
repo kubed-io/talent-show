@@ -173,7 +173,8 @@ export function resourceText(text: string | undefined, uri: string): string {
   try {
     contents = JSON.parse(text ?? '').contents ?? []
   } catch {
-    throw new Error(`${uri}: the read answered something that isn't a resource`)
+    // Claude Code says in words, and not as an error, that a server has no such resource (2.1.358).
+    throw new Error(`${uri}: the read answered no resource, but: ${String(text).trim().slice(0, 200) || 'nothing'}`)
   }
   const c = contents[0]
   if (typeof c?.text === 'string') return c.text

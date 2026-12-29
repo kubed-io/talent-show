@@ -4,7 +4,7 @@ import { firstLine } from './names.ts'
 import { frontNames, frontValue, handedOn, includePaths, render, type Source, splitWords } from './render.ts'
 
 const INSTALLED: Source = { name: 'alpha:one', at: '/plugins/alpha/commands' }
-const LINE = 'kb-agents read alpha:one from the installed plugin, in /plugins/alpha/commands: its relative links go from that folder.'
+const LINE = 'Below is the text of alpha:one, which kb-agents has already read from the installed plugin, in /plugins/alpha/commands. Its relative links go from that folder.'
 
 // The brief's text alone, without the line before it.
 const filled = (markdown: string, args?: string, more: object = {}) => {
@@ -96,11 +96,11 @@ test('the line before the text says who read it, what it is and where its links 
   expect(render(INSTALLED, 'Text.')).toBe(`${LINE}\n\nText.`)
   expect(render({ ...INSTALLED, also: 'beta' }, 'Text.')).toBe(`${LINE} The beta server has one too.\n\nText.`)
   expect(render({ name: 'alpha:one', server: 'beta', at: 'kb+prompt://alpha/one.md' }, 'Text.')).toBe(
-    'kb-agents read alpha:one from the beta MCP server, at kb+prompt://alpha/one.md: its relative links go from that address.\n\nText.',
+    'Below is the text of alpha:one, which kb-agents has already read from the beta MCP server, at kb+prompt://alpha/one.md. Its relative links go from that address.\n\nText.',
   )
   // Asked for by its address, it isn't named twice.
   expect(render({ name: 'prompt://alpha/one.md', server: 'beta', at: 'prompt://alpha/one.md' }, 'Text.')).toBe(
-    'kb-agents read prompt://alpha/one.md from the beta MCP server: its relative links go from that address.\n\nText.',
+    'Below is the text of prompt://alpha/one.md, which kb-agents has already read from the beta MCP server. Its relative links go from that address.\n\nText.',
   )
 })
 

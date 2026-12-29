@@ -159,7 +159,11 @@ function engine(
       if (readsTake[e.uri]) await clock.sleep(readsTake[e.uri])
       reads.push(`${e.server} ${e.uri}`)
       const text = s?.read[e.uri]
-      if (text === undefined) return { isError: true, result: undefined, text: `Resource not found: ${e.uri}` }
+      // No error to Claude Code, only its words in place of a resource (2.1.358).
+      if (text === undefined) {
+        const gone = `Resource not found: ${e.uri} — it may have been deleted or the URI is stale. Re-run ListMcpResourcesTool to refresh.`
+        return { result: gone, text: gone }
+      }
       return { result: { contents: [{ uri: e.uri, text }] } }
     }
     if (e.tool === 'Bash') {
@@ -405,7 +409,7 @@ test('read_resource answers as ReadMcpResourceTool does, for any URI', OPTIONS, 
   expect(JSON.parse(r.result).contents[0].text).toBe(JSON.stringify([DRAWIO_ROW]))
   expect(reads.at(-1)).toBe('drawio kb+agent://drawio/_index.json')
   const missing: any = await $.tool.call({ tool: 'mcp__kb-agents__read_resource', server: 'drawio', uri: 'x://nope' } as any)
-  expect(missing.deny).toBe('Resource not found: x://nope')
+  expect(missing.result).toContain('Resource not found: x://nope')
   const bare: any = await $.tool.call({ tool: 'mcp__kb-agents__read_resource', uri: 'x://nope' } as any)
   expect(bare.deny).toBe('server and uri are both required')
 })
@@ -448,7 +452,7 @@ test("a prompt:// URI reaches the subagent it starts, or the agent it is sent to
   const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
   await clock.advance(2_000)
   await started
-  const expanded = 'kb-agents read prompt://selenium-flow/build_flow.md from the selenium-flow MCP server: its relative links go from that address.\n\nBuild a selenium-flow flow.\n\nTask: x'
+  const expanded = 'Below is the text of prompt://selenium-flow/build_flow.md, which kb-agents has already read from the selenium-flow MCP server. Its relative links go from that address.\n\nBuild a selenium-flow flow.\n\nTask: x'
   const spawn = (prompt: string) =>
     $.agent.spawn({ tool_use_id: 't1', prompt, description: 'd', subagentType: 'general-purpose', provider: { plugin: 'engine' } } as any) as any
 
@@ -884,7 +888,7 @@ test("a subagent's prompt ends with the always-on rules; a fork's does not", OPT
     `Do the task.\n\n${HOUSE_BLOCK}`,
     `Do another.\n\n${HOUSE_BLOCK}`,
     'Carry on.',
-    `kb-agents read prompt://selenium-flow/build_flow.md from the selenium-flow MCP server: its relative links go from that address.\n\nBuild a selenium-flow flow.\n\nTask: x\n\n${HOUSE_BLOCK}`,
+    `Below is the text of prompt://selenium-flow/build_flow.md, which kb-agents has already read from the selenium-flow MCP server. Its relative links go from that address.\n\nBuild a selenium-flow flow.\n\nTask: x\n\n${HOUSE_BLOCK}`,
   ])
   expect((await spawnWith($, 'prompt://selenium-flow/nope.md')).deny).toContain('kb-agents found no prompt at')
 })
@@ -1526,7 +1530,7 @@ const PROMPTS: Record<string, Served> = {
   notes: { list: ['notes://a'], read: { 'notes://a': 'A' } },
   jina: { list: [], read: {} },
 }
-const from = (name: string, server: string, uri: string) => `kb-agents read ${name} from the ${server} MCP server, at ${uri}: its relative links go from that address.`
+const from = (name: string, server: string, uri: string) => `Below is the text of ${name}, which kb-agents has already read from the ${server} MCP server, at ${uri}. Its relative links go from that address.`
 const ONE = 'prompt://alpha/one.md'
 
 for (const [line, text] of [
@@ -1536,7 +1540,7 @@ for (const [line, text] of [
   ['/stand:alpha_one docs/x', `${from('stand:alpha_one', 'stand', ONE)}\n\nWork on [docs/x].`],
   ['/mcp__stand__alpha_one docs/x', `${from('mcp__stand__alpha_one', 'stand', ONE)}\n\nWork on [docs/x].`],
   ['mcp__stand__alpha_one', `${from('mcp__stand__alpha_one', 'stand', ONE)}\n\nWork on [].`],
-  ['prompt://alpha/one.md', `kb-agents read ${ONE} from the stand MCP server: its relative links go from that address.\n\nWork on [].`],
+  ['prompt://alpha/one.md', `Below is the text of ${ONE}, which kb-agents has already read from the stand MCP server. Its relative links go from that address.\n\nWork on [].`],
   ['/beta:one', `${from('beta:one', 'stand', 'prompt://alpha/beta/one.md')}\n\nBeta's one.`],
   ['/stand:alpha_one@beta (MCP)', `${from('stand:alpha_one@beta', 'stand', 'prompt://alpha/beta/one.md')}\n\nBeta's one.`],
   ['/gamma:one', `${from('gamma:one', 'gate', 'kb+prompt://gamma/one.md')}\n\nBehind a gateway.`],
@@ -1676,7 +1680,7 @@ const INSTALLED = {
   },
 }
 const LEFT = 'Left as written: 1 shell line, not run.'
-const inFolder = (name: string, folder: string) => `kb-agents read ${name} from the installed plugin, in ${folder}: its relative links go from that folder.`
+const inFolder = (name: string, folder: string) => `Below is the text of ${name}, which kb-agents has already read from the installed plugin, in ${folder}. Its relative links go from that folder.`
 const RECONCILE = (args: string) => `Reconcile [${args}] by [rules](../references/rules.md).\n!\`git status\``
 
 for (const [line, text] of [
@@ -1686,7 +1690,7 @@ for (const [line, text] of [
   ['prompt://ours/architecture.md', `${inFolder('prompt://ours/architecture.md', '/p/ours/commands')} ${LEFT}\n\n${RECONCILE('')}`],
   // Both have it: a name is the installed one's, an address the served one's.
   ['/alpha:one', `${inFolder('alpha:one', '/p/alpha/commands')} The stand server has one too.\n\nThe installed one.`],
-  [ONE, `kb-agents read ${ONE} from the stand MCP server: its relative links go from that address.\n\nWork on [].`],
+  [ONE, `Below is the text of ${ONE}, which kb-agents has already read from the stand MCP server. Its relative links go from that address.\n\nWork on [].`],
   ['/side:one now', "/side:one now\nkb-agents left that line as it is, since its plugin's folder isn't known: load side:one with the Skill tool, with the rest of the line as its arguments."],
   ['/db:migrate', "/db:migrate\nkb-agents left that line as it is, since no plugin has it, only Claude Code itself: load db:migrate with the Skill tool."],
 ]) {

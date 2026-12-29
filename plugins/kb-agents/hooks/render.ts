@@ -137,15 +137,16 @@ function listed(names: string[]): string {
 
 function origin(source: Source, shell: number, unopened: string[]): string {
   const { name, server, at, also } = source
+  // "Below" and "already": a reader told only where the text is from tends to fetch it again.
   const from = server
-    ? `the ${server} MCP server${name === at ? '' : `, at ${at}`}: its relative links go from that address.`
-    : `the installed plugin, in ${at}: its relative links go from that folder.`
+    ? `the ${server} MCP server${name === at ? '' : `, at ${at}`}. Its relative links go from that address.`
+    : `the installed plugin, in ${at}. Its relative links go from that folder.`
   const left = [
     ...(shell ? [`${shell} shell line${shell > 1 ? 's' : ''}, not run`] : []),
     ...(unopened.length ? [`${listed(unopened)}, not opened`] : []),
   ]
   return [
-    `kb-agents read ${name} from ${from}`,
+    `Below is the text of ${name}, which kb-agents has already read from ${from}`,
     ...(also ? [`The ${also} server has one too.`] : []),
     ...(left.length ? [`Left as written: ${left.join('; ')}.`] : []),
   ].join(' ')
