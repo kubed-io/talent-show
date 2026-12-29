@@ -25,7 +25,8 @@ An agent's own server's tools are named as this session names them (`mcp__<serve
 and the skills it preloads, its own plugin's first, are read into its prompt. A subagent run in the background doesn't
 get `ReadMcpResourceTool` or `ListMcpResourcesTool`, so where an agent names them, in its
 `tools` or its text, it gets the mod's copies instead: `read_resource` and `list_resources`,
-offered to subagents only. Local agents are left as they are: one that should read resources
+offered to subagents only. A `disallowedTools` that names one of the two forbids the built-in and
+its copy. Local agents are left as they are: one that should read resources
 in the background names the copies in its `tools`. A tool that an author
 didn't list is not added: one whose agent should read addresses lists `ReadMcpResourceTool`.
 

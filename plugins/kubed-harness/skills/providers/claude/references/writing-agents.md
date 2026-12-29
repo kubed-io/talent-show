@@ -104,6 +104,12 @@ sub-agents). So the body must say what that message holds.
 | `model` | A cheaper, faster model (Haiku) for narrow lookups; inherit or a stronger one for judgement | docs: sub-agents ("control costs") |
 | `maxTurns` | A hard stopping condition for loops that can run away | docs: effective (stopping conditions); field in [agents.md](agents.md) |
 
+In `tools`:
+
+- List what the work needs.
+- Leave out what the agent must never do. `disallowedTools` fails open on a wrong name.
+- List `Agent` only for an agent that is meant to start others.
+
 Check the tool list against what a background subagent actually keeps
 ([agents.md](agents.md), "Tools: inherited, then filtered"): a body that tells the agent to
 use a tool it lacks fails late.
@@ -153,7 +159,7 @@ name: log-triage
 description: Finds the cause of one failing workload from its logs and events, read-only.
   Use when a pod crashes or errors and the cause is unknown. Hand it the namespace,
   workload and time window.
-tools: Bash, Read, Grep
+tools: Bash, Read
 model: sonnet
 ---
 You find why one workload fails. You change nothing.

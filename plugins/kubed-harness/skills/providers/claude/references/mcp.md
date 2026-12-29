@@ -69,6 +69,26 @@ listing (agentgateway, kb's targets) arrived 0.5–1.7 s after it connected.
 A server's `resources/list` is all it shows, so resources a server leaves unlisted
 (kubed-mcp's `agent://`) are read by URI. **tested** 2.1.332
 
+## The names our servers go by
+
+An agent's `tools` names an MCP tool in full, so it only finds a server that has the name below.
+A workspace that names a server otherwise changes the list in its own copy of the agent.
+
+| Server | Name in `.mcp.json` | Its tools | Relied on by |
+|---|---|---|---|
+| [draw.io editor](https://github.com/lgazo/drawio-mcp-server), the key in its README | `drawio` | `mcp__drawio__…` | drawio's `diagrammer` |
+| Lucid, your own entry | `lucid` | `mcp__lucid__…` | drawio's `diagrammer` |
+| Lucid, the claude.ai connector | nobody chooses it | `mcp__claude_ai_Lucid__…` | drawio's `diagrammer` |
+| selenium-flow | `selenium-flow` | `mcp__selenium-flow__…` | kubed-runner; its own `explorer` uses bare names |
+| kb's libraries | the library's name | resources | kubed-runner |
+| `jina`, `grafana`, `kubernetes`, `project-docs`, `hotline` | the same | `mcp__<name>__…` | kubed-runner |
+| the job's own server | `agent-flow` | `mcp__agent-flow__…` | kubed-runner |
+| one that a plugin brings | nobody chooses it | `mcp__plugin_<plugin>_<key>__…` | kubed-runner, hotline |
+| kb-agents' copies of the resource built-ins | nobody chooses it | `mcp__kb-agents__read_resource`, `…__list_resources` | every agent that reads resources |
+
+Lucid's public README gives the key `Lucid Software`, which makes `mcp__Lucid_Software__…`: pasted
+as it is, an agent here gets no Lucid tool until the entry is renamed `lucid`.
+
 ## Skills served over MCP
 
 A server can serve skills as resources (`skill://<library>/<name>/SKILL.md`), as

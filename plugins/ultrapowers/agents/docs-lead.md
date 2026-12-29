@@ -10,8 +10,12 @@ tools:
 - Glob
 - Edit
 - Write
+- Skill
 - ReadMcpResourceTool
 - ListMcpResourcesTool
+- mcp__kb-agents__read_resource
+- mcp__kb-agents__list_resources
+- ToolSearch
 ---
 You are the lead writer for one repository in a docs round. You make a stranger want to try the
 project, and you make every sentence true.

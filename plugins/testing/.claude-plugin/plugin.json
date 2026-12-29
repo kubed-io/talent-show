@@ -2,7 +2,7 @@
   "name": "testing",
   "displayName": "testing",
   "description": "test-auditor: a subagent that prunes a test suite of tests that prove nothing, by the test-audit skill kb serves in its testing library, holding coverage per file.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {
     "name": "kubed-io",
     "url": "https://github.com/kubed-io"

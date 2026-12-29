@@ -282,6 +282,11 @@ served skill, with its arguments and the same line before it. A menu name or too
 **KBP-18.** *Said to agents.* The skill `resource-uris` and the README must say which forms work where, that `/<name>` without a plugin is left alone, and what
 happens to arguments.
 
+**KBP-19.** *Forbidden stays forbidden.* If a served agent's `disallowedTools` names `ReadMcpResourceTool` or `ListMcpResourcesTool`, the agent must have neither the built-in
+nor the mod's copy, in the background and in the foreground.
+
+**KBP-20.** *Several servers.* A tool name of a server that isn't connected must reach Claude Code as written, and the agent must get its other tools.
+
 | ID | Requirement | Satisfied by | Verified by | Derived from | Status |
 |---|---|---|---|---|---|
 | [KBP-1](#requirements) | Address | SYS-1, SYS-2 | `register.test.ts` (test) | RULE-9 | |
@@ -301,3 +306,5 @@ happens to arguments.
 | [KBP-15](#requirements) | Same in a message | SYS-2 | each form in both places (test) | RULE-9 | |
 | [KBP-16](#requirements) | Served prompt | SYS-3, SYS-5 | the skill's tests, for a prompt (test) | RULE-2, RULE-7 | |
 | [KBP-18](#requirements) | Said to agents | SYS-8 | read against this spec (inspection) | — | |
+| [KBP-19](#requirements) | Forbidden stays forbidden | SYS-7 | `agents.test.ts` (test); a foreground agent (demonstration) | RULE-14 | |
+| [KBP-20](#requirements) | Several servers | SYS-7 | `agents.test.ts` (test) | RULE-14 | |

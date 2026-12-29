@@ -53,7 +53,8 @@ you know it, and what to do. A person types `/drawio:<brief>` for the same.
 
 The tools come from [lgazo/drawio-mcp-server](https://github.com/lgazo/drawio-mcp-server).
 Each call acts on a draw.io tab someone has open, so what you change appears in
-front of them.
+front of them. Our agents' tool lists go by
+[the server's expected name](kubed-harness:providers/claude/references/mcp.md#the-names-our-servers-go-by).
 
 **Load only the tools you need.** Where tool schemas load on demand (Claude
 Code's ToolSearch), select them by name. Loading all thirty costs about 25 KB.
