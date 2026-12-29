@@ -147,3 +147,4 @@
 - 2026-12-28: what the runs changed. A missing resource is no error to Claude Code (CC-15), so an address didn't reach the installed command. Readers fetched the address again
   until the line before the text said that it is already read. `body` stayed in `agents.ts`. An index row's `disable-model-invocation` counts since the indexes are read.
 - 2026-12-28: not solved: a `--plugin-dir` copy of an installed plugin can't be told from it, so the installed text is read (CC-8). The README says so.
+- 2026-12-28: an ask rule for one skill was passed over, in 0.11.1 too: `$.tool.check` doesn't report it, and the tests' stand-in for it did. It is read from the settings now.

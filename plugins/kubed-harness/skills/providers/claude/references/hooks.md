@@ -352,7 +352,8 @@ lists the events it hooks and every `$` call it makes; read that first.
 - **`$.tool.check` doesn't show every rule.** For a skill Claude Code doesn't know it reports `Skill`,
   `Skill(<name>)` and a rule for exactly `mcp__<server>__<prompt>`, but not `Skill(mcp__<server>__*)` or
   `mcp__<server>`: read those with `$.settings.read({ key: 'permissions' })`, which lacks what
-  `--disallowedTools` gave. **tested** 2.1.358
+  `--disallowedTools` gave. An ask rule `Skill(<name>)` isn't reported for any skill, and the Skill tool
+  itself launched one without asking. **tested** 2.1.358
 - **`$.agent.call({ tool, input })` makes a call as the model's own**, with hooks and rules; good for a
   probe that needs no model turn. **tested** 2.1.358
 - **`$.command.list()` is what the session has loaded:** `name`, `source` (`plugin`, `user`, `mcp`),

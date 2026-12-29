@@ -60,7 +60,9 @@ type Rules = { deny?: string[]; ask?: string[] } | 'unreadable'
 function verdictBy(rules: Rules, tool: string, input: any) {
   const covers = (rule: string) => rule === tool || (tool === 'Skill' && rule === `Skill(${input.skill})`)
   for (const kind of ['deny', 'ask'] as const) {
-    const rule = rules === 'unreadable' ? undefined : rules[kind]?.find(covers)
+    // An ask rule for one skill isn't reported, by the check or by the Skill tool itself.
+    const said = rules === 'unreadable' ? [] : (rules[kind] ?? []).filter(rule => kind === 'deny' || !/^Skill\(/.test(rule))
+    const rule = said.find(covers)
     if (rule) return { decision: kind, reason: 'by a rule', rule }
   }
   return tool === 'Skill' ? { decision: 'ask', reason: `Execute skill: ${input.skill}` } : { decision: 'allow' }
@@ -1863,3 +1865,13 @@ test('/kb-agents names the agents whose text holds an address that they cannot o
   expect(r.specs.find(s => s.name === 'stuck').tools).toEqual(['Read'])
   expect(await r.report()).toContain(line)
 })
+
+for (const rule of ['Skill(alpha:one)', 'Skill(alpha *)', 'Skill(mcp__stand__alpha_one)']) {
+  test(`${rule} asks: no route reads the prompt past it`, OPTIONS, async ($, on) => {
+    const r = await routes($, on, { ask: [rule] }, { served: PROMPTS })
+    for (const line of NAMES_OF_ONE) expect(await r.first(line)).toContain(`left this line as written, since the permission rule ${rule} asks first`)
+    expect((await asSkill($, 'alpha:one')).deny).toContain(`${rule} asks first, and kb-agents can't ask here`)
+    expect(await r.call({ tool: 'mcp__kb-agents__read_resource', server: 'stand', uri: ONE })).toContain(`${rule} asks first`)
+    expect(r.reads.filter(x => x.endsWith(ONE))).toEqual([])
+  })
+}

@@ -139,3 +139,14 @@ test("a served prompt's names: the menu's and the tool-style one, by its MCP nam
   expect(promptNames('kb+prompt://alpha/one.md')).toEqual(['alpha_one', 'one', 'kb_alpha_one', 'kb_one'])
   expect(promptNames('skill://alpha/one/SKILL.md')).toEqual([])
 })
+
+test("an ask rule for one skill is read from the settings: the check doesn't report it", async () => {
+  const says = (ask: string[], name = 'alpha:one') => outcome(allowedSkill(session(UNKNOWN, { ask }), [name]))
+  for (const rule of ['Skill(alpha:one)', 'Skill(alpha:one *)', 'Skill(alpha *)', 'Skill(skill:alpha:one)', ' Skill(alpha:one) ']) {
+    expect([rule, await says([rule])]).toEqual([rule, `the permission rule ${rule.trim()} asks first`])
+  }
+  for (const rule of ['Skill(alpha:two)', 'Skill(alp *)', 'Skill(alpha)', 'Bash(alpha:one)']) {
+    expect([rule, await says([rule])]).toEqual([rule, 'allowed'])
+  }
+  expect(await outcome(allowedSkill(session({ decision: 'deny', rule: 'Skill' }, { ask: ['Skill(alpha:one)'] }), ['alpha:one']))).toBe('the permission rule Skill denies it')
+})

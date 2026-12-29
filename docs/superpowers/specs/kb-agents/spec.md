@@ -57,10 +57,11 @@ plans becomes on at 2027-01-21, unless an administrator keeps it off.
 **CC-6.** *What that setting covers.* "Normal resource reads from MCP servers are still allowed when skills are turned off." To stop those, the docs say to deny
 `ReadMcpResourceTool` (docs, `mcp`, `permissions`). The docs don't say what they mean for a mod that reads a resource and hands its text on.
 
-**CC-7.** *A mod's own calls pass the rules.* `$.tool.call` asks nobody and ignores deny rules; `$.tool.check` gives the session's verdict, and "a hook that re-issues the
-model's call this way answers for its input" (types). `$.tool.check` reports `Skill(<name>)`, `Skill` and `ReadMcpResourceTool` rules, but not `Skill(mcp__<server>__*)` or
-`mcp__<server>` for a name Claude Code doesn't know, not even for a tool-style name of that server (tested). A rule for exactly a menu name or
-a tool-style name it does report (tested). It runs no settings hook.
+**CC-7.** *A mod's own calls pass the rules.* `$.tool.call` asks nobody and ignores deny rules; `$.tool.check` gives the session's verdict, and "a hook that re-issues
+the model's call this way answers for its input" (types). `$.tool.check` reports `Skill(<name>)`, `Skill` and `ReadMcpResourceTool` rules, but not
+`Skill(mcp__<server>__*)` or `mcp__<server>` for a name Claude Code doesn't know, not even for a tool-style name of that server (tested). A deny rule for exactly a menu
+name or a tool-style name it does report (tested). An ask rule for one skill, `Skill(<name>)`, it doesn't report, and the Skill tool doesn't heed one either (tested).
+It runs no settings hook.
 
 **CC-8.** *Which plugins count.* `$.command.list()` names what this session has loaded, commands and skills, also those closed to the model. A plugin that is switched off
 is not in it, and its names are "Unknown skill" (tested). No call gives a plugin's folder. `<config folder>/plugins/installed_plugins.json` does, per scope and project, for
@@ -237,12 +238,13 @@ names them; otherwise it gets the text of a first line and can't open an address
 
 **KBP-3.** *Served skill.* A Skill call that ends in "Unknown skill" must be answered with the `SKILL.md` that a server has under that plugin name.
 
-**KBP-4.** *Refusals stand.* No refusal may be got round, by a first line, a Skill answer, `read_resource`, `list_resources` or a resource in a Bash command.
-If the verdict is "ask" by a rule, the first line must be handed on, so that Claude Code asks. "Ask" without a rule is what Claude Code says of any name it doesn't know,
-and of a command with `allowed-tools`, which is not granted here: the brief is handed over. If the mod itself fails on a first line that names a brief (CC-16), no
-agent starts and no message goes out. A settings hook on the Skill tool isn't asked (CC-7): a deny rule is the way to close a name.\
-Mismatch: a server that only `--disallowedTools` denies is not seen, so its skill is still served by name (tested, 0.11.1). The settings that a mod can read don't hold that
-rule.
+**KBP-4.** *Refusals stand.* No refusal may be got round, by a first line, a Skill answer, `read_resource`, `list_resources` or a resource in a Bash command. If a rule
+says "ask", the first line must be handed on, so that Claude Code asks. Such a rule for one skill is read from the settings (CC-7); whether Claude Code then asks is its
+own to decide. "Ask" without a rule is what Claude Code says of any name it doesn't know, and of a command with `allowed-tools`, which is not granted here: the brief is
+handed over. If the mod itself fails on a first line that names a brief (CC-16), no agent starts and no message goes out. A settings hook on the Skill tool isn't asked
+(CC-7): a deny rule is the way to close a name.\
+Mismatch: a server that only `--disallowedTools` denies is not seen, so its skill is still served by name (tested, 0.11.1). The settings that a mod can read don't hold
+that rule.
 
 **KBP-5.** *Installed brief.* A plugin name on a first line must reach the reader as the text of the installed command or skill. `${CLAUDE_PLUGIN_ROOT}`,
 `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PROJECT_DIR}` and `${CLAUDE_SESSION_ID}` are filled in, and other variables stay as written.

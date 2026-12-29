@@ -69,6 +69,17 @@ function serverRefusal(permissions: unknown, server: string): Refusal | undefine
   return undefined
 }
 
+// The ask rule for this one skill, `Skill(alpha:one)` or `Skill(alpha *)`. Neither `$.tool.check` nor
+// the Skill tool heeds one (2.1.358), but a person who wrote it wants to be asked.
+function askedFor(permissions: unknown, name: string): Refusal | undefined {
+  const rule = rulesOf(permissions, 'ask')?.find(r => {
+    const pattern = /^Skill\((?:skill:)?(.*)\)$/.exec(r.trim())?.[1] ?? ''
+    const start = pattern.replace(/ \*$/, '')
+    return start === name || (start !== pattern && name.startsWith(`${start}:`))
+  })
+  return rule ? byRule('ask', rule) : undefined
+}
+
 const first = (refusals: (Refusal | undefined)[]) =>
   refusals.find(r => r && r.kind !== 'ask') ?? refusals.find(r => r)
 
@@ -180,7 +191,11 @@ async function permissionsOf($: any): Promise<unknown> {
 // where it was found by name.
 export async function allowedSkill($: any, names: readonly string[], args?: unknown, server?: string): Promise<void> {
   const refusals: (Refusal | undefined)[] = []
-  const permissions = server === undefined ? undefined : await permissionsOf($)
+  if (!names.length) return
+  // A server's rules are only there, so found by name a brief needs them read.
+  const permissions = await permissionsOf($).catch(err => {
+    if (server !== undefined) throw err
+  })
   for (const name of names) {
     let verdict: unknown
     try {
@@ -194,7 +209,8 @@ export async function allowedSkill($: any, names: readonly string[], args?: unkn
       if (denies && asks && !rule) break
       throw new Refused(unread(rule ? `this session has no Skill tool to check ${rule} with` : 'the permissions setting is no list of rules'))
     }
-    refusals.push(denied([verdict], undefined, { name }))
+    const asked = askedFor(permissions, name)
+    refusals.push(denied([verdict], undefined, { name }), asked && { ...asked, skill: name })
   }
   if (server !== undefined) refusals.push(denied([], permissions, { name: names[0], server }))
   const refusal = first(refusals)
