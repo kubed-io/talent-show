@@ -54,10 +54,22 @@ let rowIds = 0
 
 const NONE = 'No resources found. MCP servers may still provide tools even if they have no resources.'
 
+// The verdict Claude Code gives by these rules: none reported for a server's rule, and an ask of
+// its own for a skill it doesn't know (2.1.358).
+type Rules = { deny?: string[]; ask?: string[] } | 'unreadable'
+function verdictBy(rules: Rules, tool: string, input: any) {
+  const covers = (rule: string) => rule === tool || (tool === 'Skill' && rule === `Skill(${input.skill})`)
+  for (const kind of ['deny', 'ask'] as const) {
+    const rule = rules === 'unreadable' ? undefined : rules[kind]?.find(covers)
+    if (rule) return { decision: kind, reason: 'by a rule', rule }
+  }
+  return tool === 'Skill' ? { decision: 'ask', reason: `Execute skill: ${input.skill}` } : { decision: 'allow' }
+}
+
 // The engine beneath the plugin. `listsAt` holds a server's listing back until that time, as a
 // gateway's is for a moment after it connects. `toolsAt` holds back the resource tools
 // themselves, which arrive with the first server that serves resources. `readsTake` holds back
-// a URI's read by that long.
+// a URI's read by that long. `session.rules` is its `permissions` setting, or `unreadable`.
 function engine(
   on: any,
   {
@@ -66,6 +78,7 @@ function engine(
     registerAfter = 0,
     toolsAt = 0,
     readsTake = {} as Record<string, number>,
+    rules = {} as Rules,
   } = {},
 ) {
   const clock = mock.clock(on)
@@ -74,7 +87,13 @@ function engine(
   const reads: string[] = []
   // The Bash commands that ran, as the mod passed them on.
   const ran: string[] = []
+  const session = { rules }
   on('session.id', () => ({ value: 's1' }))
+  on('settings.read', () => (session.rules === 'unreadable' ? { deny: 'settings unreadable' } : { value: { permissions: session.rules } }))
+  // The kit asks this of a call too, which has an id: only the mod's own questions are answered by the rules.
+  on('tool.check', (_: any, e: any) =>
+    e.tool_use_id === undefined ? verdictBy(session.rules, e.tool, e.input) : { decision: 'allow' },
+  )
   on('command.register', () => ({ value: { command: 'kb-agents' } }))
   on('tool.register', (_: any, e: any) => ({ value: { tool: `mcp__kb-agents__${e.name}` } }))
   on('ui.log', (_: any, e: any) => {
@@ -176,7 +195,7 @@ function engine(
       ...(clock.now() >= toolsAt ? [{ name: 'ListMcpResourcesTool' }, { name: 'ReadMcpResourceTool' }] : []),
     ],
   }))
-  return { clock, logs, specs, reads, ran, messages }
+  return { clock, logs, specs, reads, ran, messages, session }
 }
 
 test('the start loads every connected server through its resources, and no URL is involved', OPTIONS, async ($, on) => {
@@ -1244,4 +1263,192 @@ test("a rule already sent isn't sent again when its plugin's own library loads l
   await clock.advance(4_000)
   await ran
   expect((await call({ tool: 'Read', file_path: '/w/b.yaml' })).context).toBe(undefined)
+})
+
+// Every route by which the mod hands over what a server serves, under the session's rules.
+const BETA: Record<string, Served> = {
+  beta: {
+    list: ['skill://beta/style/SKILL.md', 'skill://beta/closed/SKILL.md'],
+    read: {
+      'skill://beta/style/SKILL.md': '---\nname: style\n---\n# SERVED style',
+      'skill://beta/closed/SKILL.md': '---\nname: closed\ndisable-model-invocation: true\n---\n# SERVED closed',
+      'skill://beta/style/references/more.md': '# SERVED more',
+      'prompt://beta/one.md': '---\ndescription: One\n---\nSERVED one.',
+      'prompt://beta/closed.md': '---\ndisable-model-invocation: true\n---\nSERVED closed.',
+      'agent://beta/_index.json': JSON.stringify([
+        {
+          name: 'beta_helper',
+          uri: 'agent://beta/helper.md',
+          description: 'Helps',
+          _meta: {
+            'io.kubed/agent': {
+              name: 'beta_helper',
+              frontmatter: { name: 'helper', skills: ['style', 'closed'] },
+              skills: { style: 'skill://beta/style/SKILL.md', closed: 'skill://beta/closed/SKILL.md' },
+            },
+          },
+        },
+      ]),
+      'agent://beta/helper.md': '---\nname: helper\n---\nYou help.',
+      'rule://beta/_index.json': JSON.stringify([ruleRow('beta_house', 'rule://beta/house.md', 'always_on', [])]),
+      'rule://beta/house.md': '---\ndescription: House\n---\n# House',
+    },
+  },
+}
+
+// A started session with these rules, and one function per route: what reached the agent, or the
+// line in its place.
+async function routes($: any, on: any, rules: Rules) {
+  const kit = engine(on, { served: BETA, rules })
+  const prompts = spawns(on)
+  const messages: string[] = []
+  on('session.send', (_: any, e: any) => {
+    messages.push(e.text)
+    return { isDelivered: true }
+  })
+  on('fs.write', () => ({ value: undefined }))
+  on('fs.list', () => ({ value: [] }))
+  on('fs.stat', () => ({ value: undefined }))
+  const started = $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: false })
+  await kit.clock.advance(3_000)
+  await started
+  const answer = (r: any) => String(r.deny ?? r.context?.join('\n') ?? r.text ?? r.result)
+  const call = async (input: object) => answer(await $.tool.call(input as any))
+  const report = async () => {
+    const asked = $.command.run({ command: 'kb-agents', args: '' } as any)
+    await kit.clock.advance(3_000)
+    return ((await asked) as any).text as string
+  }
+  return {
+    ...kit,
+    report,
+    call,
+    first: async (prompt: string) => {
+      const r = await spawnWith($, prompt)
+      return r.deny ?? prompts.at(-1)
+    },
+    message: async (text: string) => {
+      const r: any = await $.session.send({ to: 'worker', text } as any)
+      return r.isDelivered ? messages.at(-1) : r.reason
+    },
+    skill: (skill: string) => call({ tool: 'Skill', skill }),
+    read: (uri: string) => call({ tool: 'mcp__kb-agents__read_resource', server: 'beta', uri }),
+    list: () => call({ tool: 'mcp__kb-agents__list_resources' }),
+    bash: (uri: string) => call({ tool: 'Bash', command: `cat ${uri}` }),
+  }
+}
+
+test('without rules every route hands over what is served', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {})
+  expect(await r.first('prompt://beta/one.md\nGo.')).toContain('SERVED one.\n\nGo.')
+  expect(await r.message('prompt://beta/one.md')).toContain('SERVED one.')
+  expect(await r.skill('beta:style')).toContain('SERVED style')
+  expect(await r.read('prompt://beta/one.md')).toContain('SERVED one.')
+  expect(await r.list()).toContain('skill://beta/style/SKILL.md')
+  expect(await r.bash('prompt://beta/one.md')).toBe('ok')
+  expect(r.ran.at(-1)).toMatch(/^cat \/tmp\/.*\/prompt\/beta\/one\.md$/)
+  expect(r.specs[0].prompt).toContain('SERVED style')
+  expect(await r.report()).toContain('1 agents: kb-agents:beta_helper (beta)\n1 rules')
+})
+
+test('ReadMcpResourceTool denied: no route reads, and /kb-agents says why nothing loaded', OPTIONS, async ($, on) => {
+  const r = await routes($, on, { deny: ['ReadMcpResourceTool'] })
+  const why = 'the permission rule ReadMcpResourceTool denies it'
+  expect(await r.first('prompt://beta/one.md')).toBe(`kb-agents didn't hand over prompt://beta/one.md: ${why}`)
+  expect(await r.message('prompt://beta/one.md')).toBe(`kb-agents didn't hand over prompt://beta/one.md: ${why}`)
+  expect(await r.skill('beta:style')).toBe(`kb-agents didn't load beta:style: ${why}`)
+  expect(await r.read('rule://beta/house.md')).toBe(`kb-agents didn't read rule://beta/house.md: ${why}`)
+  expect(await r.bash('skill://beta/style/SKILL.md')).toBe(`kb-agents didn't fetch skill://beta/style/SKILL.md, so it ran as written: ${why}`)
+  expect(r.ran.at(-1)).toBe('cat skill://beta/style/SKILL.md')
+  expect(await r.report()).toBe(`0 agents: none\n0 rules\nkb-agents didn't load agents and rules: ${why}`)
+  expect(r.reads).toEqual([])
+  expect(r.specs).toEqual([])
+  expect(await r.list()).toContain('skill://beta/style/SKILL.md')
+})
+
+test('ListMcpResourcesTool denied: nothing is listed, and the start waits for nothing', OPTIONS, async ($, on) => {
+  const r = await routes($, on, { deny: ['ListMcpResourcesTool'] })
+  const why = 'the permission rule ListMcpResourcesTool denies it'
+  expect(await r.list()).toBe(`kb-agents didn't list resources: ${why}`)
+  expect(await r.report()).toBe(`0 agents: none\n0 rules\nkb-agents didn't load agents and rules: ${why}`)
+  expect(r.reads).toEqual([])
+})
+
+test('a denied skill is served by no route, by its name or its address', OPTIONS, async ($, on) => {
+  const r = await routes($, on, { deny: ['Skill(beta:style)', 'Skill(beta:one)'] })
+  const style = 'the permission rule Skill(beta:style) denies it'
+  expect(await r.skill('beta:style')).toBe(`kb-agents didn't load beta:style: ${style}`)
+  expect(await r.read('skill://beta/style/SKILL.md')).toContain(style)
+  expect(await r.bash('skill://beta/style/SKILL.md')).toContain(style)
+  expect(await r.first('prompt://beta/one.md')).toContain('the permission rule Skill(beta:one) denies it')
+  expect(r.reads.filter(x => /style\/SKILL|one\.md/.test(x))).toEqual([])
+  // The agent that preloads it starts without it, and isn't told where to read it.
+  expect(r.specs[0].prompt).toContain(`Your style skill isn't loaded: ${style}.`)
+  expect(r.specs[0].prompt).not.toContain('SERVED')
+  expect(await r.report()).toContain(`beta_helper (beta) starts without its skill style: ${style}`)
+  // Its other files are plain resources, as they are to Claude Code.
+  expect(await r.read('skill://beta/style/references/more.md')).toContain('SERVED more')
+})
+
+for (const rule of ['Skill(mcp__beta__*)', 'mcp__beta', 'mcp__beta__*']) {
+  test(`${rule} denied: a skill found by name isn't served, an address is read`, OPTIONS, async ($, on) => {
+    const r = await routes($, on, { deny: [rule] })
+    const before = r.reads.length
+    expect(await r.skill('beta:style')).toBe(`kb-agents didn't load beta:style: the permission rule ${rule} denies it`)
+    expect(r.reads.length).toBe(before)
+    expect(await r.first('prompt://beta/one.md')).toContain('SERVED one.')
+  })
+}
+
+test('a rule for another skill or server stops nothing', OPTIONS, async ($, on) => {
+  const r = await routes($, on, { deny: ['Skill(gamma:style)', 'mcp__gamma', 'Bash(rm *)'], ask: ['Skill(mcp__gamma__*)'] })
+  expect(await r.skill('beta:style')).toContain('SERVED style')
+  expect(await r.first('prompt://beta/one.md')).toContain('SERVED one.')
+})
+
+test('a rule that asks: the first line is handed on, and every other route refuses', OPTIONS, async ($, on) => {
+  const r = await routes($, on, { ask: ['ReadMcpResourceTool'] })
+  const line =
+    'kb-agents left this address as written, since the permission rule ReadMcpResourceTool asks first. ' +
+    'Read it with ReadMcpResourceTool, so that Claude Code can ask.'
+  expect(await r.first('prompt://beta/one.md\nGo.')).toBe(`prompt://beta/one.md\n${line}\nGo.`)
+  expect(await r.message('prompt://beta/one.md\nGo.')).toBe(`prompt://beta/one.md\n${line}\nGo.`)
+  const why = "the permission rule ReadMcpResourceTool asks first, and kb-agents can't ask here"
+  expect(await r.skill('beta:style')).toBe(`kb-agents didn't load beta:style: ${why}`)
+  expect(await r.read('prompt://beta/one.md')).toBe(`kb-agents didn't read prompt://beta/one.md: ${why}`)
+  expect(await r.bash('skill://beta/style/SKILL.md')).toContain(why)
+  expect(await r.report()).toContain(`didn't load agents and rules: ${why}`)
+  expect(r.reads).toEqual([])
+})
+
+test('a rule that asks for the skill: the first line names it for the Skill tool', OPTIONS, async ($, on) => {
+  const r = await routes($, on, { ask: ['Skill'] })
+  expect(await r.first('prompt://beta/one.md')).toContain('Load beta:one with the Skill tool, so that Claude Code can ask.')
+  expect(await r.skill('beta:style')).toContain('the permission rule Skill asks first')
+})
+
+test("settings that can't be read stop a skill found by name, whose server's rules are only there", OPTIONS, async ($, on) => {
+  const r = await routes($, on, 'unreadable')
+  const before = r.reads.length
+  const said = await r.skill('beta:style')
+  expect(said).toContain("kb-agents didn't load beta:style: the permission rules couldn't be checked")
+  expect(said).not.toContain('\n')
+  expect(r.reads.length).toBe(before)
+})
+
+test('a rule made during the session counts from the next call', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {})
+  expect(await r.first('prompt://beta/one.md')).toContain('SERVED one.')
+  r.session.rules = { deny: ['ReadMcpResourceTool'] }
+  expect(await r.first('prompt://beta/one.md')).toContain('the permission rule ReadMcpResourceTool denies it')
+  expect(await r.report()).toContain("1 agents: kb-agents:beta_helper (beta)")
+})
+
+test('a served brief that its author closed to the model is refused', OPTIONS, async ($, on) => {
+  const r = await routes($, on, {})
+  const why = 'its disable-model-invocation keeps it for a person'
+  expect(await r.first('prompt://beta/closed.md')).toBe(`kb-agents didn't hand over prompt://beta/closed.md: ${why}`)
+  expect(await r.message('prompt://beta/closed.md')).toBe(`kb-agents didn't hand over prompt://beta/closed.md: ${why}`)
+  expect(await r.skill('beta:closed')).toBe(`kb-agents didn't load beta:closed: ${why}`)
+  expect(r.specs[0].prompt).toContain(`Your closed skill isn't loaded: ${why}.`)
 })

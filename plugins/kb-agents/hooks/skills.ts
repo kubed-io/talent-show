@@ -15,11 +15,11 @@ export function qualified(name: unknown): Qualified | undefined {
   return m ? { plugin: m[1], skill: m[2] } : undefined
 }
 
-// Whether a Skill call failed only because Claude Code knows no skill by that name. A refusal,
-// the person's or auto mode's, says something else and is left alone.
-export function unknownSkill(r: any): boolean {
-  if (!r || !(r.isError || r.deny !== undefined)) return false
-  return /Unknown skill/i.test(String(r.deny ?? r.text ?? r.result ?? ''))
+// Whether a Skill call failed only because Claude Code knows no skill by that name: its own error,
+// word for word. Any other words are a refusal, and so are these without the tag, which a hook's
+// own text comes without (2.1.358).
+export function unknownSkill(r: any, name: string): boolean {
+  return r?.isError === true && r.deny === undefined && r.text === `<tool_use_error>Unknown skill: ${name.trim()}</tool_use_error>`
 }
 
 // The served `SKILL.md`s that are the plugin's skill. A row that names its plugin

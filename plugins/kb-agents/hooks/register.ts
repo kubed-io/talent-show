@@ -21,6 +21,7 @@ import {
   typeNames,
   withOwnSkills,
 } from './agents.ts'
+import { allowed, allowedSkill, briefNames, closedToModel, type Refusal, Refused, refusedLine, toolMissing } from './gate.ts'
 import {
   BASH_HINT,
   isResourceUri,
@@ -100,6 +101,7 @@ const learned = new Map<string, string>()
 let scratch: string | undefined
 let launchCwd = ''
 
+const CLOSED = 'its disable-model-invocation keeps it for a person'
 const POLL_MS = 250
 // The start stops waiting once no listing that points at agents has come in for this long. A
 // gateway's listing came in 1.2 s after the direct servers' in a run under -p (2.1.332).
@@ -118,23 +120,34 @@ async function toolText($: any, r: any): Promise<string> {
   return path ? await $.fs.read(path) : text
 }
 
+// Every read the mod makes: the rules first, those for the Skill tool too where the resource is a
+// skill's or a prompt's own text.
+async function allowedRead($: any, server: string, uri: string): Promise<void> {
+  const plugin = listings.get(server)?.find(r => r.uri === uri)?.plugin
+  let asks: unknown
+  try {
+    await allowed($, 'ReadMcpResourceTool', { server, uri })
+  } catch (err) {
+    if (!(err instanceof Refused) || err.refusal.kind !== 'ask') throw err
+    asks = err // a deny for its name comes first
+  }
+  await allowedSkill($, briefNames(uri, { plugin, server }))
+  if (asks) throw asks
+}
+
 async function readResource($: any, server: string, uri: string): Promise<string> {
+  await allowedRead($, server, uri)
   const r = await $.tool.call({ tool: 'ReadMcpResourceTool', server, uri })
   if (r.deny || r.isError) throw new Error(`${server}: ${r.deny ?? r.text}`)
   return resourceText(await toolText($, r), uri)
 }
 
 async function listServer($: any, server: string): Promise<Listed[]> {
+  await allowed($, 'ListMcpResourcesTool', { server })
   const r = await $.tool.call({ tool: 'ListMcpResourcesTool', server })
   // An error is the server's answer, not a listing still on its way: no use waiting for it.
   if (r.deny || r.isError) throw new Error(`listing refused: ${String(r.deny ?? r.text).slice(0, 200)}`)
   return listedRows(await toolText($, r))
-}
-
-// The session has no ListMcpResourcesTool until a server that serves resources has connected:
-// under `-p` the start can come first. Not an answer from any server, so it is waited out.
-function toolMissing(err: unknown): boolean {
-  return /no tool named/.test((err as Error)?.message ?? '')
 }
 
 // A server Claude Code provides itself (`claude-artifacts`) connects and has tools, but isn't
@@ -143,10 +156,22 @@ function clientsOwn(server: string, err: unknown): boolean {
   return ((err as Error)?.message ?? '').includes(`Server "${server}" not found`)
 }
 
+// Why the session's rules let the mod list nothing at all.
+async function listingRefused($: any): Promise<Refused | undefined> {
+  try {
+    await allowed($, 'ListMcpResourcesTool', {})
+  } catch (err) {
+    if (err instanceof Refused) return err
+  }
+  return undefined
+}
+
 // Waits, up to `ms`, for the resource tools to arrive with the first server that serves resources.
 async function resourceToolsBy($: any, ms: number): Promise<boolean> {
   const until = (await $.clock.now()) + ms
   for (;;) {
+    // A tool that a rule denies is in no list: no use waiting for it.
+    if (await listingRefused($)) return false
     try {
       if ((await $.tool.list()).some((t: any) => t.name === 'ListMcpResourcesTool')) return true
     } catch {
@@ -164,11 +189,12 @@ async function knownServers($: any, o: Options): Promise<string[]> {
   // Named servers are waited for in pollServer; otherwise the listing is all there is to go by.
   if (!o.servers.length) await resourceToolsBy($, QUIET_MS)
   try {
+    await allowed($, 'ListMcpResourcesTool', {})
     const r = await $.tool.call({ tool: 'ListMcpResourcesTool' })
     const rows = JSON.parse(await toolText($, r))
     if (Array.isArray(rows)) for (const row of rows) if (typeof row?.server === 'string') servers.add(row.server)
   } catch {
-    // no resource tools yet, or nothing listed
+    // no resource tools yet, nothing listed, or refused: the load says so
   }
   return [...servers]
 }
@@ -179,7 +205,9 @@ async function passOn($: any, r: any) {
   return { result: await toolText($, r) }
 }
 
-type Found = { row: Row; markdown: string; server: string; index: string; skills: Record<string, string | undefined> }
+// `refused`: why a skill it preloads was not to be read, by the skill's name.
+type Skills = { skills: Record<string, string | undefined>; refused: Record<string, string> }
+type Found = { row: Row; markdown: string; server: string; index: string } & Skills
 // `indexed`: the namespaces' own indexes read this time. Only these can say an agent is gone.
 // `failed`: the folders' indexes and the files below them that didn't read.
 type ServerAgents = { found: Found[]; indexed: string[]; failed: string[] }
@@ -187,11 +215,18 @@ type Loaded = { agents: Map<string, ServerAgents>; problems: string[]; rules: Ma
 type ServerRules = { rules: Rule[]; skipped: string[] }
 
 // The served skills an agent preloads, each read from the server that serves the agent.
-async function readSkills($: any, server: string, row: Row): Promise<Record<string, string | undefined>> {
-  const out: Record<string, string | undefined> = {}
+async function readSkills($: any, server: string, row: Row): Promise<Skills> {
+  const out: Skills = { skills: {}, refused: {} }
   await Promise.all(
     Object.entries(servedSkills(row)).map(async ([name, uri]) => {
-      out[name] = await readResource($, server, uri).catch(() => undefined)
+      try {
+        const text = await readResource($, server, uri)
+        // Claude Code preloads no such skill either.
+        if (closedToModel(text)) out.refused[name] = CLOSED
+        else out.skills[name] = text
+      } catch (err) {
+        if (err instanceof Refused) out.refused[name] = err.message
+      }
     }),
   )
   return out
@@ -199,7 +234,8 @@ async function readSkills($: any, server: string, row: Row): Promise<Record<stri
 
 // What `read` makes of each file row below an index, in the index's order, its folders' after its
 // own; undefined when the index didn't read. Everything on one level is read side by side. A
-// folder an index listed must be there, so one that doesn't read is handed to `missed`.
+// folder an index listed must be there, so one that doesn't read is handed to `missed`, and so is
+// a refusal.
 async function walk<T>(
   $: any,
   server: string,
@@ -214,7 +250,7 @@ async function walk<T>(
     text = await readResource($, server, index)
     rows = indexRows(text) // an error body read as text is no index
   } catch (err) {
-    if (depth > 0) missed(index, err as Error)
+    if (depth > 0 || err instanceof Refused) missed(index, err as Error)
     return undefined
   }
   const folders = depth < FOLDER_DEPTH ? folderUris(text) : []
@@ -225,8 +261,11 @@ async function walk<T>(
   return [...here, ...below.flat()].filter(x => x !== undefined) as T[]
 }
 
+// A refusal reads the same for each thing it stops, and is reported once.
+const problem = (what: string, err: unknown) =>
+  err instanceof Refused ? refusedLine('load agents and rules', err.refusal) : `${what}: ${(err as Error).message}`
 const folderProblem = (index: string, server: string, err: Error) =>
-  `${index.replace(/\/_index\.json$/, '')} (${server}): ${err.message}`
+  problem(`${index.replace(/\/_index\.json$/, '')} (${server})`, err)
 
 // One server's rules: each rule index its listing points at, down its folders, then each rule
 // file. Undefined when no rule index read, or a folder below one didn't, so a server
@@ -241,7 +280,7 @@ async function loadRules($: any, o: Options, server: string, uris: string[], pro
     try {
       return ruleOf(row, server, await readResource($, server, row.uri))
     } catch (err) {
-      problems.push(`${ruleKey(row)} (${server}): ${(err as Error).message}`)
+      problems.push(problem(`${ruleKey(row)} (${server})`, err))
       return undefined
     }
   }
@@ -272,10 +311,13 @@ async function loadAgents($: any, o: Options, server: string, rows: Listed[], pr
         try {
           const row = withOwnSkills(listed, rows)
           const [markdown, skills] = await Promise.all([readResource($, server, row.uri), readSkills($, server, row)])
-          return { row, markdown, server, index, skills }
+          for (const [name, why] of Object.entries(skills.refused)) {
+            problems.push(`${row.name} (${server}) starts without its skill ${name}: ${why}`)
+          }
+          return { row, markdown, server, index, ...skills }
         } catch (err) {
           out.failed.push(listed.uri)
-          problems.push(`${listed.name} (${server}): ${(err as Error).message}`)
+          problems.push(problem(`${listed.name} (${server})`, err))
           return undefined
         }
       }
@@ -297,6 +339,11 @@ async function loadServers($: any, o: Options, servers: string[], waitMs: number
   const wanted = [...new Set(servers)].filter(s => !o.servers.length || o.servers.includes(s))
   const loaded: Loaded = { agents: new Map(), problems: [], rules: new Map() }
   const left: string[] = []
+  const refused = await listingRefused($)
+  if (refused) {
+    loaded.problems.push(problem('', refused))
+    return { ...loaded, unlisted: left }
+  }
   const begun = await $.clock.now()
   const clock = { deadline: begun + waitMs, lastNew: begun }
   await Promise.all(wanted.map(server => pollServer($, o, server, clock, loaded, left)))
@@ -338,7 +385,7 @@ async function pollServer(
     } catch (err) {
       if (!toolMissing(err)) {
         if (clientsOwn(server, err) && !o.servers.includes(server)) return
-        loaded.problems.push(`${server}: ${(err as Error).message}`)
+        loaded.problems.push(problem(server, err))
         return
       }
       rows = [] // no server serving resources has connected yet: not listed, so far
@@ -391,9 +438,9 @@ async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> 
   }
   for (const [type, agent] of types) {
     if (roster.get(type) === agent) continue
-    const { row, markdown, server, skills } = agent
+    const { row, markdown, server, skills, refused } = agent
     try {
-      await $.agent.register({ ...toSpec(row, markdown, server, o, { toolNames, skills }), name: type })
+      await $.agent.register({ ...toSpec(row, markdown, server, o, { toolNames, skills, refused }), name: type })
       roster.set(type, agent)
     } catch (err) {
       problems.push(`${row.name} (${server}): ${(err as Error).message}`)
@@ -412,7 +459,7 @@ async function registerAll($: any, o: Options, loaded: Loaded): Promise<string> 
         `${rule.uri} (${rule.server}) ${sameRule(rule, of) ? 'is' : 'has the name of'} ${of.key} (${of.server})`,
       ),
     ),
-    ...problems,
+    ...new Set(problems),
   ].join('\n')
 }
 
@@ -592,7 +639,8 @@ function schemes(): Set<string> {
 const agentServers = () => [...roster.values()].map(agent => agent.server)
 
 // The server learned for it, else those whose listing serves its top folder, else every server
-// that served agents, else every connected one.
+// that served agents, else every connected one. A refusal ends it: another server's copy would be a
+// way round it.
 async function fetchResource($: any, uri: string): Promise<{ text: string; via: string }> {
   const top = topKey(uri)
   const listed = [...listings].filter(([, rows]) => rows.some(r => under(top, r.uri))).map(([s]) => s)
@@ -604,6 +652,7 @@ async function fetchResource($: any, uri: string): Promise<{ text: string; via: 
       for (const key of learnedKeys(uri)) learned.set(key, server)
       return { text, via: server }
     } catch (err) {
+      if (err instanceof Refused) throw err
       problems.push((err as Error).message)
     }
   }
@@ -619,10 +668,31 @@ async function readPrompt($: any, ref: PromptRef): Promise<string> {
     try {
       return await readResource($, server, ref.uri)
     } catch (err) {
+      if (err instanceof Refused) throw err
       problems.push((err as Error).message)
     }
   }
   throw new Error(problems.length ? problems.join('; ') : 'no connected server serves it')
+}
+
+// What an agent gets for a first line that names a prompt, or why it gets nothing. Where a rule
+// asks for a person, the line goes on as written: the agent's own call is one Claude Code can ask about.
+async function handOver($: any, ref: PromptRef): Promise<{ text: string } | { refused: string }> {
+  try {
+    const served = await readPrompt($, ref)
+    if (closedToModel(served)) return { refused: `kb-agents didn't hand over ${ref.uri}: ${CLOSED}` }
+    return { text: expandedPrompt(ref.uri, served, ref.rest) }
+  } catch (err) {
+    if (!(err instanceof Refused)) return { refused: `kb-agents couldn't read ${ref.uri}: ${(err as Error).message}` }
+    if (err.refusal.kind === 'ask') return { text: handedOn(ref, err.refusal) }
+    return { refused: refusedLine(`hand over ${ref.uri}`, err.refusal) }
+  }
+}
+
+function handedOn(ref: PromptRef, { why, skill }: Refusal): string {
+  const how = skill ? `Load ${skill} with the Skill tool` : 'Read it with ReadMcpResourceTool'
+  const line = `kb-agents left this address as written, since ${why}. ${how}, so that Claude Code can ask.`
+  return [ref.uri, line, ref.rest].filter(Boolean).join('\n')
 }
 
 export const register: Register = (on, options) => {
@@ -718,15 +788,24 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: READ_RESOURCE }, async ($, e) => {
     const { server, uri } = e as any
     if (typeof server !== 'string' || typeof uri !== 'string') return { deny: 'server and uri are both required' }
+    try {
+      await allowedRead($, server, uri)
+    } catch (err) {
+      if (err instanceof Refused) return { deny: refusedLine(`read ${uri}`, err.refusal) }
+      throw err
+    }
     return passOn($, await $.tool.call({ tool: 'ReadMcpResourceTool', server, uri }))
   })
   on('tool.call', { tool: LIST_RESOURCES }, async ($, e) => {
     const { server } = e as any
-    const r =
-      typeof server === 'string'
-        ? await $.tool.call({ tool: 'ListMcpResourcesTool', server })
-        : await $.tool.call({ tool: 'ListMcpResourcesTool' })
-    return passOn($, r)
+    const input = typeof server === 'string' ? { server } : {}
+    try {
+      await allowed($, 'ListMcpResourcesTool', input)
+    } catch (err) {
+      if (err instanceof Refused) return { deny: refusedLine('list resources', err.refusal) }
+      throw err
+    }
+    return passOn($, await $.tool.call({ tool: 'ListMcpResourcesTool', ...input }))
   })
 
   // The main conversation has the built-ins: only subagents are offered the copies.
@@ -742,11 +821,9 @@ export const register: Register = (on, options) => {
     const ref = promptRef(e.prompt)
     let prompt = e.prompt
     if (ref) {
-      try {
-        prompt = expandedPrompt(ref.uri, await readPrompt($, ref), ref.rest)
-      } catch (err) {
-        return { deny: `kb-agents couldn't read ${ref.uri}: ${(err as Error).message}` }
-      }
+      const handed = await handOver($, ref)
+      if ('refused' in handed) return { deny: handed.refused }
+      prompt = handed.text
     }
     let blocks: string[] = []
     if (o.rules && !e.fork && !e.resume) {
@@ -762,11 +839,8 @@ export const register: Register = (on, options) => {
   on('session.send', async ($, e, next) => {
     const ref = promptRef(e.text)
     if (!ref) return next(e)
-    try {
-      return next({ ...e, text: expandedPrompt(ref.uri, await readPrompt($, ref), ref.rest) })
-    } catch (err) {
-      return { isDelivered: false, reason: `kb-agents couldn't read ${ref.uri}: ${(err as Error).message}` }
-    }
+    const handed = await handOver($, ref)
+    return 'refused' in handed ? { isDelivered: false, reason: handed.refused } : next({ ...e, text: handed.text })
   })
 
   // Learns which server serves a resource from the model's own reads.
@@ -798,7 +872,11 @@ export const register: Register = (on, options) => {
         paths.set(uri, path)
         $.ui.log(`kb-agents: ${uri} from ${via} at ${path}`, { to: 'debug' })
       } catch (err) {
-        problems.push(`kb-agents couldn't fetch ${uri}, so it ran as written: ${(err as Error).message}`)
+        problems.push(
+          err instanceof Refused
+            ? refusedLine(`fetch ${uri}, so it ran as written`, err.refusal)
+            : `kb-agents couldn't fetch ${uri}, so it ran as written: ${(err as Error).message}`,
+        )
       }
     }
     // A URI that fetched nothing stays as written: the command still runs, and says why. Its rules
@@ -810,35 +888,48 @@ export const register: Register = (on, options) => {
 
   // A skill linked by name (`[style](drawio:style)`) that no installed plugin has: Claude Code says
   // "Unknown skill", and the mod answers with the SKILL.md a connected server serves under that
-  // plugin's name. Listed again first when the start's listings don't have it.
+  // plugin's name, unless a rule stands against it: "Unknown skill" comes before Claude Code looks at
+  // the rules. Listed again first when the start's listings don't have it.
   on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
     const r: any = await next(e)
     const name = (e as any).skill
     const q = qualified(name)
-    if (!q || !unknownSkill(r)) return r
-    let found = servedSkill(listings, q)
-    if (!found.length) {
-      for (const server of await knownServers($, o)) {
+    if (!q || !unknownSkill(r, name)) return r
+    const args = (e as any).args
+    const refuse = (refusal: Refusal) => ({ deny: refusedLine(`load ${name}`, refusal) })
+    try {
+      await allowedSkill($, [name.trim()], args)
+      let found = servedSkill(listings, q)
+      if (!found.length) {
+        for (const server of await knownServers($, o)) {
+          try {
+            listings.set(server, await listServer($, server))
+          } catch (err) {
+            if (err instanceof Refused) return refuse(err.refusal)
+            // a server that lists nothing serves no skill
+          }
+        }
+        found = servedSkill(listings, q)
+      }
+      for (const served of found) {
         try {
-          listings.set(server, await listServer($, server))
-        } catch {
-          // a server that lists nothing serves no skill
+          await allowedSkill($, [name.trim()], args, served.server)
+          const text = await readResource($, served.server, served.uri)
+          if (closedToModel(text)) return { deny: `kb-agents didn't load ${name}: ${CLOSED}` }
+          $.ui.log(`kb-agents: ${name} from ${served.server} at ${served.uri}`, { to: 'debug' })
+          // The Skill tool's result has a shape Claude Code checks; the skill's text rides as context.
+          return {
+            result: { success: true, commandName: name, status: 'inline', fromMcpServer: true },
+            context: [skillAnswer(name, served, text, args)],
+          }
+        } catch (err) {
+          if (err instanceof Refused) return refuse(err.refusal)
+          $.ui.log(`kb-agents: ${served.uri}: ${(err as Error).message}`, { to: 'debug' })
         }
       }
-      found = servedSkill(listings, q)
-    }
-    for (const served of found) {
-      try {
-        const text = await readResource($, served.server, served.uri)
-        $.ui.log(`kb-agents: ${name} from ${served.server} at ${served.uri}`, { to: 'debug' })
-        // The Skill tool's result has a shape Claude Code checks; the skill's text rides as context.
-        return {
-          result: { success: true, commandName: name, status: 'inline', fromMcpServer: true },
-          context: [skillAnswer(name, served, text, (e as any).args)],
-        }
-      } catch (err) {
-        $.ui.log(`kb-agents: ${served.uri}: ${(err as Error).message}`, { to: 'debug' })
-      }
+    } catch (err) {
+      if (err instanceof Refused) return refuse(err.refusal)
+      throw err
     }
     return r
   })

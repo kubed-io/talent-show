@@ -48,6 +48,16 @@ server on quick-mcp 0.16 or later names each skill's plugin on its listing row
 (`_meta["io.kubed/skill"]`); for an older one the mod goes by the address,
 `…/drawio/style/SKILL.md`: the plugin as a library of its own or as a folder in another.
 
+Permission rules hold for all of this. Deny `ReadMcpResourceTool` and the mod reads nothing, the
+agents and rules at the start included; deny `ListMcpResourcesTool` and it lists nothing. A denied
+`Skill(drawio:style)` isn't served by its name or its address, and with `mcp__drawio` or
+`Skill(mcp__drawio__*)` denied no skill of that server is loaded by name. The answer is one line that
+names the rule, and `/kb-agents` has that line too when nothing loaded. Where a rule asks first, a
+`prompt://` line goes to the agent as written, so that Claude Code can ask, and everything else is
+refused. So is a skill or a prompt with `disable-model-invocation: true`, and all of it when the
+rules can't be checked. A server denied only with `--disallowedTools` isn't seen: put the rule in
+the settings.
+
 The mod also applies the rules the servers serve (`rule://`), as Claude Code does its own: always-on
 rules from the first prompt and in each subagent's start, and a `paths:` rule with the call that
 touches a matching file, once per context and again after a compaction. A subagent that compacts
