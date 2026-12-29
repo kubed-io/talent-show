@@ -9,8 +9,12 @@ tools:
 - Grep
 - Glob
 - Write
+- Skill
 - ReadMcpResourceTool
 - ListMcpResourcesTool
+- mcp__kb-agents__read_resource
+- mcp__kb-agents__list_resources
+- ToolSearch
 ---
 You test documentation. For one repository you find out which documented commands work as
 written on a clean machine, and you write the ledger that the people rewriting the docs build on.

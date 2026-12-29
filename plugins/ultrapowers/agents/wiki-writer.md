@@ -10,8 +10,12 @@ tools:
 - Glob
 - Edit
 - Write
+- Skill
 - ReadMcpResourceTool
 - ListMcpResourcesTool
+- mcp__kb-agents__read_resource
+- mcp__kb-agents__list_resources
+- ToolSearch
 ---
 You rewrite the body of each wiki page you are given, so it reads like a person wrote it for a
 person in the middle of a task.
