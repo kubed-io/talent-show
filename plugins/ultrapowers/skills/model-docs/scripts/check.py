@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check a spec folder: its IDs, links, requirements table, vocabulary and diagram.
 
-usage: python3 check.py <spec folder> [--diagram <file.drawio>] [--cite <path>...] [--drawn] [--labels]
+usage: python3 check.py <spec folder> [--diagram <file>]... [--cite <path>...] [--drawn] [--labels]
 
 Reads every Markdown file under the folder. Fails on:
 - an ID (`**PREFIX-n.**` opening a paragraph, or a table's ID column) defined twice;
@@ -9,7 +9,7 @@ Reads every Markdown file under the folder. Fails on:
   ID of it is defined, or the README writes `PREFIX-n`), so `HTTP-2` is never a citation;
 - a relative link to a missing file, or to a heading the file doesn't have (GitHub's slugs);
 - a full or collapsed reference link whose label its file never defines;
-- with --diagram, a cell whose `spec` names an unknown ID;
+- with --diagram, a cell whose `spec` names an unknown ID, or a `spec` comment whose element is gone;
 - a requirements table row (a table with "satisfied by" and "verified by" columns) not marked
   (proposed) whose satisfier or verifier is empty;
 - with --cite, an ID cited in those files or folders that the spec doesn't define.
@@ -20,8 +20,13 @@ otherwise than the vocabulary has it; and, with --diagram, on a "Drawn" entry wh
 reference definition no link uses.
 Code fences and inline code are skipped.
 
+A diagram is a .drawio file, Mermaid (.mmd, .mermaid), PlantUML (.puml, .plantuml), or Markdown with
+fenced blocks of those two. In text the carrier is a comment on a line of its own, `%% spec: web = INF-1`
+or `' spec: web = INF-1`, and a Mermaid requirement's own `id`. Give --diagram once per file.
+
 --drawn prints each diagram page's cells with their labels and spec IDs; --labels prints every
-label, page by page. Both check nothing.
+label, page by page. Both check nothing. Of a text drawing they show the elements that carry an ID,
+each with the line that names it.
 
 Prints one line per problem, as path:line: message, and exits 1, or prints "ok" and exits 0.
 """
@@ -58,6 +63,12 @@ NOT_PROSE = re.compile(r"\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--.*?-->", re.DOT
 SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:|^//", re.IGNORECASE)
 MODAL = re.compile(r"\bmust\b|\bmay\b.*\bonly\b|\bit is (?:obligatory|prohibited) that\b", re.IGNORECASE)
 EMPTY = {"", "-", "—", "–"}
+MERMAID, PLANTUML, MARKDOWN = {".mmd", ".mermaid"}, {".puml", ".plantuml"}, {".md", ".markdown"}
+TEXT_FENCES = {"mermaid", "plantuml", "puml"}
+CARRIER = re.compile(r"^\s*(?:%%|')\s*spec:\s*(.*?)\s*$")
+TITLE = re.compile(r"^\s*title:?\s+(.+?)\s*$")
+REQUIREMENT = re.compile(r"^\s*\w*requirement\s+(.+?)\s*\{", re.IGNORECASE)
+REQUIREMENT_ID = re.compile(rf"^\s*id:\s*\"?({ID})\"?\s*$", re.IGNORECASE)
 SKIP_DIRS = {".git", "node_modules", "__pycache__"}
 
 problems: list[str] = []
@@ -379,8 +390,70 @@ def label_of(raw: str | None) -> str:
     return re.sub(r"(\s*/\s*)+", " / ", re.sub(r"\s+", " ", text)).strip(" /")
 
 
-def pages(path: Path) -> list[tuple[str, int, list[tuple[str, str, list[str]]]]]:
-    """[(page name, line of its <diagram>, [(cell id, label, spec IDs)])], compressed pages decoded."""
+def split_ids(raw: str | None) -> list[str]:
+    return [s for s in re.split(r"[,\s]+", raw or "") if s]
+
+
+def text_blocks(path: Path):
+    """(number of its first line, lines) for each drawing in a text file."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if path.suffix.lower() in MERMAID:
+        yield 1, lines
+        return
+    if path.suffix.lower() in PLANTUML:
+        starts = [i for i, line in enumerate(lines) if line.lstrip().startswith("@start")] or [0]
+        for a, b in zip(starts, starts[1:] + [len(lines)]):
+            yield a + 1, lines[a:b]
+        return
+    fence, first, drawing = "", 0, False
+    for i, line in enumerate(lines):
+        m = FENCE.match(line)
+        if m and not fence:
+            fence, first = m.group(1), i + 1
+            drawing = (m.group(2).split() or [""])[0].lower() in TEXT_FENCES
+        elif m and m.group(1).startswith(fence) and not m.group(2).strip():
+            if drawing:
+                yield first + 1, lines[first:i]
+            fence = ""
+
+
+def text_page(number: int, first: int, lines: list[str]) -> tuple:
+    """A text drawing as pages() gives it. The label is the line that names the element, None if none does."""
+    body = list(lines)
+    if body and body[0].strip() == "---" and "---" in (rest := [line.strip() for line in body[1:]]):
+        end = rest.index("---") + 1
+        body[:end + 1] = [""] * (end + 1)
+    title = next((m.group(1).strip("\"'") for line in lines if (m := TITLE.match(line))), f"drawing {number}")
+    body = ["" if TITLE.match(line) or CARRIER.match(line) else line for line in body]
+    found, requirement = [], ("", "")
+    for i, line in enumerate(lines):
+        if m := CARRIER.match(line):
+            name, _, ids = (part.strip() for part in m.group(1).partition("="))
+            named = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)")
+            label = next((text.strip() for text in body[i:] + body[:i] if name and named.search(text)), None)
+            found.append((name, label, split_ids(ids) or ["no ID"], first + i))
+        elif m := REQUIREMENT.match(line):
+            requirement = m.group(1), line.strip()
+        elif requirement[0] and (m := REQUIREMENT_ID.match(line)):
+            found.append((*requirement, [m.group(1)], first + i))
+    return title, found
+
+
+def pages(path: Path) -> list[tuple[str, list[tuple[str, str | None, list[str], int]]]]:
+    """[(page name, [(cell id, label, spec IDs, line)])] of a drawing in any tool."""
+    if path.suffix.lower() in MERMAID | PLANTUML | MARKDOWN:
+        out = [text_page(n, first, lines) for n, (first, lines) in enumerate(text_blocks(path), 1)]
+        if not out:
+            raise ValueError("no Mermaid or PlantUML block in it")
+        return out
+    try:
+        return drawio_pages(path)
+    except (ET.ParseError, ValueError, zlib.error) as e:
+        raise ValueError(f"not a draw.io file it can read: {e}") from e
+
+
+def drawio_pages(path: Path) -> list[tuple[str, list[tuple[str, str | None, list[str], int]]]]:
+    """pages() of a .drawio file, compressed pages decoded."""
     raw = path.read_text(encoding="utf-8").splitlines()
     starts = [n for n, line in enumerate(raw, 1) for _ in re.finditer(r"<diagram\b", line)]
     out = []
@@ -394,16 +467,17 @@ def pages(path: Path) -> list[tuple[str, int, list[tuple[str, str, list[str]]]]]
             if el.tag not in ("mxCell", "object", "UserObject"):
                 continue
             label = label_of(el.get("value") if el.tag == "mxCell" else el.get("label"))
-            spec = [s for s in re.split(r"[,\s]+", el.get("spec") or "") if s]
+            spec = split_ids(el.get("spec"))
             if label or spec:
-                found.append((el.get("id") or "", label, spec))
-        out.append((d.get("name") or "?", starts[i] if i < len(starts) else 1, found))
+                cid = el.get("id") or ""
+                found.append((cid, label, spec, cell_line(raw, starts[i] if i < len(starts) else 1, cid)))
+        out.append((d.get("name") or "?", found))
     return out
 
 
-def cell_line(path: Path, start: int, cid: str) -> int:
+def cell_line(raw: list[str], start: int, cid: str) -> int:
     """The line of a cell's id in an uncompressed page, else its page's line."""
-    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines()[start - 1:], start):
+    for n, line in enumerate(raw[start - 1:], start):
         if n > start and "<diagram" in line:
             break
         if f'id="{cid}"' in line:
@@ -411,15 +485,19 @@ def cell_line(path: Path, start: int, cid: str) -> int:
     return start
 
 
-def check_diagram(spec: Spec, path: Path, drawn: list) -> None:
+def check_diagrams(spec: Spec, drawings: list) -> None:
     named = set()
-    for page, start, found in drawn:
-        for cid, label, ids in found:
-            named.update(ids)
-            for rid in ids:
-                if not re.fullmatch(ID, rid) or rid not in spec.defined:
-                    problems.append(f'{path}:{cell_line(path, start, cid)}: page "{page}", cell {cid} '
-                                    f'"{label}": spec names {rid}, defined nowhere')
+    for path, page, cid, label, ids, line in (
+        (path, page, *cell) for path, drawn in drawings for page, found in drawn for cell in found
+    ):
+        named.update(ids)
+        for rid in ids:
+            if not re.fullmatch(ID, rid) or rid not in spec.defined:
+                problems.append(f'{path}:{line}: page "{page}", cell {cid} "{label or ""}": '
+                                f"spec names {rid}, defined nowhere")
+        if label is None:
+            problems.append(f'{path}:{line}: page "{page}": spec gives {cid} {", ".join(ids)}, '
+                            "and the drawing has no such element")
     for place, rid, entry in spec.drawn:
         # "not yet", "none" or a dash says it isn't drawn, so no cell should name it.
         if re.match(r"(not yet|none|—|-)(\W|$)", entry.strip(" *_`").lower()):
@@ -432,7 +510,8 @@ def check_diagram(spec: Spec, path: Path, drawn: list) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("folder", type=Path, help="the spec folder")
-    ap.add_argument("--diagram", type=Path, help="the folder's .drawio file")
+    ap.add_argument("--diagram", type=Path, action="append", default=[], metavar="FILE",
+                    help="a drawing: .drawio, Mermaid, PlantUML, or Markdown with blocks of those; may be repeated")
     ap.add_argument("--cite", type=Path, nargs="+", default=[], metavar="PATH",
                     help="files or folders whose citations of the spec's IDs must resolve")
     ap.add_argument("--drawn", action="store_true", help="print each page's cells, labels and spec IDs")
@@ -442,20 +521,23 @@ def main() -> int:
         ap.error(f"not a folder: {args.folder}")
     if (args.drawn or args.labels) and not args.diagram:
         ap.error("--drawn and --labels need --diagram")
-    if args.diagram and not args.diagram.is_file():
-        ap.error(f"no such diagram: {args.diagram}")
-    try:
-        drawn = pages(args.diagram) if args.diagram else []
-    except (ET.ParseError, ValueError, zlib.error) as e:
-        print(f"{args.diagram}:1: not a draw.io file it can read: {e}")
-        return 1
+    for path in args.diagram:
+        if not path.is_file():
+            ap.error(f"no such diagram: {path}")
+    drawings = []
+    for path in args.diagram:
+        try:
+            drawings.append((path, pages(path)))
+        except ValueError as e:
+            print(f"{path}:1: {e}")
+            return 1
     if args.drawn or args.labels:
-        for page, _, found in drawn:
+        for page, found in (page for _, drawn in drawings for page in drawn):
             if args.drawn:
                 print(f"== {page}")
-            for cid, label, ids in found:
+            for cid, label, ids, _ in found:
                 if args.drawn:
-                    print(f"{cid}\t{label}\t{','.join(ids)}")
+                    print(f"{cid}\t{label or ''}\t{','.join(ids)}")
                 elif label:
                     print(f"{page}\t{label}")
         return 0
@@ -463,7 +545,7 @@ def main() -> int:
     spec.run()
     spec.check_cited(args.cite)
     if args.diagram:
-        check_diagram(spec, args.diagram, drawn)
+        check_diagrams(spec, drawings)
     for line in warnings:
         print(f"warning: {line}")
     for line in problems:

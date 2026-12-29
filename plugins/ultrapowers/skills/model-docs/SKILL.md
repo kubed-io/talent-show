@@ -98,7 +98,8 @@ whether a check passed.
 ## Diagrams point at the spec
 
 The diagram lives beside the spec, in its folder. A cell's `spec` data property names the one ID
-it draws: `PROC-3`. The cell is the source; a "Drawn:" entry is the reverse link, naming the page
+it draws: `PROC-3`. Where another tool keeps it is on that tool's page in
+[drawing-tools](modeling:drawing-tools), under *Carry IDs*. The cell is the source; a "Drawn:" entry is the reverse link, naming the page
 and the cell's id, never a label alone, and checked against the cells.
 A term has no ID, so its cell carries no `spec`; its Drawn still names the page and the cell's id.
 
@@ -136,12 +137,12 @@ and the wiki, and its claims ledger cites the spec's IDs.
 The check script ships beside this skill. From this skill's folder:
 
 ```sh
-python3 scripts/check.py <spec folder> [--diagram <file.drawio>] [--cite <path>...] [--drawn] [--labels]
+python3 scripts/check.py <spec folder> [--diagram <file>]... [--cite <path>...] [--drawn] [--labels]
 ```
 
 It prints one line per problem and exits 1, or prints `ok`. It fails when an ID is defined twice,
-a cited ID or a relative link resolves nowhere, a reference link has no definition, a cell's `spec` names an unknown ID, or a
-requirement not marked *(proposed)* lacks a satisfier or a verifier. It warns, and still passes:
+a cited ID or a relative link resolves nowhere, a reference link has no definition, a cell's `spec` names an unknown ID or an
+element that a text drawing no longer has, or a requirement not marked *(proposed)* lacks a satisfier or a verifier. It warns, and still passes:
 
 - on a behavioural rule without *must*, *must not*, *may … only*, *it is obligatory that* or *it
   is prohibited that*; never on an advice;
@@ -152,10 +153,13 @@ requirement not marked *(proposed)* lacks a satisfier or a verifier. It warns, a
 
 Its options:
 
+- `--diagram` takes a `.drawio` file, Mermaid (`.mmd`), PlantUML (`.puml`), or a Markdown page with
+  blocks of those two. Give it once for each file: a "Drawn" ID may be in any of them.
 - `--cite` names other places whose citations of the spec's IDs must resolve: plans, code,
   READMEs. That is how a sweep is proven.
 - `--drawn` lists each diagram page's cells with their labels and `spec` IDs, for a reconcile to
-  read; `--labels` lists every label. Both need `--diagram`.
+  read; `--labels` lists every label. Both need `--diagram`. Of a text drawing they show the
+  elements that carry an ID; the rest is there to read.
 - A cited ID counts only when the folder uses its prefix, so `HTTP-2` in prose is left alone. A
   "Drawn" entry is checked only with `--diagram`, and "not yet" says nothing is drawn.
 

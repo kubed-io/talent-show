@@ -408,3 +408,103 @@ def test_a_missing_or_broken_diagram_is_reported_without_a_traceback(spec):
     assert missing.returncode == 2 and "none.drawio" in missing.stderr and "Traceback" not in missing.stderr
     (spec / "diagram.drawio").write_text("<mxfile><diagram>")
     assert_fails(run(spec, "--diagram", spec / "diagram.drawio"), "diagram.drawio", "draw.io")
+
+
+# 8. a drawing in Mermaid or PlantUML
+
+MERMAID = """---
+title: How is a book lent? 2026-12-28
+---
+flowchart LR
+  %% spec: lend = PROC-1
+  lend["Lend a book"] --> back
+  %% spec: back = PROC-2
+  back["Return the book"]
+"""
+PLANTUML = """@startuml loans
+title Loans
+' spec: lend = PROC-1
+rectangle "Lend a book" as lend
+' spec: Return the book = PROC-2
+rectangle "Return the book"
+lend --> "Return the book"
+@enduml
+@startuml
+' spec: fee = PROC-3
+rectangle fee
+@enduml
+"""
+
+
+def drawing(spec, name, text):
+    path = spec / name
+    path.write_text(text)
+    return path
+
+
+@pytest.mark.parametrize("name", ["loans.mmd", "loans.mermaid"])
+def test_a_mermaid_file_carries_ids(spec, name):
+    path = drawing(spec, name, MERMAID)
+    assert_ok(run(spec, "--diagram", path, "--diagram", spec / "diagram.drawio"))
+    replace(path, "back = PROC-2", "back = PROC-9")
+    result = run(spec, "--diagram", path)
+    assert_fails(result, f"{path}:7:", "PROC-9", "back")
+
+
+@pytest.mark.parametrize("name", ["loans.puml", "loans.plantuml"])
+def test_a_plantuml_file_carries_ids(spec, name):
+    path = drawing(spec, name, PLANTUML)
+    assert_ok(run(spec, "--diagram", path))
+    replace(path, "fee = PROC-3", "fee = PROC-9")
+    assert_fails(run(spec, "--diagram", path), f"{path}:10:", "PROC-9", "fee")
+
+
+def test_blocks_in_markdown_are_read_and_other_fences_are_not(spec):
+    text = f"# Loans\n\n```mermaid\n{MERMAID}```\n\n```text\n%% spec: x = PROC-8\n```\n\n~~~plantuml\n{PLANTUML}~~~\n"
+    path = drawing(spec, "drawn.md", text)
+    assert_ok(run(spec, "--diagram", path))
+    replace(path, "fee = PROC-3", "fee = PROC-9")
+    result = run(spec, "--diagram", path)
+    assert_fails(result, "PROC-9")
+    assert len(problems(result)) == 1, result.stdout
+
+
+def test_a_mermaid_requirements_own_id_counts(spec):
+    text = 'requirementDiagram\n  requirement lend {\n    id: "PROC-1"\n    text: x\n  }\n  requirement loose {\n    id: 1\n  }\n'
+    path = drawing(spec, "req.mmd", text)
+    assert_ok(run(spec, "--diagram", path, "--diagram", spec / "diagram.drawio"))
+    replace(path, "PROC-1", "PROC-9")
+    assert_fails(run(spec, "--diagram", path), f"{path}:3:", "PROC-9", "lend")
+
+
+def test_an_id_left_behind_by_its_element_fails(spec):
+    path = drawing(spec, "loans.mmd", MERMAID.replace("lend[", "give["))
+    assert_fails(run(spec, "--diagram", path), f"{path}:5:", "lend", "PROC-1", "no such element")
+
+
+@pytest.mark.parametrize("line", ["%% spec: lend PROC-1", "%% spec: lend =", "%% spec: lend = proc 1"])
+def test_a_carrier_that_names_no_id_fails(spec, line):
+    path = drawing(spec, "loans.mmd", MERMAID.replace("%% spec: lend = PROC-1", line))
+    assert_fails(run(spec, "--diagram", path), f"{path}:5:")
+
+
+def test_a_drawn_entry_may_be_in_any_of_several_drawings(spec):
+    fee = drawing(spec, "fee.mmd", "flowchart LR\n  %% spec: fee = PROC-3\n  fee[Fee]\n")
+    loans = drawing(spec, "loans.mmd", MERMAID)
+    alone = run(spec, "--diagram", fee)
+    assert any("PROC-2" in w for w in warnings(alone)), alone.stdout
+    assert_ok(run(spec, "--diagram", fee, "--diagram", loans))
+
+
+def test_drawn_shows_the_line_that_names_each_element(spec):
+    result = run(spec, "--diagram", drawing(spec, "loans.mmd", MERMAID), "--drawn")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [
+        "== How is a book lent? 2026-12-28",
+        'lend\tlend["Lend a book"] --> back\tPROC-1',
+        'back\tback["Return the book"]\tPROC-2',
+    ]
+
+
+def test_a_file_without_a_drawing_is_said(spec):
+    assert_fails(run(spec, "--diagram", spec / "rules.md"), "rules.md:1:", "no Mermaid or PlantUML")
