@@ -7,7 +7,7 @@ description: "Use when the drawing is in Lucid (Lucidchart, Lucidspark) or is to
 
 Lucid teaches its own tool, and this page only points there. Its server serves guides and the documentation of its script calls: read those, not your memory. [Its public repository](https://github.com/lucidsoftware/lucid-mcp-server) has skills too, such as `lucid-diagram-cloud-architecture`, `lucid-diagram-bpmn` and `lucid-review-diagram`: use one if you have it.
 
-First of all, and in this order: `lucid://skills/readme`, read with `get_mcp_resource`; then the guide for the kind; then `lucid_get_script_catalog`, and `lucid_load_script_documentation` for each script API you will use.
+**Only reading?** Go straight to [Read](#read). Before you change anything, in this order: `lucid://skills/readme`, read with `get_mcp_resource`; then the guide for the kind; then `lucid_get_script_catalog`, and `lucid_load_script_documentation` for each script API you will use.
 
 | You draw | Lucid's guide | Script API |
 |---|---|---|
@@ -25,7 +25,7 @@ The link or the ID you were given, and the page in it. Lucid's readme says to se
 
 ## Read
 
-`fetch`. For a big page, `lucid://skills/reading-documents` first: it has a form in parts. In a script, `summarizeDocTex` for the whole and `readDocTex` for some shapes.
+To read or [review](../references/review.md), three calls are enough: `fetch` for the shapes and lines, `lucid_export_document_as_PNG` for the picture, and `lucid_get_document_metadata` for the date of the last change. Leave the comments alone unless you are asked about them. For a big page, `lucid://skills/reading-documents` first: it has a form in parts. In a script, `summarizeDocTex` for the whole and `readDocTex` for some shapes.
 
 ## Draw
 
@@ -33,7 +33,7 @@ The link or the ID you were given, and the page in it. Lucid's readme says to se
 
 ## Look
 
-Both, each time: `validateCanvas` on what you changed (overlaps, lines through shapes, loose ends, contrast), then `lucid_export_document_as_PNG`, and look at the picture.
+Both, each time: `validateCanvas` on what you changed (overlaps, lines through shapes, loose ends, contrast), then `lucid_export_document_as_PNG`, and look at the picture. The export can leave a copy on your disk: it is still the owner's drawing, so never commit or pass it on.
 
 ## Save
 
