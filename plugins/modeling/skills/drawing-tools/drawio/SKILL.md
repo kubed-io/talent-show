@@ -9,7 +9,7 @@ The `drawio` plugin knows this tool. If the library has it, its skills come firs
 
 | You want to | Skill |
 |---|---|
-| Work in an open editor, or hand the job to an agent | [editor](drawio:editor), before the first call |
+| Work in an open editor | [editor](drawio:editor), before the first call |
 | Write or check a `.drawio` file | [xml](drawio:xml) |
 | Find the shapes of a kind: BPMN, UML, SysML, cloud, Kubernetes | [diagram-types](drawio:diagram-types) |
 | Set colours, fonts and lines | [style](drawio:style) |
@@ -22,7 +22,7 @@ A file: the page is a `<diagram>` in it. A live editor: `list-documents`, then `
 
 ## Read
 
-A file: its labels and edges. If a `<diagram>` holds one long string and no tags, it is compressed: don't edit it by hand. A live editor: `list-paged-model` with a filter.
+A file: its labels and edges, which `scripts/outline.py` of [xml](drawio:xml) prints as words. If a `<diagram>` holds one long string and no tags, it is compressed: don't edit it by hand. A live editor: `list-paged-model` with a filter.
 
 ## Draw
 
