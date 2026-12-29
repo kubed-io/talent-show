@@ -29,6 +29,8 @@ What the heading holds, for a workspace that wants to set it:
 - New drawings go in: the folder `Team docs`.
 ```
 
+An agent's tool list may expect [the server's usual name](kubed-harness:providers/claude/references/mcp.md#the-names-our-servers-go-by).
+
 Where a change needs a go-ahead, say what you would change and wait. Reading needs none.
 
 | Tool | Read this before the first call or line |
