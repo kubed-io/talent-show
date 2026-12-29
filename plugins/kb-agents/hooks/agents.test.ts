@@ -128,9 +128,23 @@ test("the agent's text names the copies wherever it names the built-ins", async 
   expect(spec.prompt).not.toContain('ReadMcpResourceTool')
 })
 
-test('a disallowed resource tool is withheld as its copy', async () => {
-  const row = { ...ROW, _meta: { 'io.kubed/agent': { frontmatter: { disallowedTools: ['Write', 'ReadMcpResourceTool'] } } } }
-  expect((toSpec(row, FILE, 'drawio', o) as any).disallowedTools).toEqual(['Write', READ_RESOURCE])
+test('a disallowed resource tool forbids the built-in and its copy', async () => {
+  const frontmatter = { disallowedTools: ['Write', 'ReadMcpResourceTool', 'ListMcpResourcesTool'] }
+  const row = { ...ROW, _meta: { 'io.kubed/agent': { frontmatter } } }
+  expect((toSpec(row, FILE, 'drawio', o) as any).disallowedTools).toEqual([
+    'Write',
+    'ReadMcpResourceTool',
+    READ_RESOURCE,
+    'ListMcpResourcesTool',
+    LIST_RESOURCES,
+  ])
+})
+
+test("the tools of a server that isn't connected stay as written, beside the others", async () => {
+  const tools = ['Read', 'mcp__drawio__*', 'mcp__lucid__fetch']
+  const row = { ...ROW, _meta: { 'io.kubed/agent': { frontmatter: { tools } } } }
+  const names = new Set(['Read', 'mcp__kb__search'])
+  expect((toSpec(row, FILE, 'kb', o, { toolNames: names, skills: {} }) as any).tools).toEqual(tools)
 })
 
 test('agent names keep to the characters a type allows', async () => {

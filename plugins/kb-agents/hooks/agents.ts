@@ -319,11 +319,14 @@ export function toSpec(row: Row, markdown: string, server: string, o: Options, c
   // added. An agent that names no tools gets every MCP tool, the copies included.
   const tools = names(fm.tools)?.map(t => WRAPPERS[t] ?? sessionTool(t, server, toolNames))
   if (tools) {
-    // The copies are deferred, as the built-ins are: loading one takes ToolSearch.
+    // With ToolSearch listed, MCP tools wait and are loaded when needed, which saves context.
     if (tools.some(t => t === READ_RESOURCE || t === LIST_RESOURCES)) tools.push('ToolSearch')
     spec.tools = [...new Set(tools)]
   }
-  const disallowed = names(fm.disallowedTools)?.map(t => WRAPPERS[t] ?? sessionTool(t, server, toolNames))
+  // Both names: a foreground agent has the built-in, and a background one has the copy.
+  const disallowed = names(fm.disallowedTools)?.flatMap(t =>
+    WRAPPERS[t] ? [t, WRAPPERS[t]] : [sessionTool(t, server, toolNames)],
+  )
   if (disallowed?.length) spec.disallowedTools = disallowed
   if (typeof fm.model === 'string') spec.model = fm.model
   for (const key of ['effort', 'maxTurns', 'autoCompactWindow', 'memory', 'background', 'omitClaudeMd'] as const) {

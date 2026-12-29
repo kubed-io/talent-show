@@ -146,3 +146,5 @@ The mod adds no tool and reports none missing: an agent's front matter decides (
 - 2026-12-28: not solved: a `--plugin-dir` copy of an installed plugin can't be told from it, so the installed text is read (CC-8). The README says so.
 - 2026-12-28: an ask rule for one skill was passed over, in 0.11.1 too: `$.tool.check` doesn't report it, and the tests' stand-in for it did. It is read from the settings now.
 - 2026-12-28: task 8 was built and taken out again. A tool that an author didn't list is the author's choice, not a fault to report or mend.
+- 2026-12-28: 0.12.1. A `disallowedTools` entry for a resource built-in forbade only the mod's copy, so a foreground agent kept the built-in (KBP-19). KBP-20 pins the names of
+  servers that aren't connected.
