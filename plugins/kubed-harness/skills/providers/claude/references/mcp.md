@@ -76,9 +76,9 @@ A workspace that names a server otherwise changes the list in its own copy of th
 
 | Server | Name in `.mcp.json` | Its tools | Relied on by |
 |---|---|---|---|
-| [draw.io editor](https://github.com/lgazo/drawio-mcp-server), the key in its README | `drawio` | `mcp__drawio__…` | drawio's `diagrammer` |
-| Lucid, your own entry | `lucid` | `mcp__lucid__…` | drawio's `diagrammer` |
-| Lucid, the claude.ai connector | nobody chooses it | `mcp__claude_ai_Lucid__…` | drawio's `diagrammer` |
+| [draw.io editor](https://github.com/lgazo/drawio-mcp-server), the key in its README | `drawio` | `mcp__drawio__…` | modeling's and drawio's `diagrammer` |
+| Lucid, your own entry | `lucid` | `mcp__lucid__…` | modeling's `diagrammer` |
+| Lucid, the claude.ai connector | nobody chooses it | `mcp__claude_ai_Lucid__…` | modeling's `diagrammer` |
 | selenium-flow | `selenium-flow` | `mcp__selenium-flow__…` | kubed-runner; its own `explorer` uses bare names |
 | kb's libraries | the library's name | resources | kubed-runner |
 | `jina`, `grafana`, `kubernetes`, `project-docs`, `hotline` | the same | `mcp__<name>__…` | kubed-runner |

@@ -28,11 +28,8 @@ lines.
 After a draw of more than a few shapes, or of any page that will be published, have a
 **fresh** diagrammer run `review` on it: the author misses what reads badly in its own work.
 
-To bring the user's own diagram back in line with docs that changed since it was drawn, follow the
-`reconcile-diagram.md` brief yourself (`/drawio:reconcile-diagram`,
-`prompt://drawio/prompts/reconcile-diagram.md`). [Somebody else's](modeling:drawing-tools) is never
-reconciled: report on it, and offer to draw our own. It is not a diagrammer's brief. You plan what is out of date, the user confirms the plan, then
-you guide the diagrammer through each page with the edit brief and your notes.
+Does a diagram still match its docs? [reconcile-diagram](modeling:reconcile-diagram) lists what is out of
+date, in any tool, and changes only the user's own diagram, once they have said which items.
 
 The subagent is `drawio:diagrammer` where the plugin is installed, and
 `kb-agents:drawio_diagrammer` where kb serves it. Through kb-agents, make the
