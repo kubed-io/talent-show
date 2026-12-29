@@ -50,9 +50,9 @@
 
 **Files:** `hooks/render.ts`, `hooks/render.test.ts` (new); `body` moves there from `agents.ts`.
 
-- [ ] Tests from every row of CC-10, with the outputs of the run as expected values. An argument that holds `$1` stays as it is.
-- [ ] Shell lines, inline and fenced, stay and are counted in the first line. The variables of KBP-5 are filled in, others stay. `{{ name }}` stays, and its arguments follow the text.
-- [ ] The line before the text: who read it, name, folder or address, "a server has one too", what was left out. Aim for two short sentences.
+- [x] Tests from every row of CC-10, with the outputs of the run as expected values. An argument that holds `$1` stays as it is.
+- [x] Shell lines, inline and fenced, stay and are counted in the first line. The variables of KBP-5 are filled in, others stay. `{{ name }}` stays, and its arguments follow the text.
+- [x] The line before the text: who read it, name, folder or address, "a server has one too", what was left out. Aim for two short sentences.
 
 ### Task 4: installed briefs (KBP-5, KBP-7, KBP-10, KBP-12)
 
